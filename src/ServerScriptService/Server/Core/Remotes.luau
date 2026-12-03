@@ -1,0 +1,34 @@
+-- Cria e expõe todos os RemoteEvents. Poucos remotes, payloads pequenos.
+local RS = game:GetService("ReplicatedStorage")
+local folder = RS:WaitForChild("Remotes")
+
+local NAMES = {
+	"CastPower",      -- C→S (slot, origem, direção)
+	"EquipSwap",      -- C→S (slot a substituir)
+	"ChooseUpgrade",  -- C→S (slot, escolha)
+	"DiscardCard",    -- C→S (uid da carta)
+	"Sprint",         -- C→S (boolean: correndo ou não)
+	"Melee",          -- C→S (sem argumentos: o servidor decide o golpe do combo)
+	"Block",          -- C→S (boolean)
+	"BasicDash",      -- C→S (direção desejada)
+	"FistDash",       -- C→S (direção): esquiva com o Punho Elétrico ativo vira descarga
+	"StaminaUse",     -- C→S (tipo: "Dodge" | "AirDash" | "DoubleJump"): o servidor cobra o custo dele
+	"StateSync",      -- S→C (inventário, energia)
+	"CombatFeedback", -- S→C (eventos para VFX/UI)
+	"ApplyMotion",    -- S→C (dash / knockback do próprio jogador)
+	"MatchState",     -- S→C (estado da partida)
+	"DropControl",    -- S→C (inicia/termina o planeio da queda)
+}
+
+local Remotes = {}
+for _, name in NAMES do
+	local ev = folder:FindFirstChild(name)
+	if not ev then
+		ev = Instance.new("RemoteEvent")
+		ev.Name = name
+		ev.Parent = folder
+	end
+	Remotes[name] = ev
+end
+
+return Remotes

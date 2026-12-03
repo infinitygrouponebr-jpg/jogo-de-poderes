@@ -1,0 +1,265 @@
+-- Máquina de estados da partida: Waiting → Countdown → Drop → InMatch → Result → (reset).
+-- Preparada para Solo, Duplas e Esquadrões (times via MatchRules; modo em Config/Match).
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Balance = require(RS.Shared.Config.Balance)
+local MatchConfig = require(RS.Shared.Config.Match)
+local Signal = require(RS.Shared.Utilities.Signal)
+local Clock = require(RS.Shared.Utilities.Clock)
+
+local EntityService = require(script.Parent.Parent.Combat.EntityService)
+local PowerService = require(script.Parent.Parent.Powers.PowerService)
+local Remotes = require(script.Parent.Parent.Core.Remotes)
+local MatchRules = require(script.Parent.MatchRules)
+local DropService = require(script.Parent.DropService)
+local PlayerData = require(script.Parent.Parent.PlayerData.PlayerData)
+local RunService = game:GetService("RunService")
+
+local MatchService = {}
+MatchService.StateChanged = Signal.new() -- (novoEstado)
+
+Players.CharacterAutoLoads = false
+EntityService.AllyCheck = MatchRules.AreAllies
+
+local state = "Waiting"
+local stateEndsAt = 0
+local roster = {}             -- { { Player, Entity, Name } } da partida atual
+local rosterByEntity = {}     -- [entity] = entry
+local eliminationOrder = {}   -- entidades na ordem em que foram eliminadas
+local lastResult = nil
+local matchStart = 0
+
+-- Atributos Dev* só valem no Studio: em servidores publicados são ignorados (nada de teste vaza para produção).
+local function devAttr(name: string)
+	if not RunService:IsStudio() then return nil end
+	return Workspace:GetAttribute(name)
+end
+
+-- Tempos configuráveis para teste (atributos do Workspace; remover antes de publicar).
+local function countdownSeconds(): number
+	return devAttr("DevCountdown") or Balance.Match.Countdown
+end
+
+local function resultSeconds(): number
+	return devAttr("DevResultTime") or Balance.Match.ResultTime
+end
+
+local function dropSeconds(): number
+	return devAttr("DevDropSeconds") or MatchConfig.Drop.MaxSeconds
+end
+
+local function minPlayers(): number
+	return devAttr("DevMinPlayers") or Balance.Match.MinPlayers
+end
+
+local function rosterEntities()
+	local list = {}
+	for _, r in roster do table.insert(list, r.Entity) end
+	return list
+end
+
+local function aliveCount(): number
+	local n = 0
+	for _, r in roster do
+		if r.Entity.Alive and r.Player.Parent then n += 1 end
+	end
+	return n
+end
+
+local function broadcast()
+	Workspace:SetAttribute("MatchState", state)
+	Remotes.MatchState:FireAllClients(state, stateEndsAt, aliveCount(), lastResult)
+end
+
+local function setState(newState: string, duration: number?)
+	state = newState
+	stateEndsAt = duration and (Clock.Now() + duration) or 0
+	MatchService.StateChanged:Fire(newState)
+	broadcast()
+end
+
+function MatchService.GetState(): string
+	return state
+end
+
+function MatchService.GetResult()
+	return lastResult
+end
+
+function MatchService.IsCombatAllowed(): boolean
+	return state == "InMatch" or devAttr("DevCombatAlways") == true
+end
+
+local function lobbyOpen(): boolean
+	return state ~= "Drop" and state ~= "InMatch"
+end
+
+local function loadCharacter(player: Player)
+	if player.Parent then
+		pcall(function() player:LoadCharacter() end)
+	end
+end
+
+local function markEliminated(e)
+	if rosterByEntity[e] and not table.find(eliminationOrder, e) then
+		table.insert(eliminationOrder, e)
+	end
+end
+
+-- Jogadores ------------------------------------------------------------------------------
+
+Players.PlayerAdded:Connect(function(player)
+	if lobbyOpen() then task.defer(loadCharacter, player) end
+end)
+for _, p in Players:GetPlayers() do
+	if lobbyOpen() and not p.Character then task.defer(loadCharacter, p) end
+end
+
+-- Fora da partida (treino no lobby) o jogador renasce; dentro da partida, ele é eliminado.
+EntityService.Died:Connect(function(e)
+	if state == "InMatch" or state == "Drop" then markEliminated(e) end
+	if e.Player and lobbyOpen() then
+		task.delay(3, loadCharacter, e.Player)
+	end
+	broadcast()
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	for _, r in roster do
+		if r.Player == player then markEliminated(r.Entity) end
+	end
+end)
+
+-- Resultado ---------------------------------------------------------------------------------
+
+local function buildResult()
+	local total = #roster
+	local winners, winnerNames = {}, {}
+	for _, r in roster do
+		if r.Entity.Alive and r.Player.Parent then
+			winners[r.Entity] = true
+			table.insert(winnerNames, r.Name)
+		end
+	end
+
+	local placementOf = {}
+	for e in winners do placementOf[e] = 1 end
+	for k, e in eliminationOrder do
+		placementOf[e] = total - k + 1
+	end
+
+	local players = {}
+	for _, r in roster do
+		local e = r.Entity
+		local used = {}
+		for id in e.MatchStats.PowersUsed do table.insert(used, id) end
+		table.sort(used)
+		local cardIds = {}
+		for _, c in e.Cards do table.insert(cardIds, c.Id) end
+		local placement = placementOf[e] or total
+		local kills = e.MatchStats.Kills
+		table.insert(players, {
+			Name = r.Name, Placement = placement, Kills = kills, Damage = math.floor(e.MatchStats.Damage),
+			PowersUsed = used, CardsCollected = e.MatchStats.CardsCollected, Cards = cardIds,
+			Reward = MatchRules.ComputeReward(placement, kills), Winner = winners[e] == true,
+		})
+	end
+	table.sort(players, function(a, b)
+		if a.Placement ~= b.Placement then return a.Placement < b.Placement end
+		return a.Name < b.Name
+	end)
+
+	for _, r in roster do
+		for _, entry in players do
+			if entry.Name == r.Name and r.Player.Parent then
+				PlayerData.RecordMatch(r.Player, {
+					Placement = entry.Placement, Kills = entry.Kills, Damage = entry.Damage,
+					Winner = entry.Winner, Reward = entry.Reward, Mode = MatchConfig.Mode,
+				})
+			end
+		end
+	end
+
+	return {
+		Mode = MatchConfig.Mode, Winners = winnerNames, Duration = math.floor(Clock.Now() - matchStart),
+		Players = players,
+	}
+end
+
+-- Ciclo ---------------------------------------------------------------------------------------
+
+local function prepareRoster()
+	table.clear(roster)
+	table.clear(rosterByEntity)
+	table.clear(eliminationOrder)
+	for _, p in Players:GetPlayers() do
+		if not p.Character then loadCharacter(p) end
+		local e = EntityService.GetFromPlayer(p)
+		if not e then
+			for _ = 1, 30 do
+				task.wait(0.1)
+				e = EntityService.GetFromPlayer(p)
+				if e then break end
+			end
+		end
+		if e and e.Alive then
+			PowerService.ResetEntity(e)
+			local entry = { Player = p, Entity = e, Name = p.Name }
+			table.insert(roster, entry)
+			rosterByEntity[e] = entry
+		end
+	end
+end
+
+local function runMatch()
+	lastResult = nil
+	setState("Drop", dropSeconds())
+	prepareRoster()
+	local entities = rosterEntities()
+	local mode = devAttr("DevMode") or MatchConfig.Mode
+	local teamSize = devAttr("DevTeamSize") or MatchRules.TeamSizeForMode(mode)
+	MatchRules.AssignTeams(entities, teamSize)
+	DropService.Run(entities, nil, { MaxSeconds = dropSeconds() })
+
+	matchStart = Clock.Now()
+	setState("InMatch")
+	local total = #roster
+	while true do
+		task.wait(0.5)
+		local teams = MatchRules.AliveTeams(entities)
+		if (total > 1 and teams <= 1) or teams == 0 then break end
+		if #Players:GetPlayers() == 0 then return end
+	end
+
+	lastResult = buildResult()
+	setState("Result", resultSeconds())
+	task.wait(resultSeconds())
+
+	-- Reset: descarta progressão temporária recarregando os personagens.
+	for _, e in entities do e.TeamId = nil end
+	table.clear(roster)
+	table.clear(rosterByEntity)
+	table.clear(eliminationOrder)
+	lastResult = nil
+	for _, p in Players:GetPlayers() do loadCharacter(p) end
+end
+
+task.spawn(function()
+	while true do
+		setState("Waiting")
+		while #Players:GetPlayers() < minPlayers() do task.wait(1) end
+
+		setState("Countdown", countdownSeconds())
+		local endsAt = Clock.Now() + countdownSeconds()
+		local aborted = false
+		while Clock.Now() < endsAt do
+			task.wait(0.5)
+			if #Players:GetPlayers() < minPlayers() then aborted = true break end
+		end
+		if not aborted then runMatch() end
+	end
+end)
+
+return MatchService

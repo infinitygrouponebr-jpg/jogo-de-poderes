@@ -1,0 +1,1 @@
+-- Substitui o script de regeneração padrão do Roblox (a regeneração é controlada pela carta Recuperação).

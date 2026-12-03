@@ -1,0 +1,262 @@
+-- Inventário de 3 slots, validação e execução de poderes. Autoridade total do servidor.
+local RS = game:GetService("ReplicatedStorage")
+
+local Balance = require(RS.Shared.Config.Balance)
+local PowerRegistry = require(RS.Shared.Config.PowerRegistry)
+local PowerStats = require(RS.Shared.Utilities.PowerStats)
+local EvoConfig = require(RS.Shared.Config.Evolution)
+local CardConfig = require(RS.Shared.Config.Cards)
+local Clock = require(RS.Shared.Utilities.Clock)
+local Validate = require(RS.Shared.Utilities.Validate)
+
+local EntityService = require(script.Parent.Parent.Combat.EntityService)
+local StatusService = require(script.Parent.Parent.Combat.StatusService)
+local Remotes = require(script.Parent.Parent.Core.Remotes)
+local Feedback = require(script.Parent.Parent.Core.Feedback)
+local RateLimiter = require(script.Parent.Parent.AntiExploit.RateLimiter)
+
+local Behaviors = {}
+for _, m in script.Parent.Behaviors:GetChildren() do
+	Behaviors[m.Name] = require(m)
+end
+
+local PowerService = {}
+
+-- A partida define quando o combate é permitido (MatchService altera isto).
+PowerService.CombatGate = function(): boolean
+	return true
+end
+
+local function resolve(slot)
+	local def = PowerRegistry.Get(slot.Id)
+	slot.Stats, slot.Flags = PowerStats.Resolve(def, slot.Level, slot.Choices)
+end
+
+function PowerService.Sync(entity)
+	local player = entity.Player
+	if not player then return end
+	local pickupPayload = nil
+	local pp = entity.PendingPickup
+	if pp then
+		local pdef = PowerRegistry.Get(pp.PowerId)
+		pickupPayload = { PowerId = pp.PowerId, PowerName = pdef.Name, Category = pdef.Category, ExpiresAt = pp.ExpiresAt }
+	end
+	local cardList = {}
+	for _, c in entity.Cards do table.insert(cardList, { Uid = c.Uid, Id = c.Id, Rarity = c.Rarity }) end
+	local pendingUpgrade = nil
+	local pu = entity.PendingUpgrade
+	local puSlot = pu and entity.Slots[pu.Slot]
+	if pu and puSlot then
+		local def = PowerRegistry.Get(puSlot.Id)
+		local options = {}
+		for _, o in (def.Choices and def.Choices[pu.Level]) or {} do
+			table.insert(options, { Id = o.Id, Name = o.Name })
+		end
+		pendingUpgrade = { Slot = pu.Slot, Level = pu.Level, PowerId = puSlot.Id, PowerName = def.Name, Options = options }
+	end
+	local slots = {}
+	for i = 1, Balance.Slots do
+		local s = entity.Slots[i]
+		slots[i] = s and {
+			Id = s.Id, Level = s.Level, ReadyAt = s.ReadyAt,
+			Cooldown = s.Stats.Cooldown, EnergyCost = s.Stats.EnergyCost,
+			Category = PowerRegistry.Get(s.Id).Category,
+			XP = s.XP, XPNext = EvoConfig.Thresholds[s.Level + 1] or false, Choice2 = s.Choices[2],
+		} or false
+	end
+	Remotes.StateSync:FireClient(player, {
+		Slots = slots,
+		Energy = EntityService.GetEnergy(entity),
+		EnergyStamp = Clock.Now(),
+		EnergyBlockedUntil = entity.EnergyBlockedUntil,
+		EnergyMax = entity.EnergyMax,
+		Regen = Balance.Energy.RegenPerSecond,
+		PendingPickup = pickupPayload,
+		Cards = cardList,
+		CardAgg = entity.CardAgg,
+		CardTotals = entity.CardTotals,
+		PendingUpgrade = pendingUpgrade,
+	})
+end
+
+-- Equipa um poder. slotIndex opcional (substituição). Retorna ok, motivo.
+function PowerService.Equip(entity, powerId: string, slotIndex: number?)
+	local def = PowerRegistry.Get(powerId)
+	if not def then return false, "UnknownPower" end
+	for i = 1, Balance.Slots do
+		local s = entity.Slots[i]
+		if s and s.Id == powerId then return false, "Duplicate" end
+	end
+	local idx = slotIndex
+	if not idx then
+		for i = 1, Balance.Slots do
+			if not entity.Slots[i] then idx = i break end
+		end
+	end
+	if not idx then return false, "Full" end
+	if not Validate.IsInt(idx, 1, Balance.Slots) then return false, "BadSlot" end
+	local slot = { Id = powerId, Level = 1, Choices = {}, ReadyAt = 0, XP = 0 }
+	resolve(slot)
+	-- substituir um poder descarta o progresso do anterior
+	if entity.PendingUpgrade and entity.PendingUpgrade.Slot == idx then entity.PendingUpgrade = nil end
+	entity.Slots[idx] = slot
+	PowerService.Sync(entity)
+	return true, idx
+end
+
+function PowerService.Unequip(entity, slotIndex: number)
+	entity.Slots[slotIndex] = nil
+	if entity.PendingUpgrade and entity.PendingUpgrade.Slot == slotIndex then entity.PendingUpgrade = nil end
+	PowerService.Sync(entity)
+end
+
+-- Evolui um slot em +1 nível, com escolha opcional (validada contra a definição).
+function PowerService.SetLevel(entity, slotIndex: number, level: number, choiceId: string?)
+	local slot = entity.Slots[slotIndex]
+	if not slot then return false, "NoPower" end
+	if level ~= slot.Level + 1 or level > 3 then return false, "BadLevel" end
+	local def = PowerRegistry.Get(slot.Id)
+	local options = def.Choices and def.Choices[level]
+	if options then
+		local valid = false
+		for _, o in options do
+			if o.Id == choiceId then valid = true end
+		end
+		if not valid then return false, "BadChoice" end
+		slot.Choices[level] = choiceId
+	end
+	slot.Level = level
+	resolve(slot)
+	PowerService.Sync(entity)
+	return true
+end
+
+local function pruneMobility(entity, now: number)
+	local keep = {}
+	for _, r in entity.MobilityLog do
+		if now - r.t <= Balance.Mobility.WindowSeconds then table.insert(keep, r) end
+	end
+	entity.MobilityLog = keep
+end
+
+local function run(ctx, prep)
+	local behavior = Behaviors[ctx.Def.Archetype]
+	local ok, err = pcall(behavior.Execute, ctx, prep)
+	if not ok then warn(("[PowerService] erro executando %s: %s"):format(ctx.Def.Id, tostring(err))) end
+end
+
+-- Valida e executa. Retorna ok, motivo. Toda a decisão é do servidor.
+function PowerService.TryCast(entity, slotIndex: number, aimDir: Vector3, declaredOrigin: Vector3?)
+	local now = Clock.Now()
+	if not entity.Alive then return false, "Dead" end
+	if entity.Dropping then return false, "Dropping" end
+	if not PowerService.CombatGate() then return false, "CombatDisabled" end
+
+	local slot = entity.Slots[slotIndex]
+	if not slot then return false, "NoPower" end
+	if entity.Casting then return false, "Busy" end
+	if not StatusService.CanCast(entity) then return false, "Stunned" end
+	if now < slot.ReadyAt then return false, "Cooldown" end
+	if now < entity.LastCastAt + Balance.Cast.GlobalCooldown then return false, "GlobalCooldown" end
+
+	if declaredOrigin and (declaredOrigin - entity.Root.Position).Magnitude > Balance.Cast.MaxOriginError then
+		return false, "BadOrigin"
+	end
+
+	local def = PowerRegistry.Get(slot.Id)
+	local s = slot.Stats
+	-- Carta de Precisão: melhora velocidade de projétil e área dos poderes de Ataque/Controle (sem tocar em alcance/mobilidade).
+	if entity.Precision > 0 and (def.Category == "Attack" or def.Category == "Control") then
+		s = table.clone(s)
+		if s.ProjectileSpeed then s.ProjectileSpeed *= 1 + entity.Precision end
+		if s.AreaRadius and s.AreaRadius > 0 then s.AreaRadius *= 1 + entity.Precision end
+	end
+
+	if def.Category == "Defense" and now < entity.DefenseLockedUntil then return false, "DefenseLocked" end
+	if def.Category == "Mobility" then
+		pruneMobility(entity, now)
+		local used = 0
+		for _, r in entity.MobilityLog do used += r.d end
+		if used + (s.Range or 0) > Balance.Mobility.MaxDistancePerWindow then return false, "MobilityBudget" end
+	end
+
+	if not EntityService.SpendEnergy(entity, s.EnergyCost or 0) then return false, "Energy" end
+
+	-- Confirmado: aplica custos e recarga.
+	slot.ReadyAt = now + (s.Cooldown or 0)
+	entity.LastCastAt = now
+	entity.MatchStats.PowersUsed[def.Id] = true
+	if def.Category == "Mobility" then
+		table.insert(entity.MobilityLog, { t = now, d = s.Range or 0 })
+	elseif def.Category == "Defense" then
+		entity.DefenseLockedUntil = now + (s.Duration or 0) + math.max(Balance.Defense.FatigueSeconds, (s.Duration or 0) * Balance.Defense.FatigueFactor)
+	end
+
+	local ctx = { Caster = entity, Def = def, Stats = s, Flags = slot.Flags, Dir = aimDir.Unit, SlotIndex = slotIndex }
+	local behavior = Behaviors[def.Archetype]
+	local prep = behavior.Prepare and behavior.Prepare(ctx) or nil
+
+	local castTime = s.CastTime or 0
+	if castTime > 0 then
+		local token = { Interruptible = s.Interruptible == true, PowerId = def.Id }
+		entity.Casting = token
+		Feedback.Broadcast("CastStart", {
+			Model = entity.Model, PowerId = def.Id, CastTime = castTime,
+			Center = prep and prep.Center or nil, Radius = s.AreaRadius,
+		})
+		task.delay(castTime, function()
+			if entity.Casting ~= token then return end
+			entity.Casting = nil
+			if entity.Alive and StatusService.CanCast(entity) then run(ctx, prep) end
+		end)
+	else
+		run(ctx, prep)
+	end
+	PowerService.Sync(entity)
+	return true
+end
+
+function PowerService.ResetEntity(entity)
+	EntityService.ResetMatchState(entity)
+	StatusService.ClearAll(entity)
+	PowerService.Sync(entity)
+end
+
+EntityService.Interrupted:Connect(function(e)
+	if e.Casting then
+		e.Casting = nil
+		Feedback.Broadcast("CastInterrupted", { Model = e.Model })
+		PowerService.Sync(e)
+	end
+end)
+
+EntityService.Changed:Connect(PowerService.Sync)
+EntityService.Registered:Connect(function(e)
+	task.defer(PowerService.Sync, e)
+end)
+
+-- Remotes -------------------------------------------------------------------
+
+Remotes.CastPower.OnServerEvent:Connect(function(player: Player, slot, origin, dir)
+	if not RateLimiter.Check(player, "CastPower") then return end
+	if not Validate.IsInt(slot, 1, Balance.Slots) then return end
+	if not Validate.IsFiniteVector3(dir) or dir.Magnitude < Balance.Cast.MinAimMagnitude then return end
+	if origin ~= nil and not Validate.IsFiniteVector3(origin) then return end
+	local entity = EntityService.GetFromPlayer(player)
+	if not entity then return end
+	PowerService.TryCast(entity, slot, dir, origin)
+end)
+
+-- Troca de poder: só funciona se o servidor tiver um pickup pendente para este jogador.
+-- slot 1..3 = substituir esse slot; 0 = cancelar. A resolução fica com o LootService.
+PowerService.PickupResolver = nil
+
+Remotes.EquipSwap.OnServerEvent:Connect(function(player: Player, slot)
+	if not RateLimiter.Check(player, "EquipSwap") then return end
+	if not Validate.IsInt(slot, 0, Balance.Slots) then return end
+	local entity = EntityService.GetFromPlayer(player)
+	if not entity or not entity.Alive or not entity.PendingPickup then return end
+	if PowerService.PickupResolver then PowerService.PickupResolver(entity, slot) end
+end)
+
+return PowerService
