@@ -1,6 +1,11 @@
 # Histórico de mudanças
 
 ## 2026-12-03
+- **Validação da preparação (2ª etapa):** (1) a **Bola de Fogo nasce na mão**: `Config/CastAnimations.Fireball.HandOffset`
+  (posição da bola no lançamento, relativa ao HRP virado para a mira) é usada por `Behaviors/Projectile`; só muda o ponto de
+  partida (direção, hitbox e dano iguais), cai na origem antiga se o corpo não está virado para a mira, se a mão ficaria a
+  mais de 5 studs do peito ou se há parede entre o peito e a mão. (2) `PowerService.ResetEntity` agora cancela a preparação
+  em andamento e avisa os clientes (antes o VFX tocava a liberação sem projétil ao resetar a partida).
 - **Sistema de preparação, ativação e lançamento dos poderes** (Bola de Fogo 0,5 s, Singularidade 0,7 s, Punho Elétrico
   0,45 s): animação exclusiva por poder (R6, `tools/make_cast_anims.py`) com marcador de lançamento, VFX de preparação
   presos às mãos (`Client/VFX/CastVFX`, com LOD por distância, limite de efeitos completos e limpeza total), giro do

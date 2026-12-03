@@ -250,6 +250,9 @@ function PowerService.TryCast(entity, slotIndex: number, aimDir: Vector3, declar
 end
 
 function PowerService.ResetEntity(entity)
+	-- preparação em andamento ao resetar (nova partida): cancela e avisa os clientes, senão o VFX tocaria a liberação sem projétil
+	local casting = entity.Casting
+	if casting then cancelCast(entity, casting, false) end
 	EntityService.ResetMatchState(entity)
 	StatusService.ClearAll(entity)
 	PowerService.Sync(entity)

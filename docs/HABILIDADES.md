@@ -110,7 +110,7 @@ Fluxo: pedido → servidor valida (energia, recarga, estado) e abre a **prepara�
 `CastStart` (inimigos veem a preparação) → animação exclusiva + VFX presos às mãos crescem de 0 a 100 % → no tempo de
 preparação o servidor solta o poder de verdade (projétil, bloco do punho ou esfera da singularidade).
 - **Bola de Fogo (0,5 s):** braço à frente, palma para o alvo; bola de fogo cresce na mão (núcleo, chamas, brasas, chamas
-  orbitando, energia sugada, luz). Lançada pelo sistema de projétil existente.
+  orbitando, energia sugada, luz). Lançada pelo sistema de projétil existente, saindo da posição da mão (`HandOffset`).
 - **Singularidade (0,7 s):** braço para cima, palma para cima; anomalia escura acima da mão (núcleo, disco e anéis que
   encolhem, partículas sugadas, esferas orbitando, pulsos, casca de distorção).
 - **Punho Elétrico (0,45 s):** os dois braços recuam, os punhos se chocam (palma) soltando arcos entre as mãos e descargas
