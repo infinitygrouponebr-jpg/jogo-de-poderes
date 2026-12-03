@@ -169,12 +169,14 @@ function Tests.RunAll()
 
 	-- 7. Mobilidade e defesa
 	reset()
+	PowerService.Equip(me, "Teleport", 3) -- único poder de mobilidade (Category = "Mobility"; alcance 30)
 	me.MobilityLog = { { t = Clock.Now(), d = 60 } }
-	ok, why = PowerService.TryCast(me, dash, Vector3.new(1, 0, 0))
+	ok, why = PowerService.TryCast(me, 3, Vector3.new(1, 0, 0))
 	check("Mobilidade: orçamento por janela bloqueia fuga infinita", not ok and why == "MobilityBudget", why)
+	setLoadout({ "Fireball", "ElectricFist", "Singularity" })
 	reset()
 	ok, why = PowerService.TryCast(me, barrier, Vector3.new(1, 0, 0))
-	check("Controle: Singularidade conjurada (no lugar da Barreira)", ok, why)
+	check("Controle: Singularidade conjurada", ok, why)
 
 	-- 8. Evolução de poderes: validação, Chain, Prisão de Gelo
 	reset()
@@ -236,6 +238,16 @@ function Tests.RunAll()
 	end
 	table.insert(lines, ("== %d passaram, %d falharam =="):format(pass, fail))
 	return table.concat(lines, "\n")
+end
+
+local TestEnv = require(script.Parent.TestEnv)
+local innerRunAll = Tests.RunAll
+function Tests.RunAll(...)
+	local restore = TestEnv.HideTrainingDummies()
+	local ok, res = pcall(innerRunAll, ...)
+	restore()
+	if not ok then error(res, 0) end
+	return res
 end
 
 return Tests

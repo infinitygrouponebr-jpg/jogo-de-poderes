@@ -106,6 +106,19 @@ local function publish(player: Player)
 	player:SetAttribute("ProfileReadOnly", p.ReadOnly)
 end
 
+-- Solta a nossa trava sem mexer nos dados (jogador saiu durante o Load; dados de versão que este servidor não entende).
+local function releaseLock(key: string)
+	withRetry(CONFIG.SaveAttempts, function()
+		return backend.Update(key, function(old)
+			if old and old.Lock and old.Lock.JobId == jobId() then
+				old.Lock = nil
+				return old
+			end
+			return nil
+		end)
+	end)
+end
+
 -- Carrega (bloqueia). Retorna true se carregou com trava; false = modo temporário.
 function PlayerData.Load(player: Player): boolean
 	local key = keyFor(player)
@@ -125,7 +138,13 @@ function PlayerData.Load(player: Player): boolean
 	end)
 
 	local profile
-	if ok and result and not locked then
+	if ok and result and not locked and (result.Version or 1) > SCHEMA_VERSION then
+		-- dados gravados por uma versão mais nova do jogo (rollback): este servidor não os entende. Nunca rebaixa nem grava por
+		-- cima; solta a trava e joga em modo temporário.
+		releaseLock(key)
+		profile = { Data = newProfile(), ReadOnly = true, Dirty = false, Key = key, Loaded = false }
+		warn(("[PlayerData] %s: dados na versão %d, este servidor entende até a %d. Modo temporário, nada será gravado."):format(player.Name, result.Version, SCHEMA_VERSION))
+	elseif ok and result and not locked then
 		profile = { Data = migrate(result), ReadOnly = false, Dirty = false, Key = key, Loaded = true }
 	else
 		-- sem acesso ou preso por outro servidor: dados temporários, nunca gravados (evita sobrescrever)
@@ -135,17 +154,7 @@ function PlayerData.Load(player: Player): boolean
 	if player.Parent == nil then
 		-- o jogador saiu durante o Load: a transformação já gravou a nossa trava e ninguém a solta (onLeave não vê perfil).
 		-- Solta aqui, sem mexer nos dados, para ele entrar em outro servidor sem cair em modo temporário.
-		if profile.Loaded then
-			withRetry(CONFIG.SaveAttempts, function()
-				return backend.Update(key, function(old)
-					if old and old.Lock and old.Lock.JobId == jobId() then
-						old.Lock = nil
-						return old
-					end
-					return nil
-				end)
-			end)
-		end
+		if profile.Loaded then releaseLock(key) end
 		return false
 	end
 	profiles[player] = profile
@@ -154,7 +163,7 @@ function PlayerData.Load(player: Player): boolean
 end
 
 -- Grava (e opcionalmente libera a trava). Retorna true se gravou.
-function PlayerData.Save(player: Player, release: boolean?): boolean
+local function saveNow(player: Player, release: boolean?): boolean
 	local p = profiles[player]
 	if not p or p.ReadOnly then return false end
 	if not p.Dirty and not release then
@@ -183,6 +192,20 @@ function PlayerData.Save(player: Player, release: boolean?): boolean
 	end
 	if ok then p.Dirty = false end
 	return ok
+end
+
+-- Um Save por jogador de cada vez: o autosave que ainda está no ar não pode confirmar depois do Save de saída e regravar
+-- um retrato mais velho com a trava de volta. Quem chega depois espera e tira o retrato novo.
+function PlayerData.Save(player: Player, release: boolean?): boolean
+	local p = profiles[player]
+	if not p or p.ReadOnly then return false end
+	while p.Saving do task.wait(0.05) end
+	if p.ReadOnly then return false end
+	p.Saving = true
+	local ok, result = pcall(saveNow, player, release)
+	p.Saving = false
+	if not ok then error(result, 0) end
+	return result
 end
 
 function PlayerData.Get(player: Player)
@@ -230,7 +253,21 @@ local function onJoin(player: Player)
 	end)
 end
 
+-- Ganchos chamados antes do Save de saída (ex.: a partida registra quem sai no meio dela).
+local leaveHooks = {}
+function PlayerData.OnLeaving(fn: (Player) -> ())
+	table.insert(leaveHooks, fn)
+end
+
+function PlayerData.RunLeaveHooks(player: Player)
+	for _, fn in leaveHooks do
+		local ok, err = pcall(fn, player)
+		if not ok then warn("[PlayerData] gancho de saída falhou: " .. tostring(err)) end
+	end
+end
+
 local function onLeave(player: Player)
+	PlayerData.RunLeaveHooks(player)
 	local p = profiles[player]
 	if p then
 		PlayerData.Save(player, true)

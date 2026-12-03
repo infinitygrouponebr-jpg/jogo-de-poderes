@@ -121,7 +121,10 @@ end
 EntityService.Died:Connect(function(e)
 	if state == "InMatch" or state == "Drop" then markEliminated(e) end
 	if e.Player and lobbyOpen() then
-		task.delay(3, loadCharacter, e.Player)
+		-- (o estado pode mudar nesses 3 s: se a partida começou, quem decide é o roster, não este respawn)
+		task.delay(3, function()
+			if lobbyOpen() then loadCharacter(e.Player) end
+		end)
 	end
 	broadcast()
 end)
@@ -129,6 +132,24 @@ end)
 Players.PlayerRemoving:Connect(function(player)
 	for _, r in roster do
 		if r.Player == player then markEliminated(r.Entity) end
+	end
+end)
+
+-- Quem sai no meio da partida também registra a partida (Matches, Kills, Damage, recompensa pela colocação em que saiu).
+-- Roda antes do Save de saída (PlayerData.OnLeaving), senão o perfil já teria sido gravado e removido.
+PlayerData.OnLeaving(function(player)
+	if state ~= "InMatch" and state ~= "Drop" then return end
+	for _, r in roster do
+		if r.Player == player and not r.Recorded then
+			markEliminated(r.Entity)
+			local placement = #roster - (table.find(eliminationOrder, r.Entity) or #eliminationOrder) + 1
+			local kills = r.Entity.MatchStats.Kills
+			PlayerData.RecordMatch(player, {
+				Placement = placement, Kills = kills, Damage = math.floor(r.Entity.MatchStats.Damage),
+				Winner = false, Reward = MatchRules.ComputeReward(placement, kills), Mode = MatchConfig.Mode,
+			})
+			r.Recorded = true
+		end
 	end
 end)
 
@@ -173,7 +194,7 @@ local function buildResult()
 
 	for _, r in roster do
 		for _, entry in players do
-			if entry.Name == r.Name and r.Player.Parent then
+			if entry.Name == r.Name and r.Player.Parent and not r.Recorded then
 				PlayerData.RecordMatch(r.Player, {
 					Placement = entry.Placement, Kills = entry.Kills, Damage = entry.Damage,
 					Winner = entry.Winner, Reward = entry.Reward, Mode = MatchConfig.Mode,
@@ -195,13 +216,17 @@ local function prepareRoster()
 	table.clear(rosterByEntity)
 	table.clear(eliminationOrder)
 	for _, p in Players:GetPlayers() do
-		if not p.Character then loadCharacter(p) end
 		local e = EntityService.GetFromPlayer(p)
+		if not p.Character or (e and not e.Alive) then
+			-- sem personagem, ou morto no lobby (o respawn de 3 s não vale mais): nasce de novo para entrar na partida
+			loadCharacter(p)
+			e = nil
+		end
 		if not e then
 			for _ = 1, 30 do
 				task.wait(0.1)
 				e = EntityService.GetFromPlayer(p)
-				if e then break end
+				if e and e.Alive then break end
 			end
 		end
 		if e and e.Alive then
@@ -213,6 +238,14 @@ local function prepareRoster()
 	end
 end
 
+local function clearMatch(entities)
+	for _, e in entities do e.TeamId = nil end
+	table.clear(roster)
+	table.clear(rosterByEntity)
+	table.clear(eliminationOrder)
+	lastResult = nil
+end
+
 local function runMatch()
 	lastResult = nil
 	setState("Drop", dropSeconds())
@@ -222,6 +255,7 @@ local function runMatch()
 	local teamSize = devAttr("DevTeamSize") or MatchRules.TeamSizeForMode(mode)
 	MatchRules.AssignTeams(entities, teamSize)
 	DropService.Run(entities, nil, { MaxSeconds = dropSeconds() })
+	if #Players:GetPlayers() == 0 then clearMatch(entities) return end -- todos saíram durante a descida
 
 	matchStart = Clock.Now()
 	setState("InMatch")
@@ -230,7 +264,7 @@ local function runMatch()
 		task.wait(0.5)
 		local teams = MatchRules.AliveTeams(entities)
 		if (total > 1 and teams <= 1) or teams == 0 then break end
-		if #Players:GetPlayers() == 0 then return end
+		if #Players:GetPlayers() == 0 then clearMatch(entities) return end -- todos saíram: limpa e volta ao Waiting
 	end
 
 	lastResult = buildResult()
@@ -238,11 +272,7 @@ local function runMatch()
 	task.wait(resultSeconds())
 
 	-- Reset: descarta progressão temporária recarregando os personagens.
-	for _, e in entities do e.TeamId = nil end
-	table.clear(roster)
-	table.clear(rosterByEntity)
-	table.clear(eliminationOrder)
-	lastResult = nil
+	clearMatch(entities)
 	for _, p in Players:GetPlayers() do loadCharacter(p) end
 end
 

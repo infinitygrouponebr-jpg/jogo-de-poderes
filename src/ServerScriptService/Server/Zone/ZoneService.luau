@@ -77,6 +77,7 @@ function ZoneService.Start(opts)
 	publish()
 
 	task.spawn(function()
+		local prevDamage = 0 -- dano valendo (o da fase anterior até a nova zona começar a fechar)
 		for i, ph in phases do
 			if token ~= myToken then return end
 			local now = Clock.Now()
@@ -84,7 +85,7 @@ function ZoneService.Start(opts)
 			state = {
 				StartCenter = center, StartRadius = radius, TargetCenter = target.Center, TargetRadius = target.Radius,
 				ShrinkStart = now + ph.Hold, ShrinkEnd = now + ph.Hold + ph.Shrink,
-				Phase = i, Stage = "Hold", Damage = ph.Damage,
+				Phase = i, Stage = "Hold", Damage = prevDamage,
 			}
 			publish()
 			announce(("Nova zona marcada! Fecha em %ds"):format(ph.Hold))
@@ -92,11 +93,14 @@ function ZoneService.Start(opts)
 			if token ~= myToken then return end
 
 			state.Stage = "Shrink"
+			state.Damage = ph.Damage -- a nova zona começou a fechar: agora vale o dano dela
 			stateFolder:SetAttribute("Stage", "Shrink")
+			stateFolder:SetAttribute("Damage", ph.Damage)
 			announce("A zona está fechando!")
 			task.wait(ph.Shrink)
 			if token ~= myToken then return end
 
+			prevDamage = ph.Damage
 			center, radius = target.Center, target.Radius
 			state.Stage = i == #phases and "Final" or "Closed"
 			stateFolder:SetAttribute("Stage", state.Stage)

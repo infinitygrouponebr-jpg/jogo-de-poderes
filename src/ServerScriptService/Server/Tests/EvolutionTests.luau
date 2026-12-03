@@ -61,8 +61,9 @@ function Tests.RunAll()
 	check("Evolução: só uma escolha pendente por vez", me.PendingUpgrade.Slot == 3 and me.Slots[1].Level == 1)
 
 	check("Escolha: id inválido rejeitado", EvolutionService.Choose(me, 3, "Hack") == false)
-	check("Escolha: slot diferente do pendente rejeitado", EvolutionService.Choose(me, 1, "Dense") == false)
-	check("Escolha: válida aplica Nv2 e a melhoria", EvolutionService.Choose(me, 3, "Dense") and me.Slots[3].Level == 2 and math.abs(me.Slots[3].Stats.Absorb - 65) < 0.01, me.Slots[3].Stats.Absorb)
+	check("Escolha: slot diferente do pendente rejeitado", EvolutionService.Choose(me, 1, "Heavy") == false)
+	-- slot 3 é a Singularidade: Nv2 = dano x1,2 e a escolha "Crush" = dano x1,3 (22 x 1,2 x 1,3 = 34,32)
+	check("Escolha: válida aplica Nv2 e a melhoria", EvolutionService.Choose(me, 3, "Crush") and me.Slots[3].Level == 2 and math.abs(me.Slots[3].Stats.Damage - 34.32) < 0.01, me.Slots[3].Stats.Damage)
 	check("Escolha: pendência limpa e XP restante descontado", me.PendingUpgrade == nil and xp(3) < 5, xp(3))
 
 	-- Intervalo entre evoluções
@@ -75,7 +76,8 @@ function Tests.RunAll()
 	-- Nível 3 automático
 	me.NextLevelUpAt = 0
 	for _ = 1, 4 do EvolutionService.AddXP(me, 3, 60) end
-	check("Evolução: Nv3 é aplicado automaticamente (Barreira dura 4.4s)", me.Slots[3].Level == 3 and math.abs(me.Slots[3].Stats.Duration - 4.4) < 0.01, me.Slots[3].Level)
+	-- Singularidade Nv3: duração x1,15 (2,4 -> 2,76)
+	check("Evolução: Nv3 é aplicado automaticamente (Singularidade dura 2.76s)", me.Slots[3].Level == 3 and math.abs(me.Slots[3].Stats.Duration - 2.76) < 0.01, me.Slots[3].Level)
 
 	-- Teto da soma de níveis (3 + 2 + 1 = 6 → chega a 7 e trava)
 	me.NextLevelUpAt = 0
@@ -135,6 +137,16 @@ function Tests.RunAll()
 	end
 	table.insert(lines, ("== %d passaram, %d falharam =="):format(pass, fail))
 	return table.concat(lines, "\n")
+end
+
+local TestEnv = require(script.Parent.TestEnv)
+local innerRunAll = Tests.RunAll
+function Tests.RunAll(...)
+	local restore = TestEnv.HideTrainingDummies()
+	local ok, res = pcall(innerRunAll, ...)
+	restore()
+	if not ok then error(res, 0) end
+	return res
 end
 
 return Tests

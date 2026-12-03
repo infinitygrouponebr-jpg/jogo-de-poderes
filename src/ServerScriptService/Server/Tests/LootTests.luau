@@ -213,4 +213,14 @@ function Tests.RunAll()
 	return table.concat(lines, "\n")
 end
 
+local TestEnv = require(script.Parent.TestEnv)
+local innerRunAll = Tests.RunAll
+function Tests.RunAll(...)
+	local restore = TestEnv.HideTrainingDummies()
+	local ok, res = pcall(innerRunAll, ...)
+	restore()
+	if not ok then error(res, 0) end
+	return res
+end
+
 return Tests

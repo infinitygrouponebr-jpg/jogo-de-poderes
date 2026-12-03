@@ -17,6 +17,7 @@ local ProjectileService = {}
 
 local active = {}
 local count = 0
+local perOwner = {} -- [entidade que lançou] = projéteis vivos (teto Balance.Projectile.MaxPerOwner: um jogador não enche o laço do servidor)
 local lastSpec = nil
 local nextId = 0
 
@@ -29,6 +30,10 @@ local function finish(p, position: Vector3)
 	if active[p.Id] then
 		active[p.Id] = nil
 		count -= 1
+		if p.Counted then
+			perOwner[p.Counted] = math.max((perOwner[p.Counted] or 1) - 1, 0)
+			if perOwner[p.Counted] == 0 then perOwner[p.Counted] = nil end
+		end
 		Feedback.Broadcast("ProjectileEnd", { Id = p.Id, Position = position })
 	end
 end
@@ -37,6 +42,9 @@ end
 --       AreaRadius, Flags, ReflectMult?
 function ProjectileService.Spawn(spec)
 	if count >= Balance.Projectile.MaxActive then return nil end
+	if (perOwner[spec.Owner] or 0) >= Balance.Projectile.MaxPerOwner then return nil end
+	spec.Counted = spec.Owner -- (o dono pode mudar na reflexão; a contagem fica com quem lançou)
+	perOwner[spec.Owner] = (perOwner[spec.Owner] or 0) + 1
 	nextId += 1
 	spec.Id = nextId
 	spec.Position = spec.Origin

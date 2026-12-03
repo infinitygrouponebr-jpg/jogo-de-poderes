@@ -160,10 +160,19 @@ end
 
 Remotes.StaminaUse.OnServerEvent:Connect(function(player: Player, kind: any)
 	if type(kind) ~= "string" then return end
-	if (not cfg.Costs[kind] and kind ~= "Rope") or not RateLimiter.Check(player, "StaminaUse") then return end
+	if (not cfg.Costs[kind] and kind ~= "Rope" and kind ~= "Slam") or not RateLimiter.Check(player, "StaminaUse") then return end
 	local e = EntityService.GetFromPlayer(player)
 	if not (e and e.Alive) then return end
-	if kind == "Rope" then StaminaService.NoteRope(e) else StaminaService.Use(e, kind) end
+	if kind == "Rope" then
+		StaminaService.NoteRope(e)
+	elseif kind == "Slam" then
+		-- pancada no chão (movimento do cliente): o pouso dela não causa dano de queda (FallDamageService)
+		init(e)
+		e.MoveUse = e.MoveUse or {}
+		e.MoveUse.Slam = Clock.Now()
+	else
+		StaminaService.Use(e, kind)
+	end
 end)
 
 return StaminaService

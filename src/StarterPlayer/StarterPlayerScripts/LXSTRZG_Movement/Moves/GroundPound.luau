@@ -71,6 +71,7 @@ function GroundPound:try(): boolean
 	ctx.motor:hold(true)
 	ctx.motor.speed = 0
 	root:SetAttribute("RiftSlam", true)
+	ctx.stamina:announce("Slam") -- o servidor decide o dano de queda: o pouso da pancada é isento (FallDamageService)
 	root:SetAttribute("SuppressBaseAnim", true)
 	root:SetAttribute("SuppressLean", true)
 	ctx.mover:drive(Vector3.zero)

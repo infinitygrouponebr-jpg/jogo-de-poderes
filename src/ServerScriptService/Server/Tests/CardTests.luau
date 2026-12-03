@@ -94,7 +94,7 @@ function Tests.RunAll()
 	me.Energy = me.EnergyMax
 	local slot = 1
 	local ok2, why2 = PowerService.TryCast(me, slot, ((d.Root.Position - me.Root.Position)).Unit)
-	task.wait(0.45) -- o projétil nasce ao fim do tempo de conjuração (0.25s)
+	task.wait(0.8) -- o projétil nasce ao fim do tempo de conjuração (0.5s)
 	local spec = ProjectileService.Last()
 	check("Precisão: projétil de fogo 90 → 103.5 (teto +15%), alcance intacto",
 		ok2 and spec and math.abs(spec.Speed - 103.5) < 0.01 and spec.Range == 70, ("%s %s"):format(tostring(why2), spec and spec.Speed or "nil"))
@@ -157,6 +157,16 @@ function Tests.RunAll()
 	end
 	table.insert(lines, ("== %d passaram, %d falharam =="):format(pass, fail))
 	return table.concat(lines, "\n")
+end
+
+local TestEnv = require(script.Parent.TestEnv)
+local innerRunAll = Tests.RunAll
+function Tests.RunAll(...)
+	local restore = TestEnv.HideTrainingDummies()
+	local ok, res = pcall(innerRunAll, ...)
+	restore()
+	if not ok then error(res, 0) end
+	return res
 end
 
 return Tests

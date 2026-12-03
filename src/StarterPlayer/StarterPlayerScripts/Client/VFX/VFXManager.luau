@@ -342,7 +342,16 @@ function defaults.FistHit(d) ElectricFistVFX.Hit(d, folder, Settings.EffectsQual
 function defaults.FistChain(d) ElectricFistVFX.Chain(d, folder, Settings.EffectsQuality) end
 local SingularityVFX = require(script.Parent.SingularityVFX)
 function defaults.SingularityThrow(d) SingularityVFX.Throw(d, folder, Settings.EffectsQuality) end
-function defaults.SingularityOpen(d) SingularityVFX.Open(d, folder, Settings.EffectsQuality) end
+-- Teto de buracos negros desenhados ao mesmo tempo (cada um tem várias camadas de partículas e uma luz de até 60 studs):
+-- além dele o servidor continua puxando e explodindo, só o visual extra não é criado (auditoria de performance).
+local vortexVisuals = 0
+function defaults.SingularityOpen(d)
+	local cap = Settings.EffectsQuality == "Low" and 2 or 4
+	if vortexVisuals >= cap then return end
+	vortexVisuals += 1
+	task.delay((tonumber(d.Duration) or 3) + 1, function() vortexVisuals = math.max(vortexVisuals - 1, 0) end)
+	SingularityVFX.Open(d, folder, Settings.EffectsQuality)
+end
 function defaults.SingularityCollapse(d) SingularityVFX.Collapse(d, folder, Settings.EffectsQuality) end
 
 Remotes:WaitForChild("CombatFeedback").OnClientEvent:Connect(function(kind, data)

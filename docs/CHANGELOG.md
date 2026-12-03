@@ -1,5 +1,29 @@
 # Histórico de mudanças
 
+## 2026-12-03 (auditoria P1 a P10 e testes)
+- **P1 Singularidade:** o vórtice só abre e só continua com o conjurador vivo e o combate liberado; sem isso não há
+  explosão (os blocos soltos voltam pelo `release`).
+- **P2 respawn tardio:** o respawn de 3 s do lobby revalida `lobbyOpen()` ao disparar; `prepareRoster` faz nascer de novo
+  quem está morto no lobby.
+- **P3 Save concorrente:** um Save por jogador de cada vez (`p.Saving`); o Save de saída espera o autosave e grava o
+  retrato novo, então o retrato velho nunca regrava a trava.
+- **P4 versão nova:** dados com `Version` maior que a do servidor não são rebaixados nem gravados: trava solta, modo temporário.
+- **P5 saída no meio da partida:** `PlayerData.OnLeaving` + gancho do `MatchService` registram a partida (colocação em que
+  saiu, abates, dano, recompensa) antes do Save de saída; o resultado não registra de novo (`Recorded`).
+- **P6 todos saem:** `clearMatch` limpa roster, times e estado quando todos saem no Drop ou na partida.
+- **P7 zona:** durante a espera (Hold) vale o dano da zona anterior; o da fase nova só começa ao fechar (Shrink).
+- **P8 raio único:** `Zone.Initial` já deriva de `Loot.Area` (uma fonte só); nada a mudar.
+- **P9 queda no servidor:** `FallDamageService` acompanha a altura de cada jogador e calcula a queda ao pousar; a altura
+  que o cliente manda é ignorada. Isenções: Dropping, graça do servidor, água e pancada no chão (cliente avisa "Slam").
+- **P10 projéteis:** teto por dono (`Projectile.MaxPerOwner` = 8). Medido: com os 150 projéteis do teto global o quadro do
+  servidor ficou em 16,7 ms (60 Hz), sem custo mensurável.
+- **Performance de VFX:** no máximo 4 (High) ou 2 (Low) buracos negros desenhados ao mesmo tempo, e no máximo 6 (High) ou
+  3 (Low) auras do Punho Elétrico de outros jogadores (a do jogador local sempre entra). O servidor não muda.
+- **Testes:** as suítes `CombatTests`, `EvolutionTests` e `CardTests` estavam desatualizadas (poderes e valores antigos, tempo
+  de conjuração) e sofriam a contaminação do `DummyTreino` do mapa. Novo `Tests/TestEnv` tira os bonecos do mapa
+  durante os testes; testes ajustados ao jogo atual. Resultado: Combat 42, Evolution 22, Card 23, Loot 27, Persistence 32,
+  Match 29, todos passando.
+
 ## 2026-12-03 (auditoria C1 a C6)
 - **C1 dano de queda:** `FallDamageService` passava `Source = "Fall"` (texto) e o `ApplyDamage` quebrava antes de tirar vida.
   Agora é `PowerId = "Fall"` sem `Source`, e o `CombatService` trata qualquer `Source` que não seja entidade como dano ambiental.

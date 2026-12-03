@@ -90,7 +90,7 @@ return {
 		MinTimeToKill = 4,          -- segundos mínimos para matar 100 de vida em dano sustentado
 	},
 
-	Projectile = { MaxActive = 150, MaxLifetime = 6, MaxChainRange = 18, ChainDamageFraction = 0.7, ExplodeDamageFraction = 0.6 },
+	Projectile = { MaxActive = 150, MaxPerOwner = 8, MaxLifetime = 6, MaxChainRange = 18, ChainDamageFraction = 0.7, ExplodeDamageFraction = 0.6 },
 
 	Match = {
 		MinPlayers = 2, MaxPlayers = 16,

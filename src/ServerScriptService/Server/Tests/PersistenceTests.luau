@@ -93,6 +93,32 @@ function Tests.RunAll()
 	check("Saída no Load: reentrada carrega com trava (sem modo temporário)", PlayerData.Load(back) == true and not PlayerData.IsReadOnly(back))
 	PlayerData.Save(back, true)
 
+	-- 4d. Autosave lento em voo + Save de saída: o retrato velho do autosave não pode regravar a trava (auditoria P3)
+	local m = fakePlayer(9009)
+	PlayerData.Load(m)
+	local slowNext = true
+	local origUpdate2 = mem.Update
+	mem.Update = function(k, t)
+		if k == "Player_9009" and slowNext then slowNext = false; task.wait(0.4) end
+		return origUpdate2(k, t)
+	end
+	task.spawn(PlayerData.Save, m, false) -- autosave lento
+	task.wait(0.05)
+	PlayerData.RecordMatch(m, { Placement = 1, Kills = 0, Damage = 0, Winner = true, Reward = 77, Mode = "Solo" })
+	PlayerData.Save(m, true) -- saída: espera o autosave e grava o retrato novo
+	task.wait(0.6)
+	mem.Update = origUpdate2
+	check("Save concorrente: último dado gravado (77 moedas)", mem.Data["Player_9009"].Coins == 77, mem.Data["Player_9009"].Coins)
+	check("Save concorrente: trava liberada no fim", mem.Data["Player_9009"].Lock == nil)
+
+	-- 4e. Dados de versão mais nova que a do servidor: nunca rebaixa nem grava por cima (auditoria P4)
+	mem.Data["Player_9010"] = { Version = 2, Stats = { Matches = 4, Wins = 1, Kills = 1, Damage = 9 }, Coins = 30, History = {}, Cosmetics = {}, NovoCampo = "x" }
+	local nv = fakePlayer(9010)
+	local nvLoaded = PlayerData.Load(nv)
+	check("Versão nova: modo temporário somente leitura", nvLoaded == false and PlayerData.IsReadOnly(nv))
+	check("Versão nova: Save não grava", PlayerData.Save(nv, true) == false)
+	check("Versão nova: dados intactos (versão 2, campo novo) e trava solta", mem.Data["Player_9010"].Version == 2 and mem.Data["Player_9010"].NovoCampo == "x" and mem.Data["Player_9010"].Lock == nil and mem.Data["Player_9010"].Coins == 30)
+
 	-- 5. Falhas e retentativas
 	mem.FailNext = 2
 	local e = fakePlayer(9004)

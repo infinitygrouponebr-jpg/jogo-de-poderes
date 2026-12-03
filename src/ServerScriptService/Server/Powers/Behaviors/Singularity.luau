@@ -93,7 +93,14 @@ local function release(p: BasePart, s)
 	end)
 end
 
+-- o vórtice só existe enquanto o conjurador está vivo e o combate está liberado (a partida não acabou)
+local function mayContinue(ctx): boolean
+	local PowerService = require(script.Parent.Parent.PowerService) -- (lazy: PowerService carrega os comportamentos)
+	return ctx.Caster.Alive and PowerService.CombatGate()
+end
+
 local function openVortex(ctx, center: Vector3)
+	if not mayContinue(ctx) then return end
 	local s, caster = ctx.Stats, ctx.Caster
 	local ground = Workspace:Raycast(center + Vector3.new(0, 1, 0), Vector3.new(0, -6, 0), PowerUtil.ParamsExcluding(caster.Model))
 	if ground then center = ground.Position + Vector3.new(0, 3.5, 0) end
@@ -117,8 +124,10 @@ local function openVortex(ctx, center: Vector3)
 		end
 	end)
 	local elapsed, tickAcc = 0, 0
+	local aborted = false
 	while elapsed < s.Duration do
 		task.wait(STEP)
+		if not mayContinue(ctx) then aborted = true break end
 		elapsed += STEP
 		tickAcc += STEP
 		local doTick = tickAcc >= s.TickEvery
@@ -143,6 +152,7 @@ local function openVortex(ctx, center: Vector3)
 	end
 
 	pull:Disconnect()
+	if aborted then return end -- conjurador morreu ou a partida acabou: sem explosão (os blocos soltos voltam pelo release)
 	-- EXPLOSÃO
 	Feedback.Broadcast("SingularityCollapse", { PowerId = ctx.Def.Id, Position = center, Radius = s.AreaRadius, PullRadius = s.PullRadius })
 	for _, e in EntityService.InRadius(center, s.PullRadius + 2) do

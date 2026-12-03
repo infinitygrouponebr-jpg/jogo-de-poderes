@@ -65,6 +65,8 @@ local DashP = require(script.Parent.ElectricDashVFX).Presets
 local HAND_SCALE = 0.5
 local HANDS = { { "RightHand", "Right Arm" }, { "LeftHand", "Left Arm" } }
 local active: { [Model]: boolean } = {}
+local activeCount = 0 -- auras ligadas ao mesmo tempo (teto: o jogador local sempre entra; os outros respeitam o limite)
+local MAX_AURAS = { High = 6, Low = 3 }
 
 local function handPart(model: Model, names): BasePart?
 	for _, n in names do
@@ -120,6 +122,8 @@ local function ensure(model: Model, fallbackUntil: number?)
 	if active[model] then return end
 	local quality = currentQuality()
 	local low = quality ~= "High"
+	local mine = model == game:GetService("Players").LocalPlayer.Character
+	if not mine and activeCount >= (low and MAX_AURAS.Low or MAX_AURAS.High) then return end
 	local made = {}
 	for _, names in HANDS do
 		local part = handPart(model, names)
@@ -150,6 +154,7 @@ local function ensure(model: Model, fallbackUntil: number?)
 	end
 	if #made == 0 then return end
 	active[model] = true
+	activeCount += 1
 	local folder = Workspace:FindFirstChild("VFX") or Workspace
 	local nextArc, t0 = 0, os.clock()
 	local conn
@@ -160,6 +165,7 @@ local function ensure(model: Model, fallbackUntil: number?)
 		if not alive or not on then
 			conn:Disconnect()
 			active[model] = nil
+			activeCount = math.max(activeCount - 1, 0)
 			for _, h in made do
 				for _, e in h.att:GetChildren() do
 					if e:IsA("ParticleEmitter") then e.Enabled = false elseif e:IsA("PointLight") then e.Enabled = false end
