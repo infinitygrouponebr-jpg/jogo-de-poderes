@@ -147,7 +147,7 @@ for i = 1, 3 do
 	make("UICorner", { CornerRadius = UDim.new(0, 3) }, xpFill)
 
 	if IS_TOUCH then
-		-- toque: tocar = mira automática; arrastar = mirar (seta no chão); voltar ao centro = cancelar
+		-- toque: tocar = lançar na direção da câmera (centro da tela / retícula), igual ao PC; sem mira automática
 		require(script.Parent.Parent.Controllers.TouchAim).Attach(btn, i)
 	else
 		btn.Activated:Connect(function() CastController.Cast(i) end)

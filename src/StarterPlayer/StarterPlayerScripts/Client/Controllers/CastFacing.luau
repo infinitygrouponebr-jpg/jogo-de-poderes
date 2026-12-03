@@ -4,6 +4,7 @@
 -- travada (Ctrl / botão MIRA) já olha para a câmera e não é tocado. Termina com a preparação, interrupção ou morte.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local RS = game:GetService("ReplicatedStorage")
 local CastAnimations = require(RS.Shared.Config.CastAnimations)
 
@@ -33,6 +34,13 @@ local function start(d: any)
 	conn = RunService.RenderStepped:Connect(function(dt)
 		if os.clock() >= untilT or hum.Health <= 0 or not root.Parent then
 			stop()
+			return
+		end
+		-- o Shift Lock (Ctrl / botão MIRA) foi ligado no meio do preparo: ele passa a girar o corpo, então cedemos a rotação
+		-- sem mexer no AutoRotate (o SmoothShiftLock cuida dele). Assim os dois nunca giram o personagem ao mesmo tempo.
+		if player:GetAttribute("ShiftLocked") == true and UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
+			conn:Disconnect()
+			active = nil
 			return
 		end
 		local cur = root.CFrame.Rotation

@@ -1,6 +1,11 @@
 # Histórico de mudanças
 
 ## 2026-12-03
+- **Mira do celular com paridade ao PC (sem mira automática):** `TouchAim` agora só pede o cast ao tocar no poder; foi
+  removida a busca/seleção de inimigo, a correção de direção e a retícula branca duplicada. A direção sai do mesmo
+  `CastController.getAim` do PC (raio da câmera pelo centro da tela, onde fica a retícula original do combate). O botão
+  MIRA continua sendo um Shift Lock móvel. `CastFacing` cede a rotação ao Shift Lock quando ele está realmente ativo.
+  Correção: `SmoothShiftLock:_retire` não zerava o atributo `ShiftLocked` no respawn (botão MIRA aceso sem trava).
 - **Validação da preparação (2ª etapa):** (1) a **Bola de Fogo nasce na mão**: `Config/CastAnimations.Fireball.HandOffset`
   (posição da bola no lançamento, relativa ao HRP virado para a mira) é usada por `Behaviors/Projectile`; só muda o ponto de
   partida (direção, hitbox e dano iguais), cai na origem antiga se o corpo não está virado para a mira, se a mão ficaria a
@@ -18,7 +23,8 @@
 - **Punho Elétrico:** o efeito das mãos fica ligado durante toda a duração (antes os emissores nasciam desligados e
   só aparecia a explosão inicial).
 - **Mira no celular = o sistema do Ctrl (SmoothShiftLock):** botão MIRA liga/desliga a trava da câmera, e há uma
-  retícula no centro quando travado. A mira de arrastar foi removida. Destravado, tocar no poder usa mira automática.
+  retícula no centro quando travado. A mira de arrastar foi removida. (A mira automática desta versão foi removida
+  depois, veja a entrada de cima.)
 - **Projétil de Fogo:** explode em área de raio 6 desde o nível 1 (13,2 de dano em área). No nível 3 o raio é 9.
 - **Anti-spam:** intervalo entre poderes 0,8 s (antes 0,25 s), recarga da esquiva 0,8 s (antes 0,35 s) e recarga do
   dash no ar 0,7 s.

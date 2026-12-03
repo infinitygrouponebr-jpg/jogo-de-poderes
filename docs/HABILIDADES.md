@@ -21,9 +21,9 @@ números por nível e escolha (`Shared.Utilities.PowerStats.Resolve`) e o compor
 
 **Como mirar:**
 - **PC:** Q / E / R lançam para o cursor. Com **Ctrl** a câmera trava no ombro e o poder vai para o centro da tela.
-- **Celular:** o botão **MIRA** (retícula, acima do AGACHAR) é o mesmo Ctrl. Travado, o poder vai para o centro da
-  tela (aparece uma retícula no meio). Destravado, tocar no poder mira sozinho no inimigo mais provável (perto e à
-  frente da câmera, incluindo o dummy).
+- **Celular:** o botão **MIRA** (retícula, acima do AGACHAR) é o mesmo Ctrl. Travado, a câmera fica no ombro e a
+  retícula original aparece no centro. Em qualquer modo não existe mira automática: o poder vai para onde a câmera
+  aponta (centro da tela) e quem mira é o jogador, movendo a câmera com o dedo.
 
 ## Poderes em uso no loadout de teste (Q, E, R)
 

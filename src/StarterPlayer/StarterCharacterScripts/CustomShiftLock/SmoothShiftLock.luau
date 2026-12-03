@@ -146,6 +146,7 @@ function SmoothShiftLock:_retire()
 	self._retired = true;
 	if self.Enabled then
 		self.Enabled = false;
+		LocalPlayer:SetAttribute("ShiftLocked", false); --// jogo: sem isso o atributo ficava true depois do respawn (botão MIRA aceso, trava inexistente)
 		self:_updateMouseState();
 		self:_updateMouseIcon();
 	end;
