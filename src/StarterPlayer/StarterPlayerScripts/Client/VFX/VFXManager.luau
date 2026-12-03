@@ -12,6 +12,7 @@ local Remotes = RS:WaitForChild("Remotes")
 local Settings = require(script.Parent.Parent.Settings)
 local PowerStyles = require(script.Parent.PowerStyles)
 local MeleeVFX = require(script.Parent.MeleeVFX)
+local CastVFX = require(script.Parent.CastVFX)
 
 local VFXManager = {}
 
@@ -267,6 +268,11 @@ function defaults.Control(d)
 end
 
 function defaults.CastStart(d)
+	-- Fireball / Singularity / ElectricFist: preparação nas mãos (CastVFX); os demais poderes seguem o pulso padrão abaixo
+	if CastVFX.Handles(d.PowerId) then
+		CastVFX.Start(d, folder, Settings.EffectsQuality)
+		return
+	end
 	local castRoot = d.Model and d.Model:FindFirstChild("HumanoidRootPart")
 	if castRoot then
 		local st = styleFor(d.PowerId)
@@ -318,7 +324,7 @@ function defaults.LootOpened(d)
 	pulse(d.Position + Vector3.new(0, 2, 0), Color3.fromRGB(255, 230, 120), 1, 8, 0.4)
 end
 
-function defaults.CastInterrupted() end
+function defaults.CastInterrupted(d) CastVFX.Stop(d.Model) end
 function defaults.Elimination(d)
 	if d.Position then
 		pulse(d.Position, Color3.fromRGB(255, 255, 255), 2, 16, 0.5)

@@ -9,7 +9,7 @@ return {
 		Duration = 2.4, PullRadius = 20, PullSpeed = 24, TickDamage = 3, TickEvery = 0.5,
 		Damage = 22, AreaRadius = 10, KnockbackSpeed = 85, KnockbackUp = 32,
 		ObjectRadius = 24, MaxObjects = 20, MaxObjectSize = 16, BlockReturn = 7,
-		Cooldown = 15, EnergyCost = 30, CastTime = 0.35, Interruptible = true,
+		Cooldown = 15, EnergyCost = 30, CastTime = 0.7, Interruptible = true,
 	},
 	Levels = {
 		[2] = { Mult = { Damage = 1.2 } },

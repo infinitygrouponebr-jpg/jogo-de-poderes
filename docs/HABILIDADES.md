@@ -33,7 +33,7 @@ números por nível e escolha (`Shared.Utilities.PowerStats.Resolve`) e o compor
   perto. A explosão acontece ao acertar alguém, o chão/parede ou no fim do alcance. O alvo do acerto direto não
   leva o dano da área em dobro.
 - Alcance 70, velocidade 90, raio do projétil 1,2.
-- Recarga 3,5 s, energia 18, conjuração 0,25 s, interrompível.
+- Recarga 3,5 s, energia 18, **preparação 0,5 s** (lançamento aos 0,5 s), interrompível.
 - **Nível 2:** dano ×1,1. **Nível 3:** área de raio 9.
 - **Escolhas:** Mais dano (+15 % dano, +25 % custo) / Mais rápido (+30 % velocidade) / Mais alcance (+30 %).
 - **Fraqueza:** velocidade média e trajetória reta.
@@ -46,7 +46,7 @@ números por nível e escolha (`Shared.Utilities.PowerStats.Resolve`) e o compor
   solta um **raio em cadeia** de 9 de dano no inimigo mais próximo (até 14 studs), com stun de 0,35 s.
 - Com o punho ativo, a **esquiva vira descarga elétrica**: 2 cargas. Quem estiver no caminho do dash (largura 4,5)
   leva 12 de dano e stun de 0,45 s. As cargas têm 0,35 s de intervalo, e o caminho é limitado a 40 studs.
-- Recarga 13 s, energia 25, sem conjuração.
+- Recarga 13 s, energia 25, **preparação 0,45 s** (palmas aos 0,36 s, ativação aos 0,45 s), interrompível.
 - **Nível 2:** dano ×1,35, cadeia ×1,2. **Nível 3:** todo golpe solta raio em cadeia.
 - **Escolhas:** Carga mais longa (×1,4) / Mais descargas (×1,5) / Recarga menor (×0,8).
 - **Visual:** as duas mãos ficam com as mesmas camadas do rastro do dash elétrico (raio, raio escuro, faíscas, linhas
@@ -61,7 +61,7 @@ números por nível e escolha (`Shared.Utilities.PowerStats.Resolve`) e o compor
 - No fim, **explode**: 22 de dano num raio de 10 e **arremessa** jogadores (85 para fora + 32 para cima) e objetos para
   longe, com giro. Os blocos fixos do mapa voltam sozinhos ao lugar 7 s depois.
 - Para não ser puxado, use a tag `NoSingularity` (o Baseplate e o SpawnLocation já ficam de fora).
-- Recarga 15 s, energia 30, conjuração 0,35 s, interrompível.
+- Recarga 15 s, energia 30, **preparação 0,7 s** (lançamento aos 0,7 s), interrompível.
 - **Nível 2:** dano ×1,2. **Nível 3:** atração, objetos e duração maiores.
 - **Escolhas:** Atração maior (×1,3) / Explosão mais forte (dano ×1,3, empurrão ×1,25) / Recarga menor (×0,8).
 - **Visual (`SingularityVFX`, feito com a skill de VFX):**
@@ -104,3 +104,19 @@ O arquétipo `Dash` e o behavior `Shield` existem no código, mas nenhum poder a
 - **Dummy de treino:**
   - Fica no mapa, em (0, 3, -22).
   - Regenera 4 s depois de parar de apanhar, renasce 3 s depois de morrer e volta se for arremessado longe.
+
+## Sistema de preparação dos poderes (Bola de Fogo, Punho Elétrico, Singularidade)
+Fluxo: pedido → servidor valida (energia, recarga, estado) e abre a **preparação** → todos os clientes próximos recebem
+`CastStart` (inimigos veem a preparação) → animação exclusiva + VFX presos às mãos crescem de 0 a 100 % → no tempo de
+preparação o servidor solta o poder de verdade (projétil, bloco do punho ou esfera da singularidade).
+- **Bola de Fogo (0,5 s):** braço à frente, palma para o alvo; bola de fogo cresce na mão (núcleo, chamas, brasas, chamas
+  orbitando, energia sugada, luz). Lançada pelo sistema de projétil existente.
+- **Singularidade (0,7 s):** braço para cima, palma para cima; anomalia escura acima da mão (núcleo, disco e anéis que
+  encolhem, partículas sugadas, esferas orbitando, pulsos, casca de distorção).
+- **Punho Elétrico (0,45 s):** os dois braços recuam, os punhos se chocam (palma) soltando arcos entre as mãos e descargas
+  pelos braços, e terminam em guarda com uma descarga forte.
+- **Cancelamento:** morte, eliminação, atordoamento/interrupção ou perda da capacidade de conjurar cancelam a preparação
+  **e devolvem** energia e recarga. O próprio jogador não consegue cancelar por vontade própria (sem apagar a janela de
+  reação do adversário). Spam é bloqueado enquanto prepara.
+- Configuração: `Config/CastAnimations` (animação, instante de lançamento, mãos) e `CastTime` em cada `Config/Powers/*`.
+  Animações geradas por `tools/make_cast_anims.py` (R6, marcador `Release`).

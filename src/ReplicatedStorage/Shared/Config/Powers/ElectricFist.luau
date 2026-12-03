@@ -4,7 +4,7 @@
 return {
 	Id = "ElectricFist", Name = "Punho Elétrico", Category = "Attack", Archetype = "ElectricFist", Rarity = "Common",
 	Weakness = "Só funciona de perto: sem acertar golpes ou esquivar através do inimigo, não causa nada.",
-	Stats = { Duration = 7, Cooldown = 13, EnergyCost = 25, CastTime = 0,
+	Stats = { Duration = 7, Cooldown = 13, EnergyCost = 25, CastTime = 0.45, Interruptible = true,
 		Damage = 3,            -- dano elétrico extra por golpe
 		ChainDamage = 9, ChainRange = 14,
 		DashDamage = 12, DashCharges = 2, AreaRadius = 4.5, -- largura do caminho da descarga

@@ -145,6 +145,16 @@ local function run(ctx, prep)
 	if not ok then warn(("[PowerService] erro executando %s: %s"):format(ctx.Def.Id, tostring(err))) end
 end
 
+-- Cancela a PREPARAÇÃO em andamento (nada foi disparado ainda). refund = devolve energia e recarga: só nas
+-- interrupções válidas (golpe/atordoamento) ou quando o poder deixou de poder ser usado; o cliente nunca cancela.
+local function cancelCast(entity, token, refund: boolean)
+	if entity.Casting ~= token then return end
+	entity.Casting = nil
+	if refund and token.Refund then token.Refund() end
+	Feedback.Broadcast("CastInterrupted", { Model = entity.Model, PowerId = token.PowerId })
+	PowerService.Sync(entity)
+end
+
 -- Valida e executa. Retorna ok, motivo. Toda a decisão é do servidor.
 function PowerService.TryCast(entity, slotIndex: number, aimDir: Vector3, declaredOrigin: Vector3?)
 	local now = Clock.Now()
@@ -180,14 +190,18 @@ function PowerService.TryCast(entity, slotIndex: number, aimDir: Vector3, declar
 		if used + (s.Range or 0) > Balance.Mobility.MaxDistancePerWindow then return false, "MobilityBudget" end
 	end
 
+	-- estado anterior, para devolver os custos se a preparação for cancelada por uma interrupção válida
+	local prevReadyAt, prevBlocked, prevDefenseLock = slot.ReadyAt, entity.EnergyBlockedUntil, entity.DefenseLockedUntil
 	if not EntityService.SpendEnergy(entity, s.EnergyCost or 0) then return false, "Energy" end
 
 	-- Confirmado: aplica custos e recarga.
 	slot.ReadyAt = now + (s.Cooldown or 0)
 	entity.LastCastAt = now
 	entity.MatchStats.PowersUsed[def.Id] = true
+	local mobilityRecord = nil
 	if def.Category == "Mobility" then
-		table.insert(entity.MobilityLog, { t = now, d = s.Range or 0 })
+		mobilityRecord = { t = now, d = s.Range or 0 }
+		table.insert(entity.MobilityLog, mobilityRecord)
 	elseif def.Category == "Defense" then
 		entity.DefenseLockedUntil = now + (s.Duration or 0) + math.max(Balance.Defense.FatigueSeconds, (s.Duration or 0) * Balance.Defense.FatigueFactor)
 	end
@@ -199,15 +213,34 @@ function PowerService.TryCast(entity, slotIndex: number, aimDir: Vector3, declar
 	local castTime = s.CastTime or 0
 	if castTime > 0 then
 		local token = { Interruptible = s.Interruptible == true, PowerId = def.Id }
+		-- devolve o que a preparação custou (energia, recarga do slot, orçamento de mobilidade, trava de defesa)
+		token.Refund = function()
+			local cur = EntityService.GetEnergy(entity)
+			entity.Energy = math.min(entity.EnergyMax, cur + (s.EnergyCost or 0))
+			entity.EnergyStamp = Clock.Now()
+			entity.EnergyBlockedUntil = prevBlocked
+			if entity.Slots[slotIndex] == slot then slot.ReadyAt = prevReadyAt end
+			if mobilityRecord then
+				local i = table.find(entity.MobilityLog, mobilityRecord)
+				if i then table.remove(entity.MobilityLog, i) end
+			end
+			entity.DefenseLockedUntil = prevDefenseLock
+		end
 		entity.Casting = token
+		-- Dir/Start: os clientes orientam a animação e os VFX da mão pela mesma direção que o servidor vai usar
 		Feedback.Broadcast("CastStart", {
-			Model = entity.Model, PowerId = def.Id, CastTime = castTime,
+			Model = entity.Model, PowerId = def.Id, CastTime = castTime, Dir = ctx.Dir, Slot = slotIndex,
 			Center = prep and prep.Center or nil, Radius = s.AreaRadius,
 		})
 		task.delay(castTime, function()
-			if entity.Casting ~= token then return end
-			entity.Casting = nil
-			if entity.Alive and StatusService.CanCast(entity) then run(ctx, prep) end
+			if entity.Casting ~= token then return end -- interrompido, morreu ou já resolvido
+			if entity.Alive and StatusService.CanCast(entity) and PowerService.CombatGate() then
+				entity.Casting = nil
+				run(ctx, prep)
+			else
+				-- perdeu a condição de uso durante a preparação (atordoado no último instante, fim da partida...)
+				cancelCast(entity, token, entity.Alive)
+			end
 		end)
 	else
 		run(ctx, prep)
@@ -223,11 +256,13 @@ function PowerService.ResetEntity(entity)
 end
 
 EntityService.Interrupted:Connect(function(e)
-	if e.Casting then
-		e.Casting = nil
-		Feedback.Broadcast("CastInterrupted", { Model = e.Model })
-		PowerService.Sync(e)
-	end
+	local token = e.Casting
+	if token then cancelCast(e, token, true) end
+end)
+
+-- Morte: o EntityService já limpou e.Casting; só avisa os clientes para apagarem a animação/VFX de preparação.
+EntityService.Died:Connect(function(e)
+	Feedback.Broadcast("CastInterrupted", { Model = e.Model })
 end)
 
 EntityService.Changed:Connect(PowerService.Sync)

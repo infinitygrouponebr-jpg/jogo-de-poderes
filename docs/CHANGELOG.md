@@ -1,6 +1,11 @@
 # Histórico de mudanças
 
 ## 2026-12-03
+- **Sistema de preparação, ativação e lançamento dos poderes** (Bola de Fogo 0,5 s, Singularidade 0,7 s, Punho Elétrico
+  0,45 s): animação exclusiva por poder (R6, `tools/make_cast_anims.py`) com marcador de lançamento, VFX de preparação
+  presos às mãos (`Client/VFX/CastVFX`, com LOD por distância, limite de efeitos completos e limpeza total), giro do
+  personagem para a direção do tiro (`CastFacing`), cancelamento com devolução de energia/recarga em morte, interrupção
+  ou perda da capacidade de conjurar, e o evento `CastInterrupted`. O servidor segue como autoridade.
 - **Jetpack removida por completo:** item de loot, voo (move `Hover`), barra de combustível (`ThrustBar`), pose de voo
   (`ThrustPose`), montagem da mochila no servidor (`RiftPackRig`) e ícone.
 - **Deitar/rastejar removido.** O `Crouching` foi reescrito só com agachar: X no PC e botão AGACHAR no celular.
