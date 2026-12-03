@@ -300,6 +300,7 @@ function RiftLines:press(touch: boolean?): boolean
 	end
 	table.insert(self.pending, os.clock() + self.cfg.recharge)
 	self:_mirror()
+	ctx.stamina:announce("Rope")
 	local hand = handOf(ctx)
 	local part = target.part
 	target.at = part.CFrame:PointToObjectSpace(target.point)

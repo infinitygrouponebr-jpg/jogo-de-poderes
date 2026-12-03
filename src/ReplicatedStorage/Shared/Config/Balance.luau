@@ -32,6 +32,8 @@ return {
 		Max = 100, Regen = 26, RegenDelay = 0.8,
 		Costs = { Dodge = 18, AirDash = 16, DoubleJump = 12 },
 		MinInterval = { Dodge = 0.5, AirDash = 0.12, DoubleJump = 0.12 }, -- aviso mais rápido que isso é suspeito (esquiva: recarga 0,8 s)
+		BurstSpeed = 56, BurstTime = 0.1,    -- velocidade horizontal (studs/s) acima do teto de momento (48) por BurstTime s sem esquiva/dash/gancho avisado = rajada escondida
+		RopeWindow = 6, RopeMinInterval = 0.5, -- um aviso de gancho justifica rajadas por RopeWindow s (puxada máxima 6 s); no máximo 1 aviso a cada RopeMinInterval s
 		FlagsToViolation = 6, FlagWindow = 10, -- avisos suspeitos nessa janela (s) viram 1 violação de movimento
 		BlockStart = 8,   -- para levantar a guarda
 		BlockDrain = 7,   -- por segundo segurando
@@ -72,6 +74,7 @@ return {
 		KickAfter = 8,              -- correções acumuladas antes de expulsar (fora do Studio)
 		MaxUpSpeed = 130,           -- studs/s de subida (gancho: lineCap 125); acima disso em uma amostra é impossível
 		VerticalTolerance = 8,      -- studs de folga vertical (jitter de replicação)
+		MaxAirTime = 30,            -- segundos seguidos sem tocar o chão (fora de graça/queda): pairar não existe no jogo
 		MaxAirAscent = 500,         -- ganho máximo de altura no ar desde o último chão (3 ganchos de alcance 200 = 600 só em teoria)
 		ClipProbe = Vector3.new(1.2, 2.2, 0.8), -- caixa do corpo testada contra paredes fixas e sólidas
 	},

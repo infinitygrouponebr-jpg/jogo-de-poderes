@@ -67,9 +67,48 @@ EntityService.Registered:Connect(function(e)
 end)
 EntityService.Reset:Connect(function(e) StaminaService.Refill(e) end)
 
+-- Vigia de rajadas: esquiva (14 studs em 0,22 s), dash no ar e gancho passam do teto de velocidade do chão (momento 48).
+-- Rajada de jogador sem aviso de Dodge/AirDash (0,7 s) nem de gancho (RopeWindow) e sem graça do servidor é um movimento
+-- que o cliente fez sem avisar: o servidor cobra o custo de uma esquiva por conta própria (no máximo 1 vez a cada 0,8 s) e,
+-- se não há stamina para cobrar, conta como aviso suspeito (mesma regra de Use).
+local function flagSuspicious(e, now: number, kind: string)
+	local log = e.MoveFlagLog or {}
+	e.MoveFlagLog = log
+	table.insert(log, now)
+	while #log > 0 and now - log[1] > cfg.FlagWindow do table.remove(log, 1) end
+	if #log >= cfg.FlagsToViolation then
+		table.clear(log)
+		MovementValidator.Flag(e, "uso de stamina implausível (" .. kind .. ")")
+	end
+end
+
+local function watchBurst(e, now: number)
+	local v = e.Root.AssemblyLinearVelocity
+	local flat = Vector3.new(v.X, 0, v.Z).Magnitude
+	local used = e.MoveUse or {}
+	local accounted = (e.Model:GetAttribute("MoveGrace") or 0) > now or e.Dropping
+		or now - (used.Dodge or -math.huge) < 0.7 or now - (used.AirDash or -math.huge) < 0.7
+		or now - (used.Rope or -math.huge) < cfg.RopeWindow
+	if flat <= cfg.BurstSpeed or accounted then
+		e.BurstSince = nil
+		return
+	end
+	e.BurstSince = e.BurstSince or now
+	if now - e.BurstSince < cfg.BurstTime or now - (e.BurstChargedAt or -math.huge) < 0.8 then return end
+	e.BurstChargedAt = now
+	local cost = cfg.Costs.Dodge
+	if e.Stamina >= cost then
+		StaminaService.Drain(e, cost)
+		warn(("[AntiExploit] %s: rajada de %.0f studs/s sem aviso; cobrei %d de stamina"):format(e.Model.Name, flat, cost))
+	else
+		flagSuspicious(e, now, "rajada sem aviso e sem stamina")
+	end
+end
+
 RunService.Heartbeat:Connect(function(dt)
 	local now = Clock.Now()
 	for _, e in EntityService.All() do
+		if e.Player and e.Alive and e.Root.Parent and e.Stamina ~= nil then watchBurst(e, now) end
 		if e.Alive and e.Stamina ~= nil then
 			local blocking = e.Melee and e.Melee.Blocking
 			if blocking and e.Player then -- (bonecos de treino seguram a guarda à vontade)
@@ -102,24 +141,29 @@ function StaminaService.Use(e, kind: string): boolean
 	if e.Stamina < cost * 0.5 then plausible = false end
 	last[kind] = now
 	StaminaService.Drain(e, cost)
-	if not plausible then
-		local log = e.MoveFlagLog or {}
-		e.MoveFlagLog = log
-		table.insert(log, now)
-		while #log > 0 and now - log[1] > cfg.FlagWindow do table.remove(log, 1) end
-		if #log >= cfg.FlagsToViolation then
-			table.clear(log)
-			MovementValidator.Flag(e, "uso de stamina implausível (" .. kind .. ")")
-		end
-	end
+	if not plausible then flagSuspicious(e, now, kind) end
 	return plausible
+end
+
+-- Aviso de gancho (não gasta stamina): só registra, no máximo 1 a cada RopeMinInterval s (o gancho tem 3 cargas, 2 s cada).
+function StaminaService.NoteRope(e)
+	init(e)
+	local now = Clock.Now()
+	local used = e.MoveUse or {}
+	e.MoveUse = used
+	if now - (used.Rope or -math.huge) < cfg.RopeMinInterval then
+		flagSuspicious(e, now, "Rope")
+		return
+	end
+	used.Rope = now
 end
 
 Remotes.StaminaUse.OnServerEvent:Connect(function(player: Player, kind: any)
 	if type(kind) ~= "string" then return end
-	if not cfg.Costs[kind] or not RateLimiter.Check(player, "StaminaUse") then return end
+	if (not cfg.Costs[kind] and kind ~= "Rope") or not RateLimiter.Check(player, "StaminaUse") then return end
 	local e = EntityService.GetFromPlayer(player)
-	if e and e.Alive then StaminaService.Use(e, kind) end
+	if not (e and e.Alive) then return end
+	if kind == "Rope" then StaminaService.NoteRope(e) else StaminaService.Use(e, kind) end
 end)
 
 return StaminaService

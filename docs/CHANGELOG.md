@@ -13,7 +13,12 @@
   `MovementValidator.Flag` (violação + expulsão fora do Studio).
 - **C6 stamina:** `StaminaService.Use` confere cadência mínima por tipo (`Stamina.MinInterval`) e stamina suficiente;
   avisos suspeitos são cobrados do mesmo jeito e, em excesso (`FlagsToViolation` em `FlagWindow` s), viram violação.
-  Limite conhecido: quem nunca avisa o servidor não é detectado por aqui (o movimento roda no cliente).
+  **Vigia de rajadas (fecha o "quem nunca avisa"):** `StaminaService` lê a velocidade do corpo no servidor; velocidade
+  horizontal acima de `BurstSpeed` (56) por `BurstTime` sem aviso de Dodge/AirDash, sem aviso de gancho e sem graça do
+  servidor é uma esquiva escondida: o servidor cobra o custo de uma esquiva e, sem stamina, conta como aviso suspeito
+  (violação). O gancho avisa o servidor (`Stamina:announce("Rope")` em `RiftLines:press`, kind "Rope", sem custo, no
+  máximo 1 a cada `RopeMinInterval` s, justifica rajadas por `RopeWindow` s).
+- **C5 voo parado:** novo `MaxAirTime` (30 s seguidos sem tocar o chão fora de graça/queda = violação).
 - Testes novos em `PersistenceTests` (trava perdida e saída durante o Load).
 
 ## 2026-12-03

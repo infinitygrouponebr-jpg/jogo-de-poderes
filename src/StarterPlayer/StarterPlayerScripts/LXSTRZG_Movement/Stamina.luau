@@ -54,6 +54,12 @@ function Stamina:spend(n: number?, kind: string?): boolean
 	return true
 end
 
+-- avisa o servidor de um movimento que não gasta stamina (ex.: "Rope", o gancho), para ele não confundir o impulso com
+-- uma esquiva escondida (StaminaService, vigia de rajadas)
+function Stamina:announce(kind: string)
+	if remote then remote:FireServer(kind) end
+end
+
 function Stamina:step(dt: number)
 	local char = self.player.Character
 	local server = char and char:GetAttribute("Stamina")
