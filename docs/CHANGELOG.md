@@ -1,5 +1,21 @@
 # Histórico de mudanças
 
+## 2026-12-03 (auditoria C1 a C6)
+- **C1 dano de queda:** `FallDamageService` passava `Source = "Fall"` (texto) e o `ApplyDamage` quebrava antes de tirar vida.
+  Agora é `PowerId = "Fall"` sem `Source`, e o `CombatService` trata qualquer `Source` que não seja entidade como dano ambiental.
+- **C2 bonecos de treino:** `EntityService.IsTraining` (boneco do mapa com `Respawn`) não rende XP, abates nem dano nas
+  estatísticas da partida. Os bonecos de teste automatizado (`DevTools.SpawnDummy`) continuam contando.
+- **C3 Save honesto:** `PlayerData.Save` devolve `false`, avisa e põe o perfil em somente leitura quando outro servidor
+  tomou a trava de sessão (antes marcava `Dirty=false` e devolvia `true`).
+- **C4 trava vazada no Load:** se o jogador sai durante o `Load`, a trava gravada é solta na hora.
+- **C5 movimento:** `MovementValidator` agora também confere subida (`MaxUpSpeed`), ganho de altura no ar desde o último
+  chão (`MaxAirAscent`, voo) e corpo dentro de parede fixa e sólida (`ClipProbe`), além da velocidade horizontal. Novo
+  `MovementValidator.Flag` (violação + expulsão fora do Studio).
+- **C6 stamina:** `StaminaService.Use` confere cadência mínima por tipo (`Stamina.MinInterval`) e stamina suficiente;
+  avisos suspeitos são cobrados do mesmo jeito e, em excesso (`FlagsToViolation` em `FlagWindow` s), viram violação.
+  Limite conhecido: quem nunca avisa o servidor não é detectado por aqui (o movimento roda no cliente).
+- Testes novos em `PersistenceTests` (trava perdida e saída durante o Load).
+
 ## 2026-12-03
 - **Mira do celular com paridade ao PC (sem mira automática):** `TouchAim` agora só pede o cast ao tocar no poder; foi
   removida a busca/seleção de inimigo, a correção de direção e a retícula branca duplicada. A direção sai do mesmo

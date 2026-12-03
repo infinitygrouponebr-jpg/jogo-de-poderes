@@ -132,7 +132,22 @@ function PlayerData.Load(player: Player): boolean
 		profile = { Data = newProfile(), ReadOnly = true, Dirty = false, Key = key, Loaded = false }
 		warn(("[PlayerData] %s em modo temporário (%s)"):format(player.Name, locked and "sessão ativa em outro servidor" or tostring(result)))
 	end
-	if player.Parent == nil then return false end
+	if player.Parent == nil then
+		-- o jogador saiu durante o Load: a transformação já gravou a nossa trava e ninguém a solta (onLeave não vê perfil).
+		-- Solta aqui, sem mexer nos dados, para ele entrar em outro servidor sem cair em modo temporário.
+		if profile.Loaded then
+			withRetry(CONFIG.SaveAttempts, function()
+				return backend.Update(key, function(old)
+					if old and old.Lock and old.Lock.JobId == jobId() then
+						old.Lock = nil
+						return old
+					end
+					return nil
+				end)
+			end)
+		end
+		return false
+	end
 	profiles[player] = profile
 	publish(player)
 	return profile.Loaded
@@ -146,9 +161,12 @@ function PlayerData.Save(player: Player, release: boolean?): boolean
 		-- apenas renova a trava
 	end
 	local snapshot = ProfileStore.DeepCopy(p.Data)
+	local lost = false
 	local ok = withRetry(CONFIG.SaveAttempts, function()
+		lost = false -- a transformação pode rodar mais de uma vez
 		return backend.Update(p.Key, function(old)
 			if old and old.Lock and old.Lock.JobId ~= jobId() and os.time() - old.Lock.Time < CONFIG.LockTimeout then
+				lost = true
 				return nil -- perdemos a trava: não sobrescreve a sessão de outro servidor
 			end
 			local new = ProfileStore.DeepCopy(snapshot)
@@ -156,6 +174,13 @@ function PlayerData.Save(player: Player, release: boolean?): boolean
 			return new
 		end)
 	end)
+	if ok and lost then
+		-- nada foi gravado: não é sucesso. O perfil vira somente leitura para não tentar sobrescrever o outro servidor.
+		p.ReadOnly = true
+		warn(("[PlayerData] %s perdeu a trava de sessão para outro servidor; progresso desta sessão NÃO foi salvo"):format(player.Name))
+		publish(player)
+		return false
+	end
 	if ok then p.Dirty = false end
 	return ok
 end

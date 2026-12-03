@@ -67,6 +67,32 @@ function Tests.RunAll()
 	check("Trava: sessão abandonada (expirada) é assumida", PlayerData.Load(c) == true and PlayerData.Get(c).Stats.Matches == 3)
 	PlayerData.Save(c, true)
 
+	-- 4b. Perdeu a trava no meio da sessão (outro servidor assumiu): Save não pode dizer que gravou (auditoria C3)
+	local h = fakePlayer(9007)
+	check("Trava perdida: carrega normalmente", PlayerData.Load(h) == true and not PlayerData.IsReadOnly(h))
+	PlayerData.RecordMatch(h, { Placement = 1, Kills = 2, Damage = 5, Winner = true, Reward = 40, Mode = "Solo" })
+	local coinsBefore = mem.Data["Player_9007"].Coins
+	mem.Data["Player_9007"].Lock = { JobId = "outro-servidor", Time = os.time() }
+	check("Trava perdida: Save devolve false (não finge sucesso)", PlayerData.Save(h, false) == false)
+	check("Trava perdida: nada foi sobrescrito no armazenamento", mem.Data["Player_9007"].Coins == coinsBefore and mem.Data["Player_9007"].Lock.JobId == "outro-servidor")
+	check("Trava perdida: perfil vira somente leitura", PlayerData.IsReadOnly(h) and h.Attrs.ProfileReadOnly == true)
+
+	-- 4c. Jogador sai durante o Load: a trava gravada tem que ser solta (auditoria C4)
+	local leaver = fakePlayer(9008)
+	local origUpdate = mem.Update
+	mem.Update = function(k, t)
+		local ok, r = origUpdate(k, t)
+		if k == "Player_9008" then leaver.Parent = nil end
+		return ok, r
+	end
+	local leftResult = PlayerData.Load(leaver)
+	mem.Update = origUpdate
+	check("Saída no Load: Load devolve false", leftResult == false)
+	check("Saída no Load: trava solta (não vaza por 300 s)", mem.Data["Player_9008"] ~= nil and mem.Data["Player_9008"].Lock == nil)
+	local back = fakePlayer(9008)
+	check("Saída no Load: reentrada carrega com trava (sem modo temporário)", PlayerData.Load(back) == true and not PlayerData.IsReadOnly(back))
+	PlayerData.Save(back, true)
+
 	-- 5. Falhas e retentativas
 	mem.FailNext = 2
 	local e = fakePlayer(9004)

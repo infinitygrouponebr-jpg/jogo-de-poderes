@@ -9,6 +9,7 @@ local Clock = require(RS.Shared.Utilities.Clock)
 local Remotes = require(script.Parent.Parent.Core.Remotes)
 local RateLimiter = require(script.Parent.Parent.AntiExploit.RateLimiter)
 local EntityService = require(script.Parent.EntityService)
+local MovementValidator = require(script.Parent.Parent.AntiExploit.MovementValidator)
 
 local cfg = Balance.Stamina
 local StaminaService = {}
@@ -84,12 +85,41 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 end)
 
+-- Cobra o gasto de um movimento avisado pelo cliente e confere se o aviso é plausível: cadência mínima por tipo
+-- (Balance.Stamina.MinInterval) e stamina suficiente (o cliente prevê com o valor do servidor, então não pode gastar sem ter).
+-- Aviso suspeito é cobrado do mesmo jeito e conta como "flag"; flags demais numa janela viram violação de movimento
+-- (MovementValidator.Flag: correção de posição e, fora do Studio, expulsão). Retorna se o aviso foi plausível.
+-- Limite conhecido: o servidor não vê o movimento em si (é feito no cliente), então quem NUNCA avisa não é pego por aqui.
+function StaminaService.Use(e, kind: string): boolean
+	local cost = cfg.Costs[kind]
+	if not cost then return false end
+	init(e)
+	local now = Clock.Now()
+	local last = e.MoveUse or {}
+	e.MoveUse = last
+	local plausible = true
+	if now - (last[kind] or -math.huge) < (cfg.MinInterval[kind] or 0) then plausible = false end
+	if e.Stamina < cost * 0.5 then plausible = false end
+	last[kind] = now
+	StaminaService.Drain(e, cost)
+	if not plausible then
+		local log = e.MoveFlagLog or {}
+		e.MoveFlagLog = log
+		table.insert(log, now)
+		while #log > 0 and now - log[1] > cfg.FlagWindow do table.remove(log, 1) end
+		if #log >= cfg.FlagsToViolation then
+			table.clear(log)
+			MovementValidator.Flag(e, "uso de stamina implausível (" .. kind .. ")")
+		end
+	end
+	return plausible
+end
+
 Remotes.StaminaUse.OnServerEvent:Connect(function(player: Player, kind: any)
 	if type(kind) ~= "string" then return end
-	local cost = cfg.Costs[kind]
-	if not cost or not RateLimiter.Check(player, "StaminaUse") then return end
+	if not cfg.Costs[kind] or not RateLimiter.Check(player, "StaminaUse") then return end
 	local e = EntityService.GetFromPlayer(player)
-	if e and e.Alive then StaminaService.Drain(e, cost) end -- o cliente já checou; aqui só cobra (nunca negativo)
+	if e and e.Alive then StaminaService.Use(e, kind) end
 end)
 
 return StaminaService

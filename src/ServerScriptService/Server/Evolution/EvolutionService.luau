@@ -158,7 +158,7 @@ end
 -- Fontes de XP ---------------------------------------------------------------------
 
 CombatService.DamageDealt:Connect(function(victim, source, dealt: number, powerId: string?)
-	if not source or source == victim then return end
+	if not source or source == victim or EntityService.IsTraining(victim) then return end
 	local idx = slotIndexFor(source, powerId)
 	if not idx then return end
 	local used = source.EvoDamageXP[victim] or 0

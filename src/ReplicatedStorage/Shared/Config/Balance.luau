@@ -31,6 +31,8 @@ return {
 	Stamina = {
 		Max = 100, Regen = 26, RegenDelay = 0.8,
 		Costs = { Dodge = 18, AirDash = 16, DoubleJump = 12 },
+		MinInterval = { Dodge = 0.5, AirDash = 0.12, DoubleJump = 0.12 }, -- aviso mais rápido que isso é suspeito (esquiva: recarga 0,8 s)
+		FlagsToViolation = 6, FlagWindow = 10, -- avisos suspeitos nessa janela (s) viram 1 violação de movimento
 		BlockStart = 8,   -- para levantar a guarda
 		BlockDrain = 7,   -- por segundo segurando
 		BlockHit = 14,    -- por golpe defendido
@@ -68,6 +70,10 @@ return {
 		FlatTolerance = 8,          -- studs de folga para jitter de replicação
 		StrikesToCorrect = 2,       -- amostras ruins seguidas antes de corrigir a posição
 		KickAfter = 8,              -- correções acumuladas antes de expulsar (fora do Studio)
+		MaxUpSpeed = 130,           -- studs/s de subida (gancho: lineCap 125); acima disso em uma amostra é impossível
+		VerticalTolerance = 8,      -- studs de folga vertical (jitter de replicação)
+		MaxAirAscent = 500,         -- ganho máximo de altura no ar desde o último chão (3 ganchos de alcance 200 = 600 só em teoria)
+		ClipProbe = Vector3.new(1.2, 2.2, 0.8), -- caixa do corpo testada contra paredes fixas e sólidas
 	},
 
 	Feedback = { Radius = 300 },    -- eventos locais só vão a quem está perto (ou sem personagem: espectador)

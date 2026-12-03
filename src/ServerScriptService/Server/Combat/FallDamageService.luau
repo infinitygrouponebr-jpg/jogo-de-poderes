@@ -27,7 +27,8 @@ RS:WaitForChild("FallDamageEvent").OnServerEvent:Connect(function(player: Player
 	if FallDamageService.Gate and not FallDamageService.Gate(e) then return end
 	local dmg = FallDamageService.Damage(height)
 	if dmg > 0 then
-		CombatService.ApplyDamage(e, dmg, { Source = "Fall" })
+		-- dano ambiental: sem Source (Source é uma entidade; uma string quebrava o ApplyDamage e ninguém tomava dano)
+		CombatService.ApplyDamage(e, dmg, { PowerId = "Fall" })
 	end
 end)
 

@@ -126,6 +126,13 @@ function EntityService.InRadius(position: Vector3, radius: number)
 	return out
 end
 
+-- Boneco de treino do mapa (tag CombatDummy + Respawn): serve para testar poderes, mas não rende XP, abates nem estatísticas
+-- (ele renasce como entidade nova, então não há teto por vítima que o segure). Os bonecos de teste automatizado
+-- (DevTools.SpawnDummy, sem Respawn) continuam contando normalmente.
+function EntityService.IsTraining(e): boolean
+	return e ~= nil and e.Player == nil and e.Model ~= nil and e.Model:GetAttribute("Respawn") == true
+end
+
 function EntityService.AreAllies(a, b): boolean
 	return a ~= b and EntityService.AllyCheck(a, b)
 end
