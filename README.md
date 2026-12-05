@@ -9,7 +9,7 @@ poder até o nível 3 com escolhas e lutam com **poderes + combate corpo a corpo
 - **Fantasia:** cada partida monta um "kit de herói" diferente com 3 poderes encontrados no mapa.
 - **Ciclo da partida:**
   1. Saltar no mapa.
-  2. Coletar orbes, baús, cristais e altar.
+  2. Coletar orbes de poder e cristais de energia.
   3. Equipar e evoluir poderes (cartas de evolução).
   4. Sobreviver à zona que fecha.
   5. Ser o último vivo.

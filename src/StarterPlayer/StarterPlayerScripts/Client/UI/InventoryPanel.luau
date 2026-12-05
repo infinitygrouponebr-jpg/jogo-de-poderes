@@ -151,7 +151,7 @@ function InventoryPanel.Refresh()
 			end
 			line("Fraqueza: " .. def.Weakness, Colors.Muted, 11)
 		else
-			line(("[%s] Vazio — encontre um orbe, baú ou altar"):format(key), Colors.Muted, 14)
+			line(("[%s] Vazio — encontre um orbe de poder"):format(key), Colors.Muted, 14)
 		end
 	end
 

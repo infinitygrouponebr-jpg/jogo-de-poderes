@@ -1,11 +1,11 @@
--- Loot do mapa: orbes (poderes), baús, altares e cristais, mais eventos temporários.
+-- Loot do mapa: orbes de poder e cristais de energia, mais eventos temporários (meteoros, cristais).
 -- O servidor decide tudo: o ProximityPrompt só avisa que alguém tentou coletar; distância, estado e
--- disponibilidade são revalidados em Collect().
+-- disponibilidade são revalidados em Collect(). O orbe no servidor é só o ponto de coleta (invisível, com os
+-- atributos Kind e PowerId); a arte, a flutuação, o VFX e o nome ficam no cliente (Client/VFX/LootOrbVFX).
 local Workspace = game:GetService("Workspace")
 local RS = game:GetService("ReplicatedStorage")
 
 local Config = require(RS.Shared.Config.Loot)
-local CardConfig = require(RS.Shared.Config.Cards)
 local Balance = require(RS.Shared.Config.Balance)
 local PowerRegistry = require(RS.Shared.Config.PowerRegistry)
 local Clock = require(RS.Shared.Utilities.Clock)
@@ -14,24 +14,18 @@ local Icons = require(RS.Shared.Config.Icons)
 local EntityService = require(script.Parent.Parent.Combat.EntityService)
 local CombatService = require(script.Parent.Parent.Combat.CombatService)
 local PowerService = require(script.Parent.Parent.Powers.PowerService)
-local CardService = require(script.Parent.Parent.Cards.CardService)
 local EvolutionService = require(script.Parent.Parent.Evolution.EvolutionService)
 local MatchService = require(script.Parent.Parent.Match.MatchService)
 local Feedback = require(script.Parent.Parent.Core.Feedback)
 
 local LootService = {}
 
-local CATEGORY_COLOR = {
-	Mobility = Color3.fromRGB(80, 220, 255), Control = Color3.fromRGB(150, 130, 255),
-	Attack = Color3.fromRGB(255, 130, 50), Defense = Color3.fromRGB(90, 230, 130),
-}
-
 local itemsFolder = Workspace:FindFirstChild("LootItems") or Instance.new("Folder")
 itemsFolder.Name = "LootItems"
 itemsFolder.Parent = Workspace
 
 local items = {}          -- [Model] = item
-local active = { Orb = 0, Chest = 0, Altar = 0 }
+local active = { Orb = 0 }
 local nextId = 0
 local token = 0
 local running = false
@@ -86,14 +80,6 @@ local function randomPoint(): Vector3
 	return groundAt(center + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r))
 end
 
-local function ownedPowers(e): { [string]: boolean }
-	local o = {}
-	for i = 1, Balance.Slots do
-		if e.Slots[i] then o[e.Slots[i].Id] = true end
-	end
-	return o
-end
-
 local function lines(player: Player?, list: { string })
 	if player and #list > 0 then Feedback.To(player, "LootGained", { Lines = list }) end
 end
@@ -114,24 +100,6 @@ local function part(parent: Instance, props: { [string]: any }): Part
 	for k, v in props do p[k] = v end
 	p.Parent = parent
 	return p
-end
-
-local function label(adornee: Part, text: string, color: Color3)
-	local bb = Instance.new("BillboardGui")
-	bb.Size = UDim2.fromOffset(150, 24)
-	bb.StudsOffset = Vector3.new(0, 3.2, 0)
-	bb.MaxDistance = 60
-	bb.Adornee = adornee
-	local t = Instance.new("TextLabel")
-	t.Size = UDim2.fromScale(1, 1)
-	t.BackgroundTransparency = 1
-	t.Font = Enum.Font.GothamBold
-	t.TextSize = 14
-	t.TextColor3 = color
-	t.TextStrokeTransparency = 0.5
-	t.Text = text
-	t.Parent = bb
-	bb.Parent = adornee
 end
 
 local function worldIcon(adornee: Part, assetId: string, tint: Color3?)
@@ -155,55 +123,28 @@ local function createItem(kind: string, position: Vector3, data, counted: boolea
 	local model = Instance.new("Model")
 	model.Name = kind .. nextId
 	local base
-	local hold, action, object = 0, "Coletar", kind
+	local object = kind
 
 	if kind == "Orb" then
+		-- só o ponto de coleta: invisível. O cliente desenha a esfera, o VFX e o nome do poder (LootOrbVFX).
 		local def = PowerRegistry.Get(data.PowerId)
-		local color = CATEGORY_COLOR[def.Category]
-		base = part(model, { Name = "Base", Shape = Enum.PartType.Ball, Size = Vector3.one * 2.2, Material = Enum.Material.Neon,
-			Color = color, Position = position + Vector3.new(0, 2, 0) })
-		label(base, def.Name, color)
-		object = def.Name
-	elseif kind == "Chest" then
-		local gold = data.Tier >= 2
-		base = part(model, { Name = "Base", Size = Vector3.new(3.5, 2.2, 2.4), Material = Enum.Material.Wood,
-			Color = gold and Color3.fromRGB(190, 150, 40) or Color3.fromRGB(110, 70, 35), Position = position + Vector3.new(0, 1.1, 0) })
-		part(model, { Name = "Trim", Size = Vector3.new(3.7, 0.5, 2.6), Material = Enum.Material.Metal,
-			Color = Color3.fromRGB(230, 200, 90), Position = position + Vector3.new(0, 2.3, 0) })
-		if data.Beacon then
-			part(model, { Name = "Beacon", Size = Vector3.new(1, 60, 1), Material = Enum.Material.Neon, Transparency = 0.5,
-				Color = Color3.fromRGB(255, 220, 90), Position = position + Vector3.new(0, 30, 0) })
-		end
-		object = gold and "Baú raro" or "Baú"
-		action = "Abrir"
-	elseif kind == "Altar" then
-		part(model, { Name = "Pedestal", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 7, 7), Material = Enum.Material.Slate,
-			Color = Color3.fromRGB(70, 70, 90), CFrame = CFrame.new(position + Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, 0, math.pi / 2) })
-		base = part(model, { Name = "Base", Shape = Enum.PartType.Ball, Size = Vector3.one * 2.6, Material = Enum.Material.Neon,
-			Color = Color3.fromRGB(255, 90, 200), Position = position + Vector3.new(0, 3, 0) })
-		object = "Altar"
-		action = "Canalizar"
-		hold = Config.Altar.HoldSeconds
+		base = part(model, { Name = "Base", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.2, Transparency = 1,
+			Position = position + Vector3.new(0, 3, 0) })
+		model:SetAttribute("Kind", "Orb")
+		model:SetAttribute("PowerId", data.PowerId)
+		object = "" -- o nome fica sobre o orbe, não no prompt
 	elseif kind == "Crystal" then
 		base = part(model, { Name = "Base", Size = Vector3.new(1.4, 3, 1.4), Material = Enum.Material.Neon,
 			Color = Color3.fromRGB(90, 220, 255), CFrame = CFrame.new(position + Vector3.new(0, 2, 0)) * CFrame.Angles(0.3, 0, 0.3) })
+		worldIcon(base, Icons.Get("Crystal"), Color3.fromRGB(110, 225, 255))
 		object = "Cristal de energia"
 	end
 
-	if kind == "Orb" then
-		worldIcon(base, Icons.ForPower(data.PowerId), CATEGORY_COLOR[PowerRegistry.Get(data.PowerId).Category])
-	elseif kind == "Chest" then
-		worldIcon(base, Icons.Get("Chest"), nil)
-	elseif kind == "Altar" then
-		worldIcon(base, Icons.Get("Crown"), Color3.fromRGB(255, 120, 215))
-	elseif kind == "Crystal" then
-		worldIcon(base, Icons.Get("Crystal"), Color3.fromRGB(110, 225, 255))
-	end
 	model.PrimaryPart = base
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = action
+	prompt.ActionText = "Coletar"
 	prompt.ObjectText = object
-	prompt.HoldDuration = hold
+	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
 	prompt.KeyboardKeyCode = Enum.KeyCode.F   -- E/Q/R são dos poderes
@@ -322,112 +263,6 @@ function handlers.Orb(item, e)
 	return false, result
 end
 
-local function giveFragment(e, out: { string })
-	EvolutionService.GrantFragment(e)
-	table.insert(out, "Fragmento de evolução")
-end
-
-local function giveCard(e, out: { string }, rarityOverride: string?)
-	local id, rarity = CardService.Roll(rng)
-	rarity = rarityOverride or rarity
-	local ok = CardService.Grant(e, id, rarity)
-	if ok then
-		table.insert(out, ("Carta %s: %s"):format(CardConfig.RarityNames[rarity]:lower(), CardConfig.Cards[id].Name))
-	else
-		giveFragment(e, out) -- inventário de cartas cheio: vira fragmento
-	end
-end
-
-local function givePowerFromChest(e, tier: number, position: Vector3, out: { string })
-	local owned = ownedPowers(e)
-	local powerId = pickPower(Config.Orb.TierRarityWeights[tier] or Config.Orb.TierRarityWeights[1], owned)
-	if not powerId or owned[powerId] then
-		giveFragment(e, out)
-		return
-	end
-	local ok = PowerService.Equip(e, powerId)
-	if ok then
-		table.insert(out, "Poder: " .. PowerRegistry.Get(powerId).Name)
-	else
-		spillOrb(position, powerId) -- sem espaço: o poder cai no chão como orbe
-		table.insert(out, "Orbe de " .. PowerRegistry.Get(powerId).Name .. " caiu no chão")
-	end
-end
-
-local function giveResource(e, out: { string })
-	if rng:NextNumber() < 0.5 then
-		CombatService.Heal(e, Config.Chest.Resource.Heal)
-		table.insert(out, ("+%d de vida"):format(Config.Chest.Resource.Heal))
-	else
-		local cur = EntityService.GetEnergy(e)
-		e.Energy = math.min(e.EnergyMax, cur + Config.Chest.Resource.Energy)
-		e.EnergyStamp = Clock.Now()
-		PowerService.Sync(e)
-		table.insert(out, ("+%d de energia"):format(Config.Chest.Resource.Energy))
-	end
-end
-
-function handlers.Chest(item, e)
-	local tier = item.Data.Tier
-	local range = Config.Chest.Rolls[tier] or Config.Chest.Rolls[1]
-	local n = rng:NextInteger(range[1], range[2])
-	local out = {}
-	for _ = 1, n do
-		local kind = pickWeighted(Config.Chest.Weights)
-		if kind == "Power" then givePowerFromChest(e, tier, item.Position, out)
-		elseif kind == "Card" then giveCard(e, out)
-		elseif kind == "Fragment" then giveFragment(e, out)
-		else giveResource(e, out) end
-	end
-	Feedback.Broadcast("LootOpened", { Position = item.Position, Kind = "Chest" })
-	consume(item)
-	lines(e.Player, out)
-	return true
-end
-
-local function armAltar(item, myToken: number)
-	item.Cooling = false
-	item.Prompt.Enabled = true
-	item.Base.Color = Color3.fromRGB(255, 90, 200)
-end
-
-function handlers.Altar(item, e)
-	if item.Cooling then return false, "Cooling" end
-	item.Cooling = true
-	item.Prompt.Enabled = false
-	item.Base.Color = Color3.fromRGB(90, 90, 100)
-	local out = {}
-
-	local owned = ownedPowers(e)
-	local powerId = pickPower({ Rare = 1 }, owned)
-	if powerId and not owned[powerId] then
-		local ok = PowerService.Equip(e, powerId)
-		if ok then
-			table.insert(out, "Poder: " .. PowerRegistry.Get(powerId).Name)
-		else
-			spillOrb(item.Position, powerId)
-			table.insert(out, "Orbe de " .. PowerRegistry.Get(powerId).Name .. " caiu no chão")
-		end
-	else
-		giveFragment(e, out)
-	end
-	giveCard(e, out, Config.Altar.CardRarity)
-
-	Feedback.Broadcast("LootOpened", { Position = item.Position, Kind = "Altar" })
-	lines(e.Player, out)
-
-	local respawn = Config.Spawn.Respawn.Altar or 0
-	if respawn > 0 then
-		local myToken = item.Token
-		task.delay(respawn, function()
-			if token == myToken and not item.Taken and item.Model.Parent then armAltar(item, myToken) end
-		end)
-	else
-		consume(item)
-	end
-	return true
-end
-
 function handlers.Crystal(item, e)
 	local cur = EntityService.GetEnergy(e)
 	e.Energy = math.min(e.EnergyMax, cur + Config.Events.Crystals.Energy)
@@ -455,30 +290,19 @@ end
 
 local function parseAllowed(str: string?): { [string]: boolean }
 	local set = {}
-	for word in string.gmatch(str or "Orb,Chest", "[^,%s]+") do set[word] = true end
+	for word in string.gmatch(str or "Orb", "[^,%s]+") do set[word] = true end
 	return set
 end
 
 local function spawnAtPoint(point: BasePart)
-	local pos = groundAt(point.Position)
-	local lootType = point:GetAttribute("LootType")
-	if lootType == "Altar" then
-		if active.Altar < Config.Spawn.MaxActive.Altar then createItem("Altar", pos, {}, true) end
-		return
-	end
+	-- só orbes de poder (baús e altares foram removidos); pontos marcados como Altar ficam sem uso
+	if point:GetAttribute("LootType") == "Altar" then return end
+	if active.Orb >= Config.Spawn.MaxActive.Orb then return end
 	local tier = point:GetAttribute("Tier") or 1
 	if rng:NextNumber() > (Config.Spawn.Chance[tier] or 0.5) then return end
-	local allowed = parseAllowed(point:GetAttribute("AllowedTypes"))
-	for kind in allowed do
-		if (active[kind] or math.huge) >= (Config.Spawn.MaxActive[kind] or 0) then allowed[kind] = nil end
-	end
-	local kind = pickWeighted(Config.Spawn.TypeWeights, allowed)
-	if kind == "Orb" then
-		local id = pickPower(Config.Orb.TierRarityWeights[tier] or Config.Orb.TierRarityWeights[1])
-		if id then createItem("Orb", pos, { PowerId = id }, true) end
-	elseif kind == "Chest" then
-		createItem("Chest", pos, { Tier = tier }, true)
-	end
+	if not parseAllowed(point:GetAttribute("AllowedTypes")).Orb then return end
+	local id = pickPower(Config.Orb.TierRarityWeights[tier] or Config.Orb.TierRarityWeights[1])
+	if id then createItem("Orb", groundAt(point.Position), { PowerId = id }, true) end
 end
 
 -- Eventos ---------------------------------------------------------------------------------------------
@@ -517,14 +341,6 @@ function events.MeteorShower(myToken: number)
 			if token == myToken then LootService.StrikeMeteor(pos) end
 		end)
 		task.wait(cfg.Spacing)
-	end
-end
-
-function events.SupplyCapsule(myToken: number)
-	local pos = randomPoint()
-	announce("Cápsula de suprimentos caiu no setor " .. sectorName(pos))
-	if token == myToken then
-		createItem("Chest", pos, { Tier = Config.Events.Capsule.Tier, Beacon = true }, false)
 	end
 end
 

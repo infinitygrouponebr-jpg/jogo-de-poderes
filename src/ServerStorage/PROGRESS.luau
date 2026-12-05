@@ -17,9 +17,9 @@ IMPLEMENTADO (testado em playtest, 43/43 testes de servidor passando)
   atributos sempre recalculados da lista (nao excedem o teto). Vitalidade, Resistencia, Agilidade, Energia, Recuperacao
   (limitada, atraso 4s apos dano), Precisao (so Ataque/Controle), Vampirismo (limite 6 HP/s). Regen gratuita do Roblox removida
   (script Health vazio). UI lateral de cartas. Testes: CardTests 23/23, EvolutionTests 22/22, CombatTests 43/43, BalanceLint limpo.
-- Etapa 7 Loot e mapa: Config/Loot, LootService (orbes, baus tier 1/2, altares com canalizacao e recarga, cristais), pickup pendente
+- Etapa 7 Loot e mapa: Config/Loot, LootService (so orbes de poder e cristais; baus e altares removidos em 2026-12-05; orbe visual no cliente: Client/VFX/LootOrbVFX), pickup pendente
   quando o inventario esta cheio (substituir/cancelar/expira em 15s), poder sem espaco vira orbe no chao, poderes de quem morre
-  viram orbes, eventos (chuva de meteoros, capsula de suprimentos, cristais de energia) com anuncios e telegrafo. Distribuicao
+  viram orbes, eventos (chuva de meteoros, cristais de energia; a capsula de suprimentos saiu com os baus) com anuncios e telegrafo. Distribuicao
   aleatoria por partida (chance por tier, limites por tipo, tipos permitidos por ponto). Mapa placeholder: 60 pontos + 30 coberturas.
   Testes: LootTests 27/27 + Combat 43 + Evolution 22 + Cards 23.
 - Etapa 8 Battle Royale: Config/Zone + Config/Match, ZoneMath (compartilhado), ZoneService (fases Hold/Shrink, novo circulo sempre dentro
@@ -65,7 +65,7 @@ DECISOES
 RISCOS CONHECIDOS
 - Movimento do jogador e autoridade do cliente (padrao Roblox): sem anti-speedhack/teleport ainda.
 - Feedback usa FireAllClients (sem filtro de relevancia): filtrar por distancia na Etapa 10.
-- Pontos de loot em Workspace.LootPoints (atributos Tier, LootType=Altar, AllowedTypes). Mapa final: substituir/ajustar os pontos.
+- Pontos de loot em Workspace.LootPoints (atributos Tier, AllowedTypes). Pontos com LootType=Altar ficaram sem uso. Mapa final: substituir/ajustar os pontos.
 - Observacao de testes: ao dar require em modulos pelo execute_luau, o Studio cria uma segunda copia do modulo (e das GUIs do cliente); para UI real, dirija pelo servidor/teclado e leia a GUI.
 - DevNoMovementCheck esta LIGADO no Workspace (necessario para os testes que teletransportam); fora do Studio e ignorado.
 - Icones: licenca do pack proibe revender/redistribuir os arquivos; os 33 assets estao na conta do criador (privados).

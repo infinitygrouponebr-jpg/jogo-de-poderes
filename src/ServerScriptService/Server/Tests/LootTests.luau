@@ -30,7 +30,7 @@ function Tests.RunAll()
 	assert(me, "entidade do jogador não registrada")
 
 	me.Root.Anchored = true -- evita que o teleporte para perto de cobertura ejete/mate o jogador de teste
-	local origPending, origRespawn = Config.Pending.Seconds, Config.Spawn.Respawn.Altar
+	local origPending = Config.Pending.Seconds
 	local function loadout(list)
 		EntityService.ResetMatchState(me)
 		me.Slots = {}
@@ -66,8 +66,8 @@ function Tests.RunAll()
 	local npoints = LootService.StartMatch(111, false)
 	local snapA = snapshot()
 	local orbs, chests, altars = count("Orb"), count("Chest"), count("Altar")
-	check("Distribuição: gera loot dentro dos limites por tipo", orbs > 0 and chests > 0 and orbs <= Config.Spawn.MaxActive.Orb
-		and chests <= Config.Spawn.MaxActive.Chest and altars == 3, ("orb=%d chest=%d altar=%d pontos=%d"):format(orbs, chests, altars, npoints))
+	check("Distribuição: gera orbes de poder dentro do limite", orbs > 0 and orbs <= Config.Spawn.MaxActive.Orb, ("orb=%d pontos=%d"):format(orbs, npoints))
+	check("Distribuição: não há baús nem altares", chests == 0 and altars == 0, ("baus=%d altares=%d"):format(chests, altars))
 	LootService.StartMatch(111, false)
 	check("Distribuição: mesma semente reproduz o mesmo mapa", snapshot() == snapA)
 	LootService.StartMatch(222, false)
@@ -76,7 +76,7 @@ function Tests.RunAll()
 	-- 2. Orbe com slot livre, distância, duplicata
 	loadout({ "Fireball" })
 	local orb = firstOf("Orb", function(it) return it.Data.PowerId ~= "Fireball" and it.Base.Position.Magnitude > 40 end)
-	local far = firstOf("Chest")
+	local far = firstOf("Orb")
 	me.Model:PivotTo(CFrame.new(0, 6, 0))
 	task.wait(0.1)
 	local ok, why = LootService.Collect(orb, player)
@@ -84,6 +84,8 @@ function Tests.RunAll()
 	goTo(orb)
 	local pid = orb.Data.PowerId
 	ok, why = LootService.Collect(orb, player)
+	check("Orbe: servidor expõe Kind/PowerId e a base é invisível (a arte é do cliente)",
+		orb.Model:GetAttribute("Kind") == "Orb" and orb.Model:GetAttribute("PowerId") == pid and orb.Base.Transparency == 1)
 	check("Orbe: poder equipado no slot livre e orbe removido", ok and me.Slots[2] and me.Slots[2].Id == pid and orb.Model.Parent == nil, why)
 	ok, why = LootService.Collect(orb, player)
 	check("Coleta dupla do mesmo orbe rejeitada", not ok and why == "Unavailable", why)
@@ -120,46 +122,7 @@ function Tests.RunAll()
 	check("Pendente: expira sozinho e libera o orbe", me.PendingPickup == nil and o2.Claimed == false)
 	Config.Pending.Seconds = origPending
 
-	-- 4. Baús
-	loadout({ "Fireball" })
-	local gained = 0
-	local chestOk = true
-	local dbg = ""
-	for i = 1, 20 do
-		local c = LootService.CreateItem("Chest", me.Root.Position + Vector3.new(0, -2, 3), { Tier = 1 }, false)
-		local o, w = LootService.Collect(c, player)
-		if not o then chestOk = false; dbg = tostring(w) .. " alive=" .. tostring(me.Alive) .. " st=" .. require(Server.Match.MatchService).GetState() end
-		if #me.Cards > 0 then gained += 1 end
-	end
-	check("Baú: abrir 20 baús consome todos e entrega recompensas (cartas/poderes/XP)", chestOk and (#me.Cards > 0 or me.Slots[2] ~= nil), #me.Cards .. " " .. dbg)
-	loadout({ "Fireball", "ElectricFist", "Singularity" })
-	local spilled = false
-	for _ = 1, 40 do
-		local c = LootService.CreateItem("Chest", me.Root.Position + Vector3.new(0, -2, 3), { Tier = 2 }, false)
-		LootService.Collect(c, player)
-		for _, it in LootService.Items do
-			if it.Kind == "Orb" and not it.Counted then spilled = true end
-		end
-		if spilled then break end
-	end
-	check("Baú: poder sem espaço no inventário cai como orbe no chão (nada se perde)", spilled)
-
-	-- 5. Altar
-	loadout({ "Fireball" })
-	Config.Spawn.Respawn.Altar = 1
-	local altar = LootService.CreateItem("Altar", me.Root.Position + Vector3.new(0, -2, 4), {}, false)
-	ok, why = LootService.Collect(altar, player)
-	local rarePower = me.Slots[2] and PowerRegistry.Get(me.Slots[2].Id).Rarity == "Rare"
-	local rareCard = false
-	for _, c in me.Cards do if c.Rarity == "Rare" then rareCard = true end end
-	check("Altar: concede poder raro e carta rara", ok and rarePower and rareCard, ("%s power=%s card=%s"):format(tostring(why), tostring(rarePower), tostring(rareCard)))
-	ok, why = LootService.Collect(altar, player)
-	check("Altar: entra em recarga e rejeita nova coleta", not ok, why)
-	task.wait(1.4)
-	check("Altar: reaparece após o tempo configurado", altar.Prompt.Enabled == true and altar.Cooling == false)
-	Config.Spawn.Respawn.Altar = origRespawn
-
-	-- 6. Eventos
+	-- 4. Eventos
 	loadout({ "Fireball", "ElectricFist", "Singularity" })
 	me.Model:PivotTo(CFrame.new(0, 6, 0))
 	task.wait(0.3)
@@ -175,13 +138,10 @@ function Tests.RunAll()
 	for _, s in me.Slots do xpAny += s.XP end
 	check("Cristal: +35 de energia, XP de evento e item consumido", ok and me.Energy >= 44 and xpAny > 0 and crystal.Model.Parent == nil, ("energia=%s xp=%s"):format(me.Energy, xpAny))
 
-	LootService.Events.SupplyCapsule(LootService.GetToken())
-	local capsule = firstOf("Chest", function(it) return it.Data.Beacon end)
-	check("Cápsula: baú raro com sinalizador surge no mapa", capsule ~= nil and capsule.Data.Tier == Config.Events.Capsule.Tier)
 	LootService.Events.EnergyCrystals(LootService.GetToken())
 	check("Cristais de energia: cluster de 6 surge", count("Crystal") >= Config.Events.Crystals.Count)
 
-	-- 7. Queda de poderes ao morrer
+	-- 5. Queda de poderes ao morrer
 	local d = DevTools.SpawnDummy(me.Root.Position + Vector3.new(0, 0, -30), "TestDummyL1")
 	task.wait(0.3)
 	PowerService.Equip(d, "Fireball"); PowerService.Equip(d, "ElectricFist")
@@ -194,7 +154,7 @@ function Tests.RunAll()
 	end
 	check("Morte: poderes do eliminado viram orbes", dropped.Fireball and dropped.ElectricFist and count("Orb") >= before + 2)
 
-	-- 8. Limpeza
+	-- 6. Limpeza
 	LootService.Cleanup()
 	check("Limpeza: remove todos os itens e interrompe a partida de loot", next(LootService.Items) == nil
 		and #workspace.LootItems:GetChildren() == 0 and LootService.IsRunning() == false)

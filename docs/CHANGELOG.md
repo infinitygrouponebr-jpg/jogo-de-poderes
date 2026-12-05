@@ -1,5 +1,21 @@
 # Histórico de mudanças
 
+## 2026-12-05 (orbes de poder novas; sem baús e altares)
+- **Removidos:** baús, altares e o evento da cápsula de suprimentos (era um baú). O loot do mapa agora é só **orbe de poder**
+  (e os cristais dos eventos). Pontos de loot marcados como `Altar` ficam sem uso. Cartas e fragmentos de evolução vinham só
+  dos baús e do altar: hoje não há como ganhá-los (a API `CardService.Grant` e `EvolutionService.GrantFragment` segue pronta).
+- **Visual das orbes (`Client/VFX/LootOrbVFX`, feito com a skill de VFX):** o servidor cria só o ponto de coleta, invisível,
+  com `Kind` e `PowerId`; o cliente desenha a arte de cada poder:
+  - Projétil de Fogo: brasa viva, cinzas e fagulhas subindo, partículas puxadas para o núcleo, luz quente que tremula;
+  - Punho Elétrico: núcleo azul com arcos de raio, descarga, fagulhas e dois fragmentos orbitando com rastro;
+  - Singularidade: esfera preta com aro roxo, disco de acreção inclinado, anéis que encolhem e partículas sugadas.
+  - Poder novo sem estilo próprio usa um estilo padrão com a cor da categoria.
+- **Flutuação** suave (sobe e desce, gira devagar). O **nome do poder** aparece acima da orbe quando o jogador chega a
+  26 studs (100% a 15) e some ao se afastar. Brilho curto ao ser coletada. Longe (130 studs) o VFX dorme.
+- Qualidade Baixa usa menos emissores e taxas menores. O `ProximityPrompt` não repete o nome.
+- **Testes:** LootTests 23 (saíram os de baú, altar e cápsula; entrou o de orbe sem baús/altares e o de atributos da orbe).
+  Combat 38, Evolution 22, Card 23, Persistence 32, Match 29: todos passando.
+
 ## 2026-12-05 (remoção dos poderes não aprovados)
 - **Removidos:** Teleporte, Explosão Sísmica, Onda de Repulsão, Reflexão, Prisão de Gelo e Lança Elétrica. Ficam só
   Projétil de Fogo, Punho Elétrico e Singularidade (os 3 aprovados). O loot sorteia apenas esses 3.
