@@ -1,5 +1,6 @@
 return {
 	Id = "Singularity", Name = "Singularidade", Category = "Control", Archetype = "Singularity", Rarity = "Rare",
+	Description = "Lança uma esfera lenta que abre um buraco negro onde bate. Ele puxa inimigos e objetos próximos e causa dano contínuo; no fim, explode e arremessa tudo para longe.",
 	Weakness = "Esfera lenta e telegrafada: dá para sair do raio antes da implosão.",
 	-- Lança uma esfera que abre um buraco negro onde bate (ou no fim do alcance): PUXA inimigos e blocos/objetos
 	-- próximos para o centro por Duration segundos (dano contínuo) e então EXPLODE: dano no centro e arremessa

@@ -1,4 +1,4 @@
--- Inventário completo: poderes (ícone, nível, XP, atributos reais, fraqueza), cartas (com descarte), estatísticas
+-- Inventário (tecla B):  poderes (ícone, nível, XP, atributos reais, fraqueza), cartas (com descarte), estatísticas
 -- permanentes e configurações. Só lê o estado replicado e envia pedidos (DiscardCard); o servidor valida.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -9,6 +9,7 @@ local PowerRegistry = require(RS.Shared.Config.PowerRegistry)
 local PowerStats = require(RS.Shared.Utilities.PowerStats)
 local CardConfig = require(RS.Shared.Config.Cards)
 local Icons = require(RS.Shared.Config.Icons)
+local ItemInfo = require(RS.Shared.Config.ItemInfo)
 local UIKit = require(script.Parent.UIKit)
 local StateController = require(script.Parent.Parent.Controllers.StateController)
 local Settings = require(script.Parent.Parent.Settings)
@@ -39,7 +40,7 @@ make("UIStroke", { Color = Colors.Accent, Thickness = 2 }, openButton)
 icon(openButton, "Backpack", 32, Colors.Accent, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.44) })
 if not Settings.IsTouch then
 	make("TextLabel", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2), Size = UDim2.fromOffset(20, 12), BackgroundTransparency = 1,
-		Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Colors.Muted, Text = "[I]" }, openButton)
+		Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Colors.Muted, Text = "[B]" }, openButton)
 end
 -- Padrão: abaixo da barra de vida/energia (móvel pelo editor de layout)
 LayoutManager.Register("Bag", openButton, "Mochila", function(vp, s, inset)
@@ -51,7 +52,7 @@ LayoutManager.Register("Bag", openButton, "Mochila", function(vp, s, inset)
 end)
 
 -- Painel --------------------------------------------------------------------------------------------------------------
-local gui = UIKit.screenGui(player, "InventoryPanel", 12, 600, 480, 0.5, 1.2)
+local gui, guiScale = UIKit.screenGui(player, "InventoryPanel", 12, 600, 480, 0.5, 1.2)
 gui.Enabled = false
 
 local panel = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(560, 440),
@@ -79,6 +80,119 @@ make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.ne
 local order = 0
 local function nextOrder() order += 1 return order end
 
+-- ordem e formato dos números dos poderes (os nomes e as explicações vêm de ItemInfo.PowerStats)
+local STAT_ORDER = {
+	{ "Damage", "%.0f" }, { "Absorb", "%.0f" }, { "Cooldown", "%.1fs" }, { "EnergyCost", "%.0f" }, { "CastTime", "%.2fs" },
+	{ "Range", "%.0f" }, { "AreaRadius", "%.0f" }, { "Duration", "%.1fs" }, { "ControlDuration", "%.1fs" },
+}
+
+-- Dicas (tooltips): passe o mouse sobre um item (ou toque nele, no celular) para ver o tipo e o que ele faz.
+local tip = make("Frame", { Name = "Tooltip", Visible = false, Size = UDim2.fromOffset(300, 0), AutomaticSize = Enum.AutomaticSize.Y,
+	BackgroundColor3 = Color3.fromRGB(12, 12, 18), BorderSizePixel = 0, ZIndex = 50, Active = false }, gui)
+make("UICorner", { CornerRadius = UDim.new(0, 10) }, tip)
+make("UIStroke", { Color = Colors.Accent, Thickness = 1.5 }, tip)
+make("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }, tip)
+make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 5) }, tip)
+local tipOwner = nil
+
+local function hideTip()
+	tip.Visible = false
+	tipOwner = nil
+end
+
+local function moveTip(x: number, y: number)
+	local s = guiScale.Scale
+	local size, area = tip.AbsoluteSize / s, gui.AbsoluteSize / s
+	local px = (x - gui.AbsolutePosition.X) / s + 16
+	local py = (y - gui.AbsolutePosition.Y) / s + 18
+	tip.Position = UDim2.fromOffset(math.clamp(px, 4, math.max(4, area.X - size.X - 4)), math.clamp(py, 4, math.max(4, area.Y - size.Y - 4)))
+end
+
+-- spec = { Title, TitleColor, Chips = { { Text, Color } }, Lines = { { Text, Color?, Size?, Bold? } } }
+local function showTip(spec, x: number, y: number, owner: Instance)
+	for _, c in tip:GetChildren() do
+		if c:IsA("GuiObject") then c:Destroy() end
+	end
+	local n = 0
+	local function text(t: string, color: Color3, size: number, bold: boolean?)
+		n += 1
+		make("TextLabel", { LayoutOrder = n, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
+			Font = bold and Enum.Font.GothamBold or Enum.Font.Gotham, TextSize = size, TextColor3 = color, TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left, Text = t }, tip)
+	end
+	text(spec.Title, spec.TitleColor or Colors.Text, 16, true)
+	if spec.Chips and #spec.Chips > 0 then
+		n += 1
+		local holder = make("Frame", { LayoutOrder = n, Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1 }, tip)
+		make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, holder)
+		for i, chip in spec.Chips do
+			local l = make("TextLabel", { LayoutOrder = i, Size = UDim2.fromOffset(0, 20), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = chip.Color:Lerp(Color3.new(0, 0, 0), 0.65),
+				Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = chip.Color:Lerp(Color3.new(1, 1, 1), 0.25), Text = chip.Text }, holder)
+			make("UICorner", { CornerRadius = UDim.new(0, 6) }, l)
+			make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, l)
+		end
+	end
+	for _, l in spec.Lines do text(l.Text, l.Color or Colors.Text, l.Size or 12, l.Bold) end
+	tip.Visible = true
+	tipOwner = owner
+	moveTip(x, y)
+	task.defer(moveTip, x, y) -- o tamanho final só sai depois do layout
+end
+
+local function attachTip(obj: GuiObject, specFn: () -> any)
+	obj.Active = true
+	obj.MouseEnter:Connect(function(x, y) showTip(specFn(), x, y, obj) end)
+	obj.MouseMoved:Connect(function(x, y) if tipOwner == obj then moveTip(x, y) end end)
+	obj.MouseLeave:Connect(function() if tipOwner == obj then hideTip() end end)
+	-- celular: toque no item mostra/esconde a dica
+	obj.InputBegan:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.Touch then return end
+		if tipOwner == obj then hideTip() else showTip(specFn(), input.Position.X, input.Position.Y, obj) end
+	end)
+end
+
+local function powerTip(i: number, s, def, stats, color: Color3)
+	local cat, arch = ItemInfo.Categories[def.Category], ItemInfo.Archetypes[def.Archetype]
+	local chips = {}
+	if cat then table.insert(chips, { Text = cat.Name, Color = color }) end
+	if arch then table.insert(chips, { Text = arch.Name, Color = Colors.Muted }) end
+	local lines = {}
+	if def.Description then table.insert(lines, { Text = def.Description, Size = 13 }) end
+	if cat then table.insert(lines, { Text = ("Tipo %s: %s"):format(cat.Name, cat.Text), Color = color }) end
+	if arch then table.insert(lines, { Text = ("Forma %s: %s"):format(arch.Name, arch.Text), Color = Colors.Muted }) end
+	table.insert(lines, { Text = ("Nível %d de 3%s"):format(s.Level, s.XPNext and ". Ganhe XP causando dano para evoluir." or " (máximo)."), Color = Colors.Accent })
+	table.insert(lines, { Text = "Números deste poder:", Color = Colors.Accent, Bold = true })
+	for _, pair in STAT_ORDER do
+		local v, info = stats[pair[1]], ItemInfo.PowerStats[pair[1]]
+		if v and v ~= 0 and info then
+			table.insert(lines, { Text = ("• %s %s — %s"):format(info.Name, pair[2]:format(v), info.Text), Size = 11 })
+		end
+	end
+	table.insert(lines, { Text = "Fraqueza: " .. def.Weakness, Color = Colors.Muted, Size = 11 })
+	table.insert(lines, { Text = ("Tecla %s. Use ▲▼ para trocar de tecla com outro poder."):format(CastController.KeyLabels[i]), Color = Colors.Muted, Size = 11 })
+	return { Title = def.Name, TitleColor = color, Chips = chips, Lines = lines }
+end
+
+local function emptyTip(i: number)
+	return { Title = "Slot vazio", TitleColor = Colors.Muted, Chips = {}, Lines = {
+		{ Text = ("Tecla %s. Encontre um orbe de poder no mapa e segure F perto dele para coletar."):format(CastController.KeyLabels[i]) },
+	} }
+end
+
+local function cardTip(c, def, valueText: string, rarityColor: Color3)
+	local cap = CardConfig.Caps[def.Stat]
+	local capText = def.Stat == "Regen" and ("%.1f/s"):format(cap) or ("%d%%"):format(math.round(cap * 100))
+	return { Title = def.Name, TitleColor = rarityColor, Chips = {
+		{ Text = ("CARTA %s"):format((CardConfig.RarityNames[c.Rarity] or c.Rarity)), Color = rarityColor },
+		{ Text = CardConfig.StatNames[def.Stat], Color = Colors.Muted },
+	}, Lines = {
+		{ Text = ("Efeito: +%s %s. %s"):format(valueText, CardConfig.StatNames[def.Stat], ItemInfo.CardStats[def.Stat] or ""), Size = 13 },
+		{ Text = ("Limite somado de todas as cartas: +%s."):format(capText), Color = Colors.Muted, Size = 11 },
+		{ Text = ItemInfo.CardRarity, Color = Colors.Muted, Size = 11 },
+		{ Text = ("Você guarda até %d cartas. Descartar libera espaço."):format(CardConfig.MaxCards), Color = Colors.Muted, Size = 11 },
+	} }
+end
+
 local function heading(text: string, iconKey: string)
 	local h = make("Frame", { LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 26), BackgroundTransparency = 1 }, scroll)
 	icon(h, iconKey, 18, Colors.Muted, { Position = UDim2.fromOffset(0, 4) })
@@ -88,18 +202,11 @@ end
 
 local function statLine(stats): string
 	local parts = {}
-	local function add(label: string, v, fmt)
-		if v and v ~= 0 then table.insert(parts, ("%s %s"):format(label, (fmt or "%g"):format(v))) end
+	for _, pair in STAT_ORDER do
+		local v = stats[pair[1]]
+		local info = ItemInfo.PowerStats[pair[1]]
+		if v and v ~= 0 and info then table.insert(parts, ("%s %s"):format(info.Name, pair[2]:format(v))) end
 	end
-	add("Dano", stats.Damage, "%.0f")
-	add("Absorção", stats.Absorb, "%.0f")
-	add("Recarga", stats.Cooldown, "%.1fs")
-	add("Energia", stats.EnergyCost, "%.0f")
-	add("Conjuração", stats.CastTime, "%.2fs")
-	add("Alcance", stats.Range, "%.0f")
-	add("Área", stats.AreaRadius, "%.0f")
-	add("Duração", stats.Duration, "%.1fs")
-	add("Controle", stats.ControlDuration, "%.1fs")
 	return table.concat(parts, " • ")
 end
 
@@ -108,6 +215,7 @@ local function updateStats()
 end
 
 function InventoryPanel.Refresh()
+	hideTip()
 	for _, c in scroll:GetChildren() do
 		if c:IsA("GuiObject") then c:Destroy() end
 	end
@@ -115,6 +223,10 @@ function InventoryPanel.Refresh()
 	updateStats()
 
 	heading("PODERES", "Attack")
+	make("TextLabel", { LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
+		Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = Colors.Muted, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
+		Text = Settings.IsTouch and "Toque em um item para ver o que ele faz. Use as setas para trocar a tecla de um poder."
+			or "Passe o mouse em um item para ver o que ele faz. Use as setas ▲▼ para trocar a tecla de um poder." }, scroll)
 	for i = 1, 3 do
 		local s = StateController.Slots[i]
 		local color = Colors.Muted
@@ -129,7 +241,7 @@ function InventoryPanel.Refresh()
 		local iconHolder = make("Frame", { Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(48, 48), BackgroundColor3 = Color3.fromRGB(16, 16, 24), BorderSizePixel = 0 }, row)
 		make("UICorner", { CornerRadius = UDim.new(0, 10) }, iconHolder)
 		icon(iconHolder, s and "Star" or "Lock", 32, color, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Image = s and Icons.ForPower(s.Id) or Icons.Get("Lock") })
-		local content = make("Frame", { Position = UDim2.fromOffset(58, 0), Size = UDim2.new(1, -58, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, row)
+		local content = make("Frame", { Position = UDim2.fromOffset(58, 0), Size = UDim2.new(1, -102, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, row)
 		make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }, content)
 		local function line(text: string, textColor: Color3, size: number, bold: boolean?)
 			make("TextLabel", { LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
@@ -150,8 +262,22 @@ function InventoryPanel.Refresh()
 				end
 			end
 			line("Fraqueza: " .. def.Weakness, Colors.Muted, 11)
+			attachTip(row, function() return powerTip(i, s, def, stats, color) end)
+			-- ▲▼: troca este poder de lugar com o vizinho (e portanto de tecla)
+			local arrows = make("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(36, 60), BackgroundTransparency = 1 }, row)
+			local function arrow(glyph: string, y: number, target: number)
+				local enabled = target >= 1 and target <= 3
+				local b = make("TextButton", { Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(36, 28), BackgroundColor3 = Color3.fromRGB(46, 46, 64),
+					AutoButtonColor = enabled, Active = enabled, Font = Enum.Font.SourceSansBold, TextSize = 18, Text = glyph,
+					TextColor3 = enabled and Colors.Text or Color3.fromRGB(85, 85, 100) }, arrows)
+				make("UICorner", { CornerRadius = UDim.new(0, 8) }, b)
+				if enabled then b.Activated:Connect(function() InventoryPanel.Swap(i, target) end) end
+			end
+			arrow("▲", 0, i - 1)
+			arrow("▼", 32, i + 1)
 		else
 			line(("[%s] Vazio — encontre um orbe de poder"):format(key), Colors.Muted, 14)
+			attachTip(row, function() return emptyTip(i) end)
 		end
 	end
 
@@ -180,8 +306,14 @@ function InventoryPanel.Refresh()
 			make("UIPadding", { PaddingLeft = UDim.new(0, 22) }, discard)
 			icon(discard, "Trash", 16, Colors.Text, { Position = UDim2.new(0, -18, 0.5, -8) })
 			discard.Activated:Connect(function() InventoryPanel.Discard(c.Uid) end)
+			attachTip(row, function() return cardTip(c, def, valueText, rc) end)
 		end
 	end
+end
+
+-- pede ao servidor para trocar dois poderes de slot (a tecla de cada um troca junto); o servidor valida
+function InventoryPanel.Swap(a: number, b: number)
+	Remotes.SwapSlots:FireServer(a, b)
 end
 
 function InventoryPanel.Discard(uid: number)
@@ -196,19 +328,20 @@ function InventoryPanel.Toggle(open: boolean?)
 	local want = open
 	if want == nil then want = not gui.Enabled end
 	gui.Enabled = want
+	hideTip()
 	if want then InventoryPanel.Refresh() end
 end
 
 openButton.Activated:Connect(function() InventoryPanel.Toggle() end)
 closeButton.Activated:Connect(function() InventoryPanel.Toggle(false) end)
 
--- Tecla I: ContextActionService com prioridade alta (não depende de gameProcessed); ignora quando digitando ou editando layout
+-- Tecla B: ContextActionService com prioridade alta (não depende de gameProcessed); ignora quando digitando ou editando layout
 ContextActionService:BindActionAtPriority("ToggleInventory", function(_, state)
 	if state ~= Enum.UserInputState.Begin then return Enum.ContextActionResult.Pass end
 	if UserInputService:GetFocusedTextBox() or LayoutManager.Editing then return Enum.ContextActionResult.Pass end
 	InventoryPanel.Toggle()
 	return Enum.ContextActionResult.Sink
-end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.I)
+end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.B)
 
 StateController.Changed:Connect(function()
 	if gui.Enabled then InventoryPanel.Refresh() end

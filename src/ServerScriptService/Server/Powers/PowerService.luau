@@ -110,6 +110,22 @@ function PowerService.Unequip(entity, slotIndex: number)
 	PowerService.Sync(entity)
 end
 
+-- Troca dois poderes de slot (cada slot tem a sua tecla: Q, E, R). O nível, o XP, a escolha e a recarga viajam com o poder.
+-- Não troca durante uma conjuração. Retorna ok, motivo.
+function PowerService.SwapSlots(entity, a: number, b: number)
+	if not Validate.IsInt(a, 1, Balance.Slots) or not Validate.IsInt(b, 1, Balance.Slots) or a == b then return false, "BadSlot" end
+	if not entity.Alive then return false, "Dead" end
+	if entity.Casting then return false, "Busy" end
+	entity.Slots[a], entity.Slots[b] = entity.Slots[b], entity.Slots[a]
+	-- a evolução pendente aponta para um slot: acompanha o poder
+	local pu = entity.PendingUpgrade
+	if pu then
+		if pu.Slot == a then pu.Slot = b elseif pu.Slot == b then pu.Slot = a end
+	end
+	PowerService.Sync(entity)
+	return true
+end
+
 -- Evolui um slot em +1 nível, com escolha opcional (validada contra a definição).
 function PowerService.SetLevel(entity, slotIndex: number, level: number, choiceId: string?)
 	local slot = entity.Slots[slotIndex]
@@ -283,6 +299,13 @@ Remotes.CastPower.OnServerEvent:Connect(function(player: Player, slot, origin, d
 	local entity = EntityService.GetFromPlayer(player)
 	if not entity then return end
 	PowerService.TryCast(entity, slot, dir, origin)
+end)
+
+Remotes.SwapSlots.OnServerEvent:Connect(function(player: Player, a, b)
+	if not RateLimiter.Check(player, "SwapSlots") then return end
+	local entity = EntityService.GetFromPlayer(player)
+	if not entity then return end
+	PowerService.SwapSlots(entity, a, b)
 end)
 
 -- Troca de poder: só funciona se o servidor tiver um pickup pendente para este jogador.

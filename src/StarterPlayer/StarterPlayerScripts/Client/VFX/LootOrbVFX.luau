@@ -401,7 +401,7 @@ end
 
 local TURN_RATE = 10
 local function shiftLocked(): boolean
-	return Players.LocalPlayer:GetAttribute("ShiftLocked") == true and UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter
+	return Players.LocalPlayer:GetAttribute("ShiftLocked") == true -- mira (Ctrl / botão MIRA) ligada: quem gira o corpo é ela
 end
 -- encerra o giro do jogador local; restore = devolve o AutoRotate (não devolve se outro sistema assumiu a rotação)
 local function dropTurn(r, restore: boolean)

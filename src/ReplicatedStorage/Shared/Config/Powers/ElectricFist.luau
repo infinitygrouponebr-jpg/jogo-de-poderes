@@ -3,6 +3,7 @@
 -- de esquiva) vira uma DESCARGA ELÉTRICA: o caminho do dash eletrocuta quem estiver nele (cargas limitadas).
 return {
 	Id = "ElectricFist", Name = "Punho Elétrico", Category = "Attack", Archetype = "ElectricFist", Rarity = "Common",
+	Description = "Carrega seus punhos de eletricidade por alguns segundos: cada golpe corpo a corpo causa dano elétrico extra, e o último golpe do combo solta um raio que salta para o inimigo mais próximo. Com os punhos carregados, a esquiva vira uma descarga elétrica que fere quem estiver no caminho.",
 	Weakness = "Só funciona de perto: sem acertar golpes ou esquivar através do inimigo, não causa nada.",
 	Stats = { Duration = 7, Cooldown = 13, EnergyCost = 25, CastTime = 0.45, Interruptible = true,
 		Damage = 3,            -- dano elétrico extra por golpe

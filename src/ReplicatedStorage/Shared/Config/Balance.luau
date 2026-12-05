@@ -15,6 +15,7 @@ return {
 	RateLimit = {                 -- por jogador: { máximo de chamadas, janela em segundos }
 		CastPower = { 8, 1 },
 		EquipSwap = { 4, 1 },
+		SwapSlots = { 6, 1 },
 		ChooseUpgrade = { 4, 1 },
 		DiscardCard = { 4, 1 },
 		PickupLoot = { 6, 1 },

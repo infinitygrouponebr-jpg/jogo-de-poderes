@@ -70,6 +70,41 @@ function Tests.RunAll()
 	ok, why = PowerService.Equip(me, spare, 7)
 	check("Inventário: slot inválido rejeitado", not ok, why)
 
+	-- 1b. Trocar poderes de slot (a tecla acompanha o slot: Q/E/R = 1/2/3)
+	setLoadout({ "Fireball", "ElectricFist", "Singularity" })
+	me.Slots[1].Level = 2; me.Slots[1].ReadyAt = 123
+	local s1, s2 = me.Slots[1], me.Slots[2]
+	ok, why = PowerService.SwapSlots(me, 1, 2)
+	check("Troca de slot: 1↔2 aceita", ok == true, why)
+	check("Troca de slot: poderes trocaram de lugar", me.Slots[1] == s2 and me.Slots[2] == s1 and me.Slots[1].Id == "ElectricFist" and me.Slots[2].Id == "Fireball")
+	check("Troca de slot: nível e recarga acompanham o poder", me.Slots[2].Level == 2 and me.Slots[2].ReadyAt == 123)
+	PowerService.SwapSlots(me, 1, 2)
+	check("Troca de slot: trocar de novo desfaz", me.Slots[1].Id == "Fireball" and me.Slots[2].Id == "ElectricFist" and me.Slots[3].Id == "Singularity")
+	ok, why = PowerService.SwapSlots(me, 2, 2)
+	check("Troca de slot: mesmo slot rejeitado", not ok and why == "BadSlot", why)
+	ok, why = PowerService.SwapSlots(me, 0, 2)
+	check("Troca de slot: slot 0 rejeitado", not ok and why == "BadSlot", why)
+	ok, why = PowerService.SwapSlots(me, 1, 4)
+	check("Troca de slot: slot 4 rejeitado", not ok and why == "BadSlot", why)
+	ok, why = PowerService.SwapSlots(me, 1.5, 2)
+	check("Troca de slot: número quebrado rejeitado", not ok and why == "BadSlot", why)
+	ok, why = PowerService.SwapSlots(me, 0 / 0, 2)
+	check("Troca de slot: NaN rejeitado", not ok and why == "BadSlot", why)
+	ok, why = PowerService.SwapSlots(me, "1", 2)
+	check("Troca de slot: texto rejeitado", not ok and why == "BadSlot", why)
+	me.Slots[3] = nil
+	ok = PowerService.SwapSlots(me, 1, 3)
+	check("Troca de slot: com slot vazio move o poder", ok and me.Slots[1] == nil and me.Slots[3] ~= nil and me.Slots[3].Id == "Fireball")
+	me.Casting = { Slot = 2 }
+	ok, why = PowerService.SwapSlots(me, 2, 3)
+	check("Troca de slot: bloqueada durante conjuração", not ok and why == "Busy" and me.Slots[2].Id == "ElectricFist", why)
+	me.Casting = nil
+	me.PendingUpgrade = { Slot = 2, Level = 2 }
+	PowerService.SwapSlots(me, 2, 3)
+	check("Troca de slot: evolução pendente acompanha o poder", me.PendingUpgrade.Slot == 3)
+	me.PendingUpgrade = nil
+	setLoadout({ "Fireball", "ElectricFist", "Singularity" })
+
 	-- 2. Validação de cast e projétil
 	reset()
 	local fire, dash, barrier = slotOf("Fireball"), slotOf("ElectricFist"), slotOf("Singularity")

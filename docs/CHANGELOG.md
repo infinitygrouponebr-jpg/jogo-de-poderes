@@ -1,5 +1,22 @@
 # Histórico de mudanças
 
+## 2026-12-05 (mochila na tecla B, trocar poderes de tecla, dicas dos itens)
+- **Mochila abre com B** (era I). O texto do botão e as notas passaram a dizer B.
+- **Coleta de orbe e a mira (Ctrl / botão MIRA):** com a mira ligada o jogador **não vira** para a orbe; quem gira o corpo é a mira.
+  A checagem agora é só o atributo `ShiftLocked` do jogador (antes também exigia o mouse travado no centro, e por isso virava em alguns casos).
+  Conferido no Play: com `ShiftLocked = true` o `AutoRotate` fica ligado e o corpo não é tocado; com `false` o giro assume o `AutoRotate`.
+- **Trocar poderes de tecla pelo inventário:** cada poder tem setas ▲▼ que o trocam de lugar com o vizinho; as teclas Q/E/R são os slots
+  1/2/3, então a tecla vai junto. Servidor: `PowerService.SwapSlots` (remote `SwapSlots`, limite 6/s). Valida os dois slots (inteiros
+  de 1 a 3, diferentes), recusa durante uma conjuração e leva junto nível, XP, recarga e a evolução pendente.
+- **Dicas (tooltips) nos itens:** passe o mouse (ou toque, no celular) em um poder, slot vazio ou carta. Mostra o **tipo** em etiquetas
+  (Ataque/Controle/Defesa/Mobilidade + a forma: Projétil, Punho Elétrico, Singularidade...), o que o item faz, o significado de cada número
+  (dano, recarga, energia, conjuração, alcance, área, duração), a fraqueza e a tecla. Cartas: efeito, limite somado e raridade.
+  Os textos ficam em `Shared/Config/ItemInfo` e no campo `Description` de cada poder.
+- **Testes:** CombatTests 51 (13 novos de troca de slot: troca, desfazer, slot vazio, slots inválidos/NaN/texto, bloqueio na conjuração,
+  evolução pendente). Loot 35, Evolution 22, Card 23, Persistence 32, Match 29: todos passando. As dicas foram montadas com os dados
+  reais de todos os poderes e cartas sem erro. **Não verificado:** passar o mouse de verdade, clicar nas setas e o giro do corpo visto na
+  tela (a janela do Studio não desenhava: viewport 1x1, `RenderStepped` parado e prompts não aparecem).
+
 ## 2026-12-05 (correção: o poder não chegava ao jogador)
 - **Bug:** com a tecla de verdade, o motor dispara `PromptButtonHoldEnded` no mesmo instante do `Triggered` e **antes** dele
   (medido no Studio). O `EndHold` fechava o canal e o `CompleteHold` rejeitava a coleta: a animação parava, o orbe ficava e o

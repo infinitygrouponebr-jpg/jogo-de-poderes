@@ -28,7 +28,7 @@ IMPLEMENTADO (testado em playtest, 43/43 testes de servidor passando)
   recompensas, resultado completo), UI: zona visual + indicador + aviso fora da zona, planeio, espectador, tela de resultado.
   Partida completa validada: Waiting>Countdown>Drop>InMatch>Result>reset (loot/zona limpos, personagem recarregado).
   Testes: MatchTests 29/29 + Loot 27 + Combat 43 + Evolution 22 + Cards 23 = 144; BalanceLint limpo.
-- Etapa 9 Interface e efeitos: InventoryPanel (poderes com stats reais/XP/fraqueza, cartas com descarte, configuracoes de efeitos e som, tecla I
+- Etapa 9 Interface e efeitos: InventoryPanel (poderes com stats reais/XP/fraqueza, cartas com descarte, configuracoes de efeitos e som, tecla B
   + botao), CombatFeedbackUI (marcador de acerto, direcao do dano, status, barra de conjuracao, vinheta de vida baixa, confirmacao de kill),
   AudioManager + SoundBank (sons temporarios do proprio Roblox, 10 vozes reutilizadas, atenuacao por distancia, troca de ids em um lugar),
   VFX orientado a dados (PowerStyles, trilha so em qualidade alta, orcamento 60/25 incluindo numeros de dano), CastDenied no cliente.
@@ -85,6 +85,6 @@ return {}
 --[[ Ajuste de HUD mobile/configurações
 - HUD móvel: poderes redondos em arco ao lado do botão de pulo; vida/energia ao centro; mochila abaixo; engrenagem fixa no canto superior direito.
 - UI/LayoutManager: elementos do HUD móveis (inclusive o botão de pulo do Roblox); só a engrenagem é fixa. Posições valem só na sessão.
-- UI/SettingsPanel: abas Áudio, Gráficos, Controles. Tecla I via ContextActionService.
+- UI/SettingsPanel: abas Áudio, Gráficos, Controles. Tecla B via ContextActionService.
 - Música: definir Settings.MusicTrackId. Lista de jogadores do Roblox desativada.
 ]]

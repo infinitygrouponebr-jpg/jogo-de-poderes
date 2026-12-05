@@ -5,6 +5,7 @@ local folder = RS:WaitForChild("Remotes")
 local NAMES = {
 	"CastPower",      -- C→S (slot, origem, direção)
 	"EquipSwap",      -- C→S (slot a substituir)
+	"SwapSlots",      -- C→S (slot a, slot b): troca dois poderes de lugar (muda a tecla de cada um)
 	"ChooseUpgrade",  -- C→S (slot, escolha)
 	"DiscardCard",    -- C→S (uid da carta)
 	"Sprint",         -- C→S (boolean: correndo ou não)
