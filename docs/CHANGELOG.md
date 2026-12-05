@@ -1,5 +1,16 @@
 # Histórico de mudanças
 
+## 2026-12-05 (inventário: arrastar para trocar a tecla e dica corrigida)
+- **Dica (tooltip) corrigida:** aparecia como uma caixa preta vazia. O ScreenGui do jogo usa `ZIndexBehavior = Global`, então o texto
+  (ZIndex 1) ficava atrás do fundo da dica (ZIndex 50). O inventário agora usa `Sibling`.
+- **Trocar poderes por arrasto** (no lugar das setas ▲▼): segure um poder e solte sobre outro slot, ou sobre um slot vazio, para trocar a
+  tecla (Q/E/R = slots 1/2/3). Aparece um cartão do poder seguindo o mouse, o slot de destino fica com borda amarela e o de origem
+  fica apagado; cada poder tem uma alça de três barras. Só começa a arrastar depois de 8 px (um clique simples não arrasta e a dica
+  continua funcionando). No celular o arrasto trava a rolagem da lista. A troca continua validada no servidor (`SwapSlots`).
+- **Conferido no Play com mouse e tecla reais (Studio):** B abre o inventário; passar o mouse mostra a dica com todos os textos; arrastar
+  o Projétil de Fogo do slot 1 para o slot vazio 3 mostrou o cartão e o destaque, e ao soltar o poder foi para a tecla R (servidor e tela).
+  Não testado: toque no celular.
+
 ## 2026-12-05 (mochila na tecla B, trocar poderes de tecla, dicas dos itens)
 - **Mochila abre com B** (era I). O texto do botão e as notas passaram a dizer B.
 - **Coleta de orbe e a mira (Ctrl / botão MIRA):** com a mira ligada o jogador **não vira** para a orbe; quem gira o corpo é a mira.

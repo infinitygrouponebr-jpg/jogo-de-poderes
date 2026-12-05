@@ -54,8 +54,9 @@ end)
 -- Painel --------------------------------------------------------------------------------------------------------------
 local gui, guiScale = UIKit.screenGui(player, "InventoryPanel", 12, 600, 480, 0.5, 1.2)
 gui.Enabled = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- a dica (tooltip) e o fantasma do arrasto ficam por cima do painel
 
-local panel = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(560, 440),
+local panel = make("Frame", { Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(560, 440),
 	BackgroundColor3 = Colors.PanelDark, BorderSizePixel = 0 }, gui)
 make("UICorner", { CornerRadius = UDim.new(0, 14) }, panel)
 make("UIStroke", { Color = Colors.Accent, Thickness = 2 }, panel)
@@ -72,7 +73,7 @@ local closeButton = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Posi
 	BackgroundColor3 = Color3.fromRGB(80, 38, 38), Font = Enum.Font.GothamBold, TextSize = 16, TextColor3 = Colors.Text, Text = "X" }, header)
 make("UICorner", { CornerRadius = UDim.new(0, 8) }, closeButton)
 
-local scroll = make("ScrollingFrame", { Position = UDim2.fromOffset(12, 56), Size = UDim2.new(1, -24, 1, -68), BackgroundTransparency = 1, BorderSizePixel = 0,
+local scroll = make("ScrollingFrame", { Name = "List", Position = UDim2.fromOffset(12, 56), Size = UDim2.new(1, -24, 1, -68), BackgroundTransparency = 1, BorderSizePixel = 0,
 	ScrollBarThickness = 6, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y }, panel)
 make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }, scroll)
 
@@ -85,6 +86,9 @@ local STAT_ORDER = {
 	{ "Damage", "%.0f" }, { "Absorb", "%.0f" }, { "Cooldown", "%.1fs" }, { "EnergyCost", "%.0f" }, { "CastTime", "%.2fs" },
 	{ "Range", "%.0f" }, { "AreaRadius", "%.0f" }, { "Duration", "%.1fs" }, { "ControlDuration", "%.1fs" },
 }
+
+-- estado do arrasto (preenchido mais abaixo): { From, Start, Pos, Input, Active, Ghost }
+local drag = nil
 
 -- Dicas (tooltips): passe o mouse sobre um item (ou toque nele, no celular) para ver o tipo e o que ele faz.
 local tip = make("Frame", { Name = "Tooltip", Visible = false, Size = UDim2.fromOffset(300, 0), AutomaticSize = Enum.AutomaticSize.Y,
@@ -141,7 +145,10 @@ end
 
 local function attachTip(obj: GuiObject, specFn: () -> any)
 	obj.Active = true
-	obj.MouseEnter:Connect(function(x, y) showTip(specFn(), x, y, obj) end)
+	obj.MouseEnter:Connect(function(x, y)
+		if drag and drag.Active then return end
+		showTip(specFn(), x, y, obj)
+	end)
 	obj.MouseMoved:Connect(function(x, y) if tipOwner == obj then moveTip(x, y) end end)
 	obj.MouseLeave:Connect(function() if tipOwner == obj then hideTip() end end)
 	-- celular: toque no item mostra/esconde a dica
@@ -169,13 +176,14 @@ local function powerTip(i: number, s, def, stats, color: Color3)
 		end
 	end
 	table.insert(lines, { Text = "Fraqueza: " .. def.Weakness, Color = Colors.Muted, Size = 11 })
-	table.insert(lines, { Text = ("Tecla %s. Use ▲▼ para trocar de tecla com outro poder."):format(CastController.KeyLabels[i]), Color = Colors.Muted, Size = 11 })
+	table.insert(lines, { Text = ("Tecla %s. Arraste sobre outro slot para trocar de tecla."):format(CastController.KeyLabels[i]), Color = Colors.Muted, Size = 11 })
 	return { Title = def.Name, TitleColor = color, Chips = chips, Lines = lines }
 end
 
 local function emptyTip(i: number)
 	return { Title = "Slot vazio", TitleColor = Colors.Muted, Chips = {}, Lines = {
 		{ Text = ("Tecla %s. Encontre um orbe de poder no mapa e segure F perto dele para coletar."):format(CastController.KeyLabels[i]) },
+		{ Text = "Arraste um poder para cá para mover a tecla dele.", Color = Colors.Muted, Size = 11 },
 	} }
 end
 
@@ -214,8 +222,107 @@ local function updateStats()
 	statsLabel.Text = ("%d vitórias • %d elim. • %d moedas"):format(player:GetAttribute("Wins") or 0, player:GetAttribute("Kills") or 0, player:GetAttribute("Coins") or 0)
 end
 
-function InventoryPanel.Refresh()
+-- Arrastar e soltar: arraste um poder sobre outro slot (ou um slot vazio) para trocar de tecla. O servidor valida a troca.
+local slots = {} -- [i] = { Row, Stroke, Color, Transp }
+local DRAG_THRESHOLD = 8
+
+local function slotAt(pos: Vector2): number?
+	for i = 1, 3 do
+		local sl = slots[i]
+		if sl and sl.Row.Parent then
+			local p, sz = sl.Row.AbsolutePosition, sl.Row.AbsoluteSize
+			if pos.X >= p.X and pos.X <= p.X + sz.X and pos.Y >= p.Y and pos.Y <= p.Y + sz.Y then return i end
+		end
+	end
+	return nil
+end
+
+local function paintSlots()
+	local active = drag ~= nil and drag.Active
+	local over = active and slotAt(drag.Pos) or nil
+	for i = 1, 3 do
+		local sl = slots[i]
+		if sl and sl.Row.Parent then
+			local isFrom = active and drag.From == i
+			local isTarget = active and over == i and over ~= drag.From
+			sl.Row.BackgroundTransparency = isFrom and 0.65 or 0
+			sl.Stroke.Color = isTarget and Colors.Accent or sl.Color
+			sl.Stroke.Thickness = isTarget and 3 or 1.5
+			sl.Stroke.Transparency = isTarget and 0 or sl.Transp
+		end
+	end
+end
+
+local function endDrag(drop: boolean)
+	local d = drag
+	if not d then return end
+	drag = nil
+	if d.Ghost then d.Ghost:Destroy() end
+	scroll.ScrollingEnabled = true
+	if drop and d.Active then
+		local target = slotAt(d.Pos)
+		if target and target ~= d.From then InventoryPanel.Swap(d.From, target) end
+	end
+	paintSlots()
+end
+
+local function moveGhost()
+	if not (drag and drag.Ghost) then return end
+	local s = guiScale.Scale
+	drag.Ghost.Position = UDim2.fromOffset((drag.Pos.X - gui.AbsolutePosition.X) / s, (drag.Pos.Y - gui.AbsolutePosition.Y) / s)
+end
+
+local function activateDrag()
+	local d = drag
+	if not d then return end
+	d.Active = true
 	hideTip()
+	scroll.ScrollingEnabled = false -- no celular, o arrasto não rola a lista
+	local sl = slots[d.From]
+	if not sl then endDrag(false) return end
+	local ghost = make("Frame", { Name = "DragGhost", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(250, 54), BackgroundColor3 = Colors.Row,
+		BackgroundTransparency = 0.05, BorderSizePixel = 0, ZIndex = 60, Active = false }, gui)
+	make("UICorner", { CornerRadius = UDim.new(0, 10) }, ghost)
+	make("UIStroke", { Color = sl.Color, Thickness = 2 }, ghost)
+	make("ImageLabel", { Position = UDim2.fromOffset(9, 9), Size = UDim2.fromOffset(36, 36), BackgroundTransparency = 1, Image = d.Image, ImageColor3 = sl.Color, ZIndex = 61 }, ghost)
+	make("TextLabel", { Position = UDim2.fromOffset(54, 0), Size = UDim2.new(1, -60, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 14,
+		TextColor3 = sl.Color, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = d.Label, ZIndex = 61 }, ghost)
+	d.Ghost = ghost
+	moveGhost()
+	paintSlots()
+end
+
+local function pressSlot(i: number, input: InputObject, label: string, image: string)
+	endDrag(false)
+	local p = Vector2.new(input.Position.X, input.Position.Y)
+	drag = { From = i, Start = p, Pos = p, Input = input, Active = false, Label = label, Image = image }
+end
+
+UserInputService.InputChanged:Connect(function(input)
+	if not drag then return end
+	local moving = input.UserInputType == Enum.UserInputType.MouseMovement or (input.UserInputType == Enum.UserInputType.Touch and input == drag.Input)
+	if not moving then return end
+	drag.Pos = Vector2.new(input.Position.X, input.Position.Y)
+	if not drag.Active and (drag.Pos - drag.Start).Magnitude >= DRAG_THRESHOLD then activateDrag() end
+	if drag.Active then
+		moveGhost()
+		paintSlots()
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if not drag then return end
+	local sameButton = drag.Input.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseButton1
+	if sameButton or input == drag.Input then
+		drag.Pos = Vector2.new(input.Position.X, input.Position.Y)
+		endDrag(true)
+	end
+end)
+
+function InventoryPanel.Refresh()
+	local wasDragging = drag ~= nil and drag.Active
+	if not wasDragging then hideTip() end
+	table.clear(slots)
 	for _, c in scroll:GetChildren() do
 		if c:IsA("GuiObject") then c:Destroy() end
 	end
@@ -225,23 +332,24 @@ function InventoryPanel.Refresh()
 	heading("PODERES", "Attack")
 	make("TextLabel", { LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
 		Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = Colors.Muted, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
-		Text = Settings.IsTouch and "Toque em um item para ver o que ele faz. Use as setas para trocar a tecla de um poder."
-			or "Passe o mouse em um item para ver o que ele faz. Use as setas ▲▼ para trocar a tecla de um poder." }, scroll)
+		Text = Settings.IsTouch and "Toque em um item para ver o que ele faz. Arraste um poder para outro slot para trocar a tecla."
+			or "Passe o mouse em um item para ver o que ele faz. Arraste um poder para outro slot para trocar a tecla." }, scroll)
 	for i = 1, 3 do
 		local s = StateController.Slots[i]
 		local color = Colors.Muted
 		local def = s and PowerRegistry.Get(s.Id)
 		if def then color = Colors.Category[def.Category] or Colors.Text end
-		local row = make("Frame", { LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Colors.Row, BorderSizePixel = 0 }, scroll)
+		local row = make("Frame", { Name = "Slot" .. i, LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Colors.Row, BorderSizePixel = 0 }, scroll)
 		make("UICorner", { CornerRadius = UDim.new(0, 10) }, row)
-		make("UIStroke", { Color = color, Thickness = 1.5, Transparency = s and 0.2 or 0.7 }, row)
+		local stroke = make("UIStroke", { Color = color, Thickness = 1.5, Transparency = s and 0.2 or 0.7 }, row)
+		slots[i] = { Row = row, Stroke = stroke, Color = color, Transp = s and 0.2 or 0.7 }
 		make("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, row)
 		make("UISizeConstraint", { MinSize = Vector2.new(0, 66) }, row)
 		-- ícone grande à esquerda (dentro do padding)
 		local iconHolder = make("Frame", { Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(48, 48), BackgroundColor3 = Color3.fromRGB(16, 16, 24), BorderSizePixel = 0 }, row)
 		make("UICorner", { CornerRadius = UDim.new(0, 10) }, iconHolder)
 		icon(iconHolder, s and "Star" or "Lock", 32, color, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Image = s and Icons.ForPower(s.Id) or Icons.Get("Lock") })
-		local content = make("Frame", { Position = UDim2.fromOffset(58, 0), Size = UDim2.new(1, -102, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, row)
+		local content = make("Frame", { Position = UDim2.fromOffset(58, 0), Size = UDim2.new(1, -96, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, row)
 		make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }, content)
 		local function line(text: string, textColor: Color3, size: number, bold: boolean?)
 			make("TextLabel", { LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
@@ -263,18 +371,16 @@ function InventoryPanel.Refresh()
 			end
 			line("Fraqueza: " .. def.Weakness, Colors.Muted, 11)
 			attachTip(row, function() return powerTip(i, s, def, stats, color) end)
-			-- ▲▼: troca este poder de lugar com o vizinho (e portanto de tecla)
-			local arrows = make("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(36, 60), BackgroundTransparency = 1 }, row)
-			local function arrow(glyph: string, y: number, target: number)
-				local enabled = target >= 1 and target <= 3
-				local b = make("TextButton", { Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(36, 28), BackgroundColor3 = Color3.fromRGB(46, 46, 64),
-					AutoButtonColor = enabled, Active = enabled, Font = Enum.Font.SourceSansBold, TextSize = 18, Text = glyph,
-					TextColor3 = enabled and Colors.Text or Color3.fromRGB(85, 85, 100) }, arrows)
-				make("UICorner", { CornerRadius = UDim.new(0, 8) }, b)
-				if enabled then b.Activated:Connect(function() InventoryPanel.Swap(i, target) end) end
+			-- alça (três barras): sinaliza que dá para arrastar; o arrasto vale na linha toda
+			local grip = make("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -2, 0.5, 0), Size = UDim2.fromOffset(22, 16), BackgroundTransparency = 1 }, row)
+			for b = 0, 2 do
+				make("Frame", { Position = UDim2.fromOffset(0, b * 6), Size = UDim2.fromOffset(22, 3), BackgroundColor3 = Colors.Muted, BorderSizePixel = 0 }, grip)
 			end
-			arrow("▲", 0, i - 1)
-			arrow("▼", 32, i + 1)
+			row.InputBegan:Connect(function(input)
+				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+					pressSlot(i, input, ("[%s] %s"):format(key, def.Name), Icons.ForPower(s.Id))
+				end
+			end)
 		else
 			line(("[%s] Vazio — encontre um orbe de poder"):format(key), Colors.Muted, 14)
 			attachTip(row, function() return emptyTip(i) end)
