@@ -12,6 +12,9 @@
   - Poder novo sem estilo próprio usa um estilo padrão com a cor da categoria.
 - **Flutuação** suave (sobe e desce, gira devagar). O **nome do poder** aparece acima da orbe quando o jogador chega a
   26 studs (100% a 15) e some ao se afastar. Brilho curto ao ser coletada. Longe (130 studs) o VFX dorme.
+- **Demonstração:** o atributo `DevDemoOrbs` (Workspace, só Studio) cria 3 orbes perto do spawn no lobby (Fogo, Punho Elétrico,
+  Singularidade); somem quando a partida começa e voltam no lobby. Remover antes de publicar (o `MultiplayerScenario` espera o
+  loot vazio após o reset e falha com ele ligado).
 - Qualidade Baixa usa menos emissores e taxas menores. O `ProximityPrompt` não repete o nome.
 - **Testes:** LootTests 23 (saíram os de baú, altar e cápsula; entrou o de orbe sem baús/altares e o de atributos da orbe).
   Combat 38, Evolution 22, Card 23, Persistence 32, Match 29: todos passando.

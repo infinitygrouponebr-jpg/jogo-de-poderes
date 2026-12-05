@@ -2,6 +2,7 @@
 --   DevCombatAlways (bool)  permite combate fora da partida
 --   DevMinPlayers (number)  jogadores mínimos para iniciar partida
 --   DevAutoLoadout (string) "Fireball,ElectricFist,Singularity" equipa ao nascer
+--   DevDemoOrbs (bool)      3 orbes de demonstração perto do spawn no lobby (somem quando a partida começa)
 -- REMOVA estes atributos antes de publicar.
 local Players = game:GetService("Players")
 local CollectionService = game:GetService("CollectionService")
@@ -45,5 +46,26 @@ for _, p in Players:GetPlayers() do
 	local e = p.Character and EntityService.Get(p.Character)
 	if e and #e.Slots == 0 then task.spawn(devLoadout, e) end
 end
+
+-- Orbes de demonstração: só no Studio, só no lobby, não ficam salvas no mapa (são criadas ao iniciar o servidor).
+local DEMO_POWERS = { { "Fireball", Vector3.new(-9, 0, -13) }, { "ElectricFist", Vector3.new(0, 0, -15) }, { "Singularity", Vector3.new(9, 0, -13) } }
+local demo = {}
+local function spawnDemoOrbs()
+	if not game:GetService("RunService"):IsStudio() or Workspace:GetAttribute("DevDemoOrbs") ~= true then return end
+	local LootService = require(script.Parent.Parent.Loot.LootService)
+	for i, d in DEMO_POWERS do
+		if not (demo[i] and demo[i].Model.Parent) then
+			local hit = Workspace:Raycast(d[2] + Vector3.new(0, 60, 0), Vector3.new(0, -150, 0))
+			demo[i] = LootService.CreateItem("Orb", hit and hit.Position or d[2], { PowerId = d[1] }, false)
+		end
+	end
+end
+task.defer(function()
+	task.wait(2)
+	spawnDemoOrbs()
+	require(script.Parent.Parent.Match.MatchService).StateChanged:Connect(function(state)
+		if state == "Waiting" then task.wait(1); spawnDemoOrbs() end
+	end)
+end)
 
 return DevTools
