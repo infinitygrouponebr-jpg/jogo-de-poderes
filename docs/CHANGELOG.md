@@ -1,5 +1,13 @@
 # Histórico de mudanças
 
+## 2026-12-05 (correção: o poder não chegava ao jogador)
+- **Bug:** com a tecla de verdade, o motor dispara `PromptButtonHoldEnded` no mesmo instante do `Triggered` e **antes** dele
+  (medido no Studio). O `EndHold` fechava o canal e o `CompleteHold` rejeitava a coleta: a animação parava, o orbe ficava e o
+  poder não vinha. Os testes antigos chamavam só `BeginHold` e `CompleteHold`, sem a ordem real.
+- **Correção:** se o jogador já segurou o tempo, o `EndHold` mantém o canal por 0,5 s para o `Triggered` chegar (se não vier,
+  fecha); soltar antes do tempo continua cancelando. Verificado com o prompt de verdade no Play (`InputHoldBegin` no cliente):
+  poder equipado, orbe removido, brilho no jogador. LootTests 35 (2 novos com a ordem real); demais suítes iguais.
+
 ## 2026-12-05 (coleta de orbe com tempo)
 - **Segurar F por 1,2 s** (`Config/Loot` `Orb.CollectSeconds`) para coletar um poder. O servidor mede o tempo desde o início da
   segurada (`LootService.BeginHold/EndHold/CompleteHold`) e **cancela se o jogador sofrer dano** ou morrer; quem foi cancelado

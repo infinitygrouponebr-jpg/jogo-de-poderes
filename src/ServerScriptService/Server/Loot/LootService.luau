@@ -202,7 +202,16 @@ end
 function LootService.EndHold(item, player: Player)
 	local e = player and EntityService.GetFromPlayer(player)
 	local ch = e and channels[e]
-	if ch and ch.Item == item then endChannel(e, "Released") end
+	if not (ch and ch.Item == item) then return end
+	if Clock.Now() - ch.Start >= Config.Orb.CollectSeconds * 0.8 then
+		-- o motor dispara HoldEnded no MESMO instante do Triggered, e ANTES dele (medido no Studio): se já segurou o tempo,
+		-- mantém o canal por um instante para o Triggered chegar; se ele não vier, fecha.
+		task.delay(0.5, function()
+			if channels[e] == ch then endChannel(e, "Released") end
+		end)
+	else
+		endChannel(e, "Released")
+	end
 end
 
 -- o prompt completou a segurada: só vale se o servidor viu o início há tempo suficiente e nada cancelou
