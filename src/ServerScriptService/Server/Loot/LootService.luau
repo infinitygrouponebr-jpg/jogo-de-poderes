@@ -30,6 +30,7 @@ local nextId = 0
 local token = 0
 local running = false
 local rng = Random.new()
+local channels = setmetatable({}, { __mode = "k" }) -- [entidade] = { Item, Start }: quem está segurando F numa orbe
 
 LootService.Items = items
 
@@ -144,7 +145,7 @@ local function createItem(kind: string, position: Vector3, data, counted: boolea
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Coletar"
 	prompt.ObjectText = object
-	prompt.HoldDuration = 0
+	prompt.HoldDuration = kind == "Orb" and Config.Orb.CollectSeconds or 0
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
 	prompt.KeyboardKeyCode = Enum.KeyCode.F   -- E/Q/R são dos poderes
@@ -155,7 +156,13 @@ local function createItem(kind: string, position: Vector3, data, counted: boolea
 	items[model] = item
 	if item.Counted then active[kind] += 1 end
 	model.Parent = itemsFolder
-	prompt.Triggered:Connect(function(player) LootService.Collect(item, player) end)
+	if kind == "Orb" then
+		prompt.PromptButtonHoldBegan:Connect(function(player) LootService.BeginHold(item, player) end)
+		prompt.PromptButtonHoldEnded:Connect(function(player) LootService.EndHold(item, player) end)
+		prompt.Triggered:Connect(function(player) LootService.CompleteHold(item, player) end)
+	else
+		prompt.Triggered:Connect(function(player) LootService.Collect(item, player) end)
+	end
 	return item
 end
 
@@ -168,6 +175,54 @@ local function consume(item)
 end
 
 LootService.CreateItem = createItem
+
+-- Coleta de orbe com tempo (segurar F) ----------------------------------------------------------------------------
+-- BeginHold/EndHold/CompleteHold ligam ao ProximityPrompt. O servidor mede o tempo desde o início da segurada e cancela
+-- se o jogador sofrer dano ou morrer; quem foi cancelado tem de soltar e segurar F de novo. O cliente só desenha
+-- (braço esticado, fluxo de energia, barra e brilho final: Client/VFX/LootOrbVFX) a partir dos eventos OrbChannel.
+local function endChannel(e, reason: string)
+	local ch = channels[e]
+	if not ch then return end
+	channels[e] = nil
+	Feedback.Broadcast("OrbChannel", { Model = e.Model, Orb = ch.Item.Model, Active = false, Reason = reason })
+end
+
+function LootService.BeginHold(item, player: Player)
+	local e = player and EntityService.GetFromPlayer(player)
+	if not e or not e.Alive or not item or item.Taken or item.Claimed or not item.Model.Parent then return false end
+	if not MatchService.IsCombatAllowed() then return false end
+	if (e.Root.Position - item.Base.Position).Magnitude > Config.PickupDistance then return false end
+	endChannel(e, "Restart")
+	channels[e] = { Item = item, Start = Clock.Now() }
+	Feedback.Broadcast("OrbChannel", { Model = e.Model, Orb = item.Model, PowerId = item.Data.PowerId, Active = true,
+		Seconds = Config.Orb.CollectSeconds })
+	return true
+end
+
+function LootService.EndHold(item, player: Player)
+	local e = player and EntityService.GetFromPlayer(player)
+	local ch = e and channels[e]
+	if ch and ch.Item == item then endChannel(e, "Released") end
+end
+
+-- o prompt completou a segurada: só vale se o servidor viu o início há tempo suficiente e nada cancelou
+function LootService.CompleteHold(item, player: Player)
+	local e = player and EntityService.GetFromPlayer(player)
+	if not e then return false, "NoEntity" end
+	local ch = channels[e]
+	local valid = ch ~= nil and ch.Item == item and Clock.Now() - ch.Start >= Config.Orb.CollectSeconds * 0.8
+	endChannel(e, valid and "Done" or "Rejected")
+	if not valid then return false, "NotHeld" end
+	return LootService.Collect(item, player)
+end
+
+function LootService.IsChanneling(e): boolean
+	return channels[e] ~= nil
+end
+
+CombatService.DamageDealt:Connect(function(victim, _source, amount)
+	if amount and amount > 0 and channels[victim] then endChannel(victim, "Damaged") end
+end)
 
 local function pickPower(rarityWeights, exclude: { [string]: boolean }?): string?
 	local rarity = pickWeighted(rarityWeights)
@@ -226,6 +281,7 @@ PowerService.PickupResolver = function(e, slot: number)
 		e.PendingPickup = nil
 		if p.Item then consume(p.Item) end
 		PowerService.Sync(e)
+		Feedback.Broadcast("OrbCollected", { Model = e.Model, PowerId = p.PowerId })
 		lines(e.Player, { "Poder: " .. PowerRegistry.Get(p.PowerId).Name })
 	else
 		release(e)
@@ -253,6 +309,7 @@ function handlers.Orb(item, e)
 	local result = grantPower(e, powerId, item)
 	if result == "Equipped" then
 		consume(item)
+		Feedback.Broadcast("OrbCollected", { Model = e.Model, PowerId = powerId })
 		lines(e.Player, { "Poder: " .. PowerRegistry.Get(powerId).Name })
 		return true
 	elseif result == "Pending" then
@@ -380,6 +437,7 @@ end
 
 function LootService.Cleanup()
 	token += 1
+	table.clear(channels)
 	running = false
 	for _, item in table.clone(items) do consume(item) end
 	for k in active do active[k] = 0 end
@@ -416,6 +474,7 @@ end
 
 -- Poderes de quem é eliminado viram orbes no local da morte.
 EntityService.Died:Connect(function(e)
+	endChannel(e, "Died")
 	if e.PendingPickup then release(e) end
 	if not running or not Config.DropOnDeath then return end
 	local pos = e.Root.Position

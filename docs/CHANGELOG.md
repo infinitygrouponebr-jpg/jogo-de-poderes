@@ -1,5 +1,19 @@
 # Histórico de mudanças
 
+## 2026-12-05 (coleta de orbe com tempo)
+- **Segurar F por 1,2 s** (`Config/Loot` `Orb.CollectSeconds`) para coletar um poder. O servidor mede o tempo desde o início da
+  segurada (`LootService.BeginHold/EndHold/CompleteHold`) e **cancela se o jogador sofrer dano** ou morrer; quem foi cancelado
+  tem de soltar e segurar F de novo (o cliente chama `InputHoldEnd` no prompt). Completar cedo demais ou sem canal é rejeitado.
+- **Animação e VFX** (`Client/VFX/LootOrbVFX`, eventos `OrbChannel` e `OrbCollected`, visíveis para os jogadores por perto):
+  - barra de tempo sob o nome do poder (fica vermelha por um instante se a coleta é cancelada por dano);
+  - o **braço direito estica para a orbe** (R6: `Right Shoulder` C0, com leve tremor), e a orbe vai encolhendo;
+  - **fluxo de energia** orbe -> mão -> corpo (dois feixes, pacotes de partículas e partículas sugadas pelo peito) na cor do poder;
+  - no fim, um **brilho sutil no jogador** com a arte do poder: brasas e anel (Fogo), arcos e faíscas (Punho Elétrico), anel
+    que encolhe e partículas sugadas (Singularidade); poder novo usa o estilo padrão.
+- Em R15 ficam o fluxo e o brilho final, sem o braço. O personagem não gira para a orbe.
+- **Testes:** LootTests 33 (10 novos de coleta com tempo). Combat 38, Evolution 22, Card 23, Persistence 32, Match 29: todos passando.
+  No Play também medi: braço apontando a 3° da orbe, barra enchendo, cancelamento por dano e retorno do ombro ao C0 original.
+
 ## 2026-12-05 (orbes de poder novas; sem baús e altares)
 - **Removidos:** baús, altares e o evento da cápsula de suprimentos (era um baú). O loot do mapa agora é só **orbe de poder**
   (e os cristais dos eventos). Pontos de loot marcados como `Altar` ficam sem uso. Cartas e fragmentos de evolução vinham só

@@ -4,6 +4,8 @@
 --     fragmentos orbitando, Singularidade = esfera escura com aro roxo, disco de acreção e partículas sendo sugadas;
 --   * uma flutuação suave (sobe e desce, gira devagar);
 --   * o NOME do poder acima da orbe, que aparece (fade) quando o jogador chega perto;
+--   * a coleta com tempo (segurar F): o servidor manda OrbChannel/OrbCollected e aqui o cliente mostra uma barra, o braço
+--     direito esticado para a orbe, um fluxo de energia orbe -> mão -> corpo e, no fim, um brilho sutil no jogador na cor do poder;
 --   * um pequeno brilho ao ser coletada.
 -- Poder sem estilo próprio (futuro) usa o estilo padrão com a cor da categoria. Nada aqui decide coleta ou dano.
 local Players = game:GetService("Players")
@@ -221,7 +223,7 @@ local function build(model: Model, base: BasePart)
 	att.Parent = root
 
 	local v = { folder = folder, root = root, att = att, base = base, emitters = {}, lights = {}, attached = {}, awake = true,
-		phase = math.random() * math.pi * 2, nameAlpha = 0, style = style, powerId = powerId }
+		phase = math.random() * math.pi * 2, nameAlpha = 0, style = style, powerId = powerId, sizes = {}, drain = 0, lastDrain = 0 }
 	function v.emitter(parent: Instance, spec, override)
 		local e = K.emitter(parent, spec, override)
 		e.Enabled = true
@@ -230,6 +232,7 @@ local function build(model: Model, base: BasePart)
 	end
 	function v.attach(part: BasePart, rel: CFrame)
 		v.attached[part] = rel
+		v.sizes[part] = part.Size
 	end
 	local ok, err = pcall(style.Build, v, low)
 	if not ok then warn("[LootOrbVFX] " .. tostring(powerId) .. ": " .. tostring(err)) end
@@ -237,7 +240,7 @@ local function build(model: Model, base: BasePart)
 	-- nome do poder acima da orbe: invisível ao longe, aparece (fade) ao chegar perto
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "PowerName"
-	gui.Size = UDim2.fromOffset(240, 36)
+	gui.Size = UDim2.fromOffset(240, 46)
 	gui.StudsOffset = Vector3.new(0, 2.5, 0)
 	gui.AlwaysOnTop = false
 	gui.LightInfluence = 0
@@ -245,7 +248,7 @@ local function build(model: Model, base: BasePart)
 	gui.Enabled = false
 	gui.Adornee = root
 	local text = Instance.new("TextLabel")
-	text.Size = UDim2.fromScale(1, 1)
+	text.Size = UDim2.new(1, 0, 0, 34)
 	text.BackgroundTransparency = 1
 	text.Font = Enum.Font.GothamBold
 	text.TextSize = 22
@@ -254,8 +257,25 @@ local function build(model: Model, base: BasePart)
 	text.TextStrokeColor3 = Color3.new(0, 0, 0)
 	text.TextTransparency, text.TextStrokeTransparency = 1, 1
 	text.Parent = gui
+	-- barra do tempo de coleta (só aparece enquanto o jogador segura F)
+	local bar = Instance.new("Frame")
+	bar.AnchorPoint = Vector2.new(0.5, 0)
+	bar.Position = UDim2.new(0.5, 0, 0, 36)
+	bar.Size = UDim2.fromOffset(110, 6)
+	bar.BackgroundColor3 = Color3.new(0, 0, 0)
+	bar.BackgroundTransparency = 0.45
+	bar.BorderSizePixel = 0
+	bar.Visible = false
+	Instance.new("UICorner", bar).CornerRadius = UDim.new(0, 3)
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.BackgroundColor3 = style.Color
+	fill.BorderSizePixel = 0
+	Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 3)
+	fill.Parent = bar
+	bar.Parent = gui
 	gui.Parent = root
-	v.gui, v.text = gui, text
+	v.gui, v.text, v.bar, v.fill = gui, text, bar, fill
 
 	orbs[model] = v
 end
@@ -285,6 +305,7 @@ local function untrack(model: Instance)
 	local v = orbs[model]
 	if not v then return end
 	orbs[model] = nil
+	LootOrbVFX._orbGone(model)
 	local pos = v.root.Position
 	local player = Players.LocalPlayer
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -305,6 +326,7 @@ local function update(dt: number)
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local cam = Workspace.CurrentCamera
 	local ref = hrp and hrp.Position or (cam and cam.CFrame.Position)
+	LootOrbVFX._updateReachers(dt, t)
 	for model, v in orbs do
 		if not v.base.Parent then continue end
 		local center = v.base.Position
@@ -321,6 +343,19 @@ local function update(dt: number)
 
 		-- nome: fade conforme a distância
 		local target = math.clamp((NAME_SHOW_DIST - d) / (NAME_SHOW_DIST - NAME_FULL_DIST), 0, 1)
+		if v.channel then
+			target = 1
+			v.drain = math.clamp((t - v.channel.t0) / v.channel.seconds, 0, 1)
+			v.fill.Size = UDim2.fromScale(v.drain, 1)
+		else
+			v.drain = 0
+		end
+		v.bar.Visible = v.channel ~= nil or (v.cancelUntil or 0) > t
+		if math.abs(v.drain - v.lastDrain) > 0.01 or (v.drain == 0 and v.lastDrain ~= 0) then
+			v.lastDrain = v.drain
+			-- a orbe vai "esvaziando" enquanto o poder flui para o jogador
+			for part, sz in v.sizes do part.Size = sz * (1 - 0.4 * v.drain) end
+		end
 		v.nameAlpha += (target - v.nameAlpha) * math.min(dt * 8, 1)
 		local a = v.nameAlpha
 		if a > 0.02 then
@@ -332,6 +367,265 @@ local function update(dt: number)
 		end
 	end
 end
+
+-- Coleta com tempo: braço, fluxo e brilho final ----------------------------------------------------------------------
+local reachers = {} -- [personagem] = estado
+local PATH_TEX = 12781828706 -- fluxo de energia (textura de beam do pack)
+local RED = Color3.fromRGB(255, 80, 70)
+
+local function rotFromTo(a: Vector3, b: Vector3): CFrame
+	local axis = a:Cross(b)
+	local dot = math.clamp(a:Dot(b), -1, 1)
+	if axis.Magnitude < 1e-4 then
+		return dot > 0 and CFrame.identity or CFrame.Angles(math.pi, 0, 0)
+	end
+	return CFrame.fromAxisAngle(axis.Unit, math.acos(dot))
+end
+
+local function mkBeam(a0: Attachment, a1: Attachment, color: Color3, w: number, curve: number): Beam
+	local b = Instance.new("Beam")
+	b.Attachment0, b.Attachment1 = a0, a1
+	b.Texture = K.tex(PATH_TEX)
+	b.TextureMode = Enum.TextureMode.Stretch
+	b.TextureSpeed = 1.6
+	b.LightEmission, b.LightInfluence, b.FaceCamera, b.Segments = 1, 0, true, 12
+	b.Color = ColorSequence.new(color)
+	b.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.85, 0.35), NumberSequenceKeypoint.new(1, 1) })
+	b.Width0, b.Width1 = w, w * 0.6
+	b.CurveSize0, b.CurveSize1 = curve, -curve
+	b.Parent = a0.Parent
+	return b
+end
+
+local function finalize(char: Instance, r)
+	if reachers[char] ~= r then return end
+	reachers[char] = nil
+	if r.joint and r.joint.Parent and r.c0 then r.joint.C0 = r.c0 end
+	for _, i in r.inst do if i.Parent then i:Destroy() end end
+end
+
+local function stopChannel(char: Instance, reason: string?)
+	local r = reachers[char]
+	if not r or not r.active then return end
+	r.active = false
+	for _, e in r.emitters do e.Enabled = false end
+	for _, b in r.beams do b.Enabled = false end
+	if not r.joint then finalize(char, r) end
+end
+
+local function startChannel(d)
+	local char, orbModel = d.Model, d.Orb
+	if typeof(char) ~= "Instance" or typeof(orbModel) ~= "Instance" then return end
+	local v = orbs[orbModel]
+	if not v then return end -- sem visual (ainda): sem efeito
+	local old = reachers[char]
+	local torso = char:FindFirstChild("Torso")
+	local arm = char:FindFirstChild("Right Arm")
+	local joint = torso and torso:FindFirstChild("Right Shoulder")
+	local c0 = old and old.c0 or (joint and joint.C0)
+	if old then old.active = false; for _, i in old.inst do if i.Parent then i:Destroy() end end end
+	local color = v.style.Color
+	local low = Settings.EffectsQuality ~= "High"
+	local r = { char = char, orb = orbModel, v = v, color = color, t0 = os.clock(), seconds = d.Seconds or 1.2, alpha = 0, active = true,
+		torso = torso, joint = joint, c0 = c0, inst = {}, emitters = {}, beams = {}, packets = {} }
+	reachers[char] = r
+	v.channel = { t0 = r.t0, seconds = r.seconds }
+	v.cancelUntil = nil
+	v.fill.BackgroundColor3 = v.style.Color
+	local chestPart = torso or char:FindFirstChild("HumanoidRootPart")
+	if not chestPart then return end
+	local hand = Instance.new("Attachment")
+	hand.Name = "OrbHand"
+	hand.Position = Vector3.new(0, -0.9, 0)
+	hand.Parent = arm or chestPart
+	local chest = Instance.new("Attachment")
+	chest.Name = "OrbChest"
+	chest.Parent = chestPart
+	table.insert(r.inst, hand); table.insert(r.inst, chest)
+	r.hand, r.chest = hand, chest
+	-- feixes: orbe -> mão e mão -> peito
+	table.insert(r.beams, mkBeam(v.att, hand, color, 0.55, 1.2))
+	table.insert(r.beams, mkBeam(hand, chest, color, 0.35, 0.5))
+	for _, b in r.beams do table.insert(r.inst, b) end
+	-- pacotes de partículas que viajam orbe -> mão -> corpo e deixam um rastro de pontos de luz
+	local spec = { Texture = K.tex(8068783649), Color = K.rgb(color.R * 255, color.G * 255, color.B * 255), LightEmission = 1, Brightness = 40,
+		Size = K.ns(0, 0.5, 1, 0), Transparency = K.window(0.1, 0.7), Lifetime = NumberRange.new(0.3), Speed = NumberRange.new(0),
+		Rate = low and 25 or 55, ZOffset = 1 }
+	for i = 1, low and 1 or 2 do
+		local p = Instance.new("Part")
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Transparency = true, false, false, false, false, 1
+		p.Size = Vector3.one * 0.2
+		p.Parent = visualsFolder
+		local a = Instance.new("Attachment"); a.Parent = p
+		local e = K.emitter(a, spec); e.Enabled = true
+		table.insert(r.emitters, e)
+		table.insert(r.inst, p)
+		table.insert(r.packets, { part = p, off = (i - 1) * 0.5 })
+	end
+	-- energia sendo absorvida pelo corpo: cresce com o progresso
+	local absorb = K.emitter(chestPart, { Texture = K.tex(8068783649), Color = K.rgb(color.R * 255, color.G * 255, color.B * 255), LightEmission = 1,
+		Brightness = 30, Orientation = VPar, Size = K.ns(0, 0.35, 1, 0.1), Transparency = K.window(0.2, 0.3), Lifetime = NumberRange.new(0.45),
+		Speed = NumberRange.new(4), Rate = 0, ZOffset = 1 })
+	absorb.Shape, absorb.ShapeStyle, absorb.ShapeInOut = Enum.ParticleEmitterShape.Sphere, Enum.ParticleEmitterShapeStyle.Surface, Enum.ParticleEmitterShapeInOut.Inward
+	absorb.Enabled = true
+	r.absorb, r.absorbRate = absorb, low and 14 or 30
+	table.insert(r.emitters, absorb); table.insert(r.inst, absorb)
+end
+
+function LootOrbVFX._updateReachers(dt: number, t: number)
+	for char, r in reachers do
+		if not char.Parent then reachers[char] = nil; continue end
+		local v = r.v
+		local progress = r.active and math.clamp((t - r.t0) / r.seconds, 0, 1) or 1
+		if r.active then
+			r.alpha = math.min(1, r.alpha + dt / 0.25)
+			if r.absorb then r.absorb.Rate = r.absorbRate * progress end
+			for _, b in r.beams do b.Width0 = (b == r.beams[1] and 0.3 or 0.2) + 0.4 * progress end
+		else
+			r.alpha = math.max(0, r.alpha - dt / 0.2)
+			if r.alpha <= 0 then finalize(char, r); continue end
+		end
+		local orbPos = v and v.root.Position or r.orb:GetPivot().Position
+		-- pacotes de partículas ao longo do caminho orbe -> mão -> peito
+		if r.active and r.hand and r.hand.Parent then
+			local handPos, chestPos = r.hand.WorldPosition, r.chest.WorldPosition
+			for _, pk in r.packets do
+				local f = (t * 2.0 + pk.off) % 1
+				local pos = f < 0.65 and orbPos:Lerp(handPos, f / 0.65) or handPos:Lerp(chestPos, (f - 0.65) / 0.35)
+				pk.part.Position = pos + Vector3.new(0, math.sin(f * math.pi) * 0.5, 0)
+			end
+		end
+		-- braço direito esticado para a orbe (só R6; em R15 ficam o fluxo e o brilho)
+		if r.joint and r.joint.Parent and r.c0 and r.torso then
+			local shoulder = r.torso.CFrame:PointToWorldSpace(r.c0.Position)
+			local dir = orbPos - shoulder
+			if dir.Magnitude > 0.1 then
+				local u = r.c0.Rotation:Inverse() * r.torso.CFrame:VectorToObjectSpace(dir.Unit)
+				local R = rotFromTo(Vector3.new(0, -1, 0), u)
+				local e = r.alpha * r.alpha * (3 - 2 * r.alpha)
+				local tremor = CFrame.Angles(0, 0, math.sin(t * 38) * 0.035 * progress * e)
+				r.joint.C0 = r.c0 * CFrame.identity:Lerp(R, e) * tremor
+			end
+		end
+	end
+end
+
+-- a orbe sumiu (coletada ou limpa): encerra quem a mirava
+function LootOrbVFX._orbGone(model: Instance)
+	for char, r in reachers do
+		if r.orb == model then stopChannel(char) end
+	end
+end
+
+-- brilho sutil no jogador ao receber o poder, na cor/arte do poder coletado
+local function collectedBurst(powerId: string, char: Instance)
+	if typeof(char) ~= "Instance" then return end
+	local part = char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso") or char:FindFirstChild("HumanoidRootPart")
+	if not part then return end
+	local def = PowerRegistry.Get(powerId)
+	local style = STYLES[powerId] or defaultStyle(CATEGORY_COLOR[def and def.Category or ""] or Color3.fromRGB(230, 230, 230))
+	local c = style.Color
+	local rgb = K.rgb(c.R * 255, c.G * 255, c.B * 255)
+	local high = Settings.EffectsQuality == "High"
+	local q = high and 1 or 0.5
+	local att = Instance.new("Attachment")
+	att.Name = "OrbCollected"
+	att.Parent = part
+	local list = {}
+	local function em(spec, override, n)
+		local e = K.emitter(att, spec, override)
+		table.insert(list, { e, math.max(1, math.round(n * q)) })
+		return e
+	end
+	local flat = { Orientation = VP, EmissionDirection = Enum.NormalId.Top }
+	if powerId == "Fireball" then
+		em(P.Ring, with(flat, { Color = rgb, Size = K.scaleSize(P.Ring.Size, 0.55), Lifetime = NumberRange.new(0.7), Brightness = 6 }), 1)
+		em(P.Flare, { Color = rgb, Size = K.pop(1.5, 6, 0, 0.25), Lifetime = NumberRange.new(0.5), Brightness = 3 }, 1)
+		em(P.FireAsh, { Size = K.scaleSize(P.FireAsh.Size, 0.5), Speed = NumberRange.new(1.5, 3), Lifetime = NumberRange.new(0.7), Acceleration = Vector3.new(0, 3, 0), Drag = 2 }, 3)
+		em(P.FireBody, { Size = K.scaleSize(P.FireBody.Size, 0.5), Speed = NumberRange.new(1.5, 3), Lifetime = NumberRange.new(0.7), Acceleration = Vector3.new(0, 3, 0), Drag = 2 }, 3)
+		em(P.HotSpecks, { Size = K.scaleSize(P.HotSpecks.Size, 0.8), Brightness = 70, Speed = NumberRange.new(3, 8), Lifetime = NumberRange.new(0.8, 1.6),
+			Acceleration = Vector3.new(0, 6, 0), Drag = 1 }, 14)
+	elseif powerId == "ElectricFist" then
+		local arc = grid(16664675233)
+		em(with(arc, { Color = K.rgb(0, 0, 0), LightEmission = -2, Brightness = 2, Size = K.pop(2, 4.5, 2, 0.3), Transparency = K.window(0.15, 0.5, 0.25),
+			Lifetime = NumberRange.new(0.2, 0.35), Speed = NumberRange.new(0), Rotation = NumberRange.new(-360, 360), SpreadAngle = Vector2.new(360, 360), ZOffset = 0.9 }), {}, 4)
+		em(with(arc, { Color = K.rgb(90, 170, 255), LightEmission = 1, Brightness = 8, Size = K.pop(1.8, 4, 1.4, 0.3), Transparency = K.window(0.15, 0.5),
+			Lifetime = NumberRange.new(0.2, 0.35), Speed = NumberRange.new(0), Rotation = NumberRange.new(-360, 360), SpreadAngle = Vector2.new(360, 360), ZOffset = 1 }), {}, 6)
+		em(P.Flare, { Color = rgb, Size = K.pop(1.5, 6, 0, 0.25), Lifetime = NumberRange.new(0.45), Brightness = 3 }, 1)
+		em(P.HotSpecks, { Color = K.rgb(140, 200, 255), Size = K.scaleSize(P.HotSpecks.Size, 0.8), Brightness = 80, Speed = NumberRange.new(6, 14),
+			Lifetime = NumberRange.new(0.4, 0.9), Drag = 4 }, 16)
+	elseif powerId == "Singularity" then
+		em({ Texture = K.tex(8048608283), Color = rgb, LightEmission = 1, Brightness = 5, Size = K.easeOut(6, 0.6, 0.3), Transparency = K.window(0.3, 0.2),
+			Lifetime = NumberRange.new(0.55), Speed = NumberRange.new(0.01), Rotation = NumberRange.new(0, 360), ZOffset = 0.35, Orientation = VP,
+			EmissionDirection = Enum.NormalId.Top }, {}, 1)
+		em({ Texture = K.tex(8888098483), Color = K.rgb(0, 0, 0), LightEmission = 0, Brightness = 1, Size = K.easeOut(6.5, 0.6, 0.3), Transparency = K.window(0.3, 0.2, 0.15),
+			Lifetime = NumberRange.new(0.55), Speed = NumberRange.new(0.01), Rotation = NumberRange.new(0, 360), ZOffset = 0.3, Orientation = VP,
+			EmissionDirection = Enum.NormalId.Top }, {}, 1)
+		em(P.Flare, { Color = rgb, Size = K.pop(1.5, 5, 0, 0.25), Lifetime = NumberRange.new(0.5), Brightness = 3 }, 1)
+		-- partículas sugadas para o corpo, de uma casca em volta do jogador
+		local shell = Instance.new("Part")
+		shell.Shape, shell.Size, shell.Transparency, shell.CanCollide, shell.CanQuery, shell.CanTouch, shell.Massless = Enum.PartType.Ball, Vector3.one * 5, 1, false, false, false, true
+		shell.CFrame = part.CFrame
+		local w = Instance.new("WeldConstraint"); w.Part0, w.Part1 = shell, part; w.Parent = shell
+		shell.Parent = visualsFolder
+		Debris:AddItem(shell, 1.5)
+		local e = K.emitter(shell, { Texture = K.tex(9986395843), Color = K.rgb(205, 160, 255), LightEmission = 0.3, Brightness = 7, Orientation = VPar,
+			Size = K.ns(0, 0.4, 1, 0.12), Squash = K.ns(0, 0.13, 1, 3), Transparency = K.window(0.2, 0.2), Lifetime = NumberRange.new(0.5),
+			Speed = NumberRange.new(4.7), ZOffset = 0.6 })
+		e.Shape, e.ShapeStyle, e.ShapeInOut = Enum.ParticleEmitterShape.Sphere, Enum.ParticleEmitterShapeStyle.Surface, Enum.ParticleEmitterShapeInOut.Inward
+		e:Emit(math.max(1, math.round(26 * q)))
+	else
+		em(P.Flare, { Color = rgb, Size = K.pop(1.5, 5, 0, 0.25), Lifetime = NumberRange.new(0.5), Brightness = 3 }, 1)
+		em(P.HotSpecks, { Color = rgb, Size = K.scaleSize(P.HotSpecks.Size, 0.8), Brightness = 70, Speed = NumberRange.new(4, 10), Lifetime = NumberRange.new(0.5, 1), Drag = 3 }, 12)
+	end
+	for _, pair in list do pair[1]:Emit(pair[2]) end
+	-- luz que acende e apaga
+	local l = Instance.new("PointLight")
+	l.Color, l.Brightness, l.Range, l.Shadows = c, 2.5, 11, false
+	l.Parent = part
+	game:GetService("TweenService"):Create(l, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 0 }):Play()
+	Debris:AddItem(l, 1)
+	Debris:AddItem(att, 2.5)
+end
+
+local function onFeedback(kind: string, d)
+	if type(d) ~= "table" then return end
+	if kind == "OrbChannel" then
+		if d.Active then
+			startChannel(d)
+		else
+			local char = d.Model
+			local orbModel = d.Orb
+			stopChannel(char)
+			local v = orbs[orbModel]
+			if v then
+				v.channel = nil
+				if d.Reason == "Damaged" then
+					v.cancelUntil = os.clock() + 0.45
+					v.fill.BackgroundColor3 = RED
+					v.fill.Size = UDim2.fromScale(1, 1)
+				end
+			end
+			-- dano no meio da coleta: o jogador local precisa soltar e segurar F de novo
+			if d.Reason == "Damaged" and char == Players.LocalPlayer.Character and typeof(orbModel) == "Instance" then
+				local prompt = orbModel:FindFirstChildWhichIsA("ProximityPrompt", true)
+				if prompt then pcall(function() prompt:InputHoldEnd() end) end
+			end
+		end
+	elseif kind == "OrbCollected" then
+		collectedBurst(d.PowerId, d.Model)
+	end
+end
+
+task.spawn(function()
+	local remote = RS:WaitForChild("Remotes"):WaitForChild("CombatFeedback")
+	remote.OnClientEvent:Connect(function(kind, data)
+		if kind == "OrbChannel" or kind == "OrbCollected" then
+			local ok, err = pcall(onFeedback, kind, data)
+			if not ok then warn("[LootOrbVFX] " .. kind .. ": " .. tostring(err)) end
+		end
+	end)
+end)
 
 function LootOrbVFX.Count(): number
 	local n = 0

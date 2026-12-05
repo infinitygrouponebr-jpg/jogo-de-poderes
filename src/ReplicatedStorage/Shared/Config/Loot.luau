@@ -10,6 +10,7 @@ return {
 	},
 
 	Orb = {
+		CollectSeconds = 1.2,                -- tempo segurando F para coletar o poder (cancela se sofrer dano)
 		-- raridade do poder por tier do ponto (usa PowerDef.Rarity)
 		TierRarityWeights = { [1] = { Common = 80, Rare = 20 }, [2] = { Common = 40, Rare = 60 } },
 	},

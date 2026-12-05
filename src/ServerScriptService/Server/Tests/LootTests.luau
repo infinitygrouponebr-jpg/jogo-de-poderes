@@ -122,6 +122,42 @@ function Tests.RunAll()
 	check("Pendente: expira sozinho e libera o orbe", me.PendingPickup == nil and o2.Claimed == false)
 	Config.Pending.Seconds = origPending
 
+	-- 3b. Coleta com tempo (segurar F): início, cancelamento por dano, completar cedo demais
+	loadout({ "Fireball" })
+	local secs = Config.Orb.CollectSeconds
+	local function newOrb(id, dist) return LootService.CreateItem("Orb", me.Root.Position + Vector3.new(0, -2, dist or 3), { PowerId = id }, false) end
+	local h1 = newOrb("ElectricFist")
+	check("Coleta com tempo: o prompt exige segurar F", math.abs(h1.Prompt.HoldDuration - secs) < 0.001 and secs > 0, h1.Prompt.HoldDuration)
+	check("Coleta com tempo: início da segurada abre o canal", LootService.BeginHold(h1, player) and LootService.IsChanneling(me))
+	local okEarly, whyEarly = LootService.CompleteHold(h1, player)
+	check("Coleta com tempo: completar cedo demais é rejeitado e o orbe fica", not okEarly and whyEarly == "NotHeld" and h1.Model.Parent ~= nil and #me.Slots == 1, whyEarly)
+	check("Coleta com tempo: o canal fecha depois do pedido", not LootService.IsChanneling(me))
+	LootService.BeginHold(h1, player)
+	task.wait(secs + 0.1)
+	local okHeld, whyHeld = LootService.CompleteHold(h1, player)
+	check("Coleta com tempo: segurou o tempo todo e coletou", okHeld and me.Slots[2] and me.Slots[2].Id == "ElectricFist" and h1.Model.Parent == nil, whyHeld)
+
+	local h2 = newOrb("Singularity")
+	LootService.BeginHold(h2, player)
+	task.wait(secs * 0.5)
+	CombatService.ApplyDamage(me, 5, {})
+	check("Coleta com tempo: dano no meio cancela o canal", not LootService.IsChanneling(me))
+	task.wait(secs * 0.7)
+	local okHit, whyHit = LootService.CompleteHold(h2, player)
+	check("Coleta com tempo: depois do dano o prompt antigo não coleta (tem de segurar de novo)", not okHit and h2.Model.Parent ~= nil and not (me.Slots[3] and me.Slots[3].Id == "Singularity"), whyHit)
+	LootService.BeginHold(h2, player)
+	task.wait(secs + 0.1)
+	check("Coleta com tempo: segurando de novo depois do dano coleta", LootService.CompleteHold(h2, player) and me.Slots[3] and me.Slots[3].Id == "Singularity")
+
+	loadout({ "Fireball" })
+	local h3 = newOrb("ElectricFist", 40)
+	check("Coleta com tempo: longe demais não abre canal", not LootService.BeginHold(h3, player) and not LootService.IsChanneling(me))
+	local h4 = newOrb("ElectricFist")
+	LootService.BeginHold(h4, player)
+	LootService.EndHold(h4, player)
+	check("Coleta com tempo: soltar a tecla fecha o canal", not LootService.IsChanneling(me))
+	loadout({ "Fireball", "ElectricFist", "Singularity" })
+
 	-- 4. Eventos
 	loadout({ "Fireball", "ElectricFist", "Singularity" })
 	me.Model:PivotTo(CFrame.new(0, 6, 0))
