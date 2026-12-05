@@ -1,5 +1,15 @@
 # Histórico de mudanças
 
+## 2026-12-05 (remoção dos poderes não aprovados)
+- **Removidos:** Teleporte, Explosão Sísmica, Onda de Repulsão, Reflexão, Prisão de Gelo e Lança Elétrica. Ficam só
+  Projétil de Fogo, Punho Elétrico e Singularidade (os 3 aprovados). O loot sorteia apenas esses 3.
+- Tirados também os ícones e estilos de VFX desses poderes e o texto do `PROGRESS`. O código antigo está no git (`3770b8c`).
+- **Testes:** `TestEnv.AddPower` registra poderes falsos só durante o teste (`PowerRegistry.AddTestPower/RemoveTestPower`)
+  para cobrir inventário cheio, substituição e orbes pendentes; os testes de Teleporte, Lança e Prisão de Gelo saíram e
+  os de cast interrompido e evolução passaram a usar Singularidade, Fogo e Punho Elétrico.
+  Playtest: Combat 38, Evolution 22, Card 23, Loot 27, Persistence 32, Match 29, todos passando.
+- Os motores `AreaBurst`, `Blink`, `Dash`, `Reflect` e `Shield` seguem no código, sem uso.
+
 ## 2026-12-03 (auditoria P1 a P10 e testes)
 - **P1 Singularidade:** o vórtice só abre e só continua com o conjurador vivo e o combate liberado; sem isso não há
   explosão (os blocos soltos voltam pelo `release`).

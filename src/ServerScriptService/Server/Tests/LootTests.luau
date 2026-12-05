@@ -12,6 +12,7 @@ local CombatService = require(Server.Combat.CombatService)
 local PowerService = require(Server.Powers.PowerService)
 local LootService = require(Server.Loot.LootService)
 local DevTools = require(Server.Dev.DevTools)
+local TestEnv = require(script.Parent.TestEnv)
 
 local Tests = {}
 
@@ -98,15 +99,16 @@ function Tests.RunAll()
 
 	-- 3. Inventário cheio: pendente, substituir, cancelar, expirar
 	loadout({ "Fireball", "ElectricFist", "Singularity" })
-	local o1 = LootService.CreateItem("Orb", me.Root.Position + Vector3.new(0, -2, 3), { PowerId = "Teleport" }, false)
+	local spareA, spareB = TestEnv.AddPower("TestePoderA"), TestEnv.AddPower("TestePoderB") -- poderes falsos: o jogo tem só 3
+	local o1 = LootService.CreateItem("Orb", me.Root.Position + Vector3.new(0, -2, 3), { PowerId = spareA }, false)
 	ok = LootService.Collect(o1, player)
 	check("Pendente: inventário cheio cria pickup pendente e trava o orbe",
-		ok and me.PendingPickup and me.PendingPickup.PowerId == "Teleport" and o1.Claimed and o1.Prompt.Enabled == false)
-	local o2 = LootService.CreateItem("Orb", me.Root.Position + Vector3.new(0, -2, 4), { PowerId = "IcePrison" }, false)
+		ok and me.PendingPickup and me.PendingPickup.PowerId == spareA and o1.Claimed and o1.Prompt.Enabled == false)
+	local o2 = LootService.CreateItem("Orb", me.Root.Position + Vector3.new(0, -2, 4), { PowerId = spareB }, false)
 	ok, why = LootService.Collect(o2, player)
 	check("Pendente: segundo pickup enquanto há um pendente é rejeitado", not ok and why == "Rejected", why)
 	PowerService.PickupResolver(me, 2)
-	check("Pendente: escolher slot 2 substitui o poder e consome o orbe", me.Slots[2].Id == "Teleport" and me.PendingPickup == nil and o1.Model.Parent == nil)
+	check("Pendente: escolher slot 2 substitui o poder e consome o orbe", me.Slots[2].Id == spareA and me.PendingPickup == nil and o1.Model.Parent == nil)
 	check("Pendente: substituição zera nível/XP do slot", me.Slots[2].Level == 1 and me.Slots[2].XP == 0)
 
 	ok = LootService.Collect(o2, player)
@@ -182,15 +184,15 @@ function Tests.RunAll()
 	-- 7. Queda de poderes ao morrer
 	local d = DevTools.SpawnDummy(me.Root.Position + Vector3.new(0, 0, -30), "TestDummyL1")
 	task.wait(0.3)
-	PowerService.Equip(d, "Fireball"); PowerService.Equip(d, "Reflection")
+	PowerService.Equip(d, "Fireball"); PowerService.Equip(d, "ElectricFist")
 	local before = count("Orb")
 	CombatService.ApplyDamage(d, 60, { Source = me }); CombatService.ApplyDamage(d, 60, { Source = me })
 	task.wait(0.4)
 	local dropped = {}
 	for _, it in LootService.Items do
-		if it.Kind == "Orb" and not it.Counted and (it.Data.PowerId == "Fireball" or it.Data.PowerId == "Reflection") then dropped[it.Data.PowerId] = true end
+		if it.Kind == "Orb" and not it.Counted and (it.Data.PowerId == "Fireball" or it.Data.PowerId == "ElectricFist") then dropped[it.Data.PowerId] = true end
 	end
-	check("Morte: poderes do eliminado viram orbes", dropped.Fireball and dropped.Reflection and count("Orb") >= before + 2)
+	check("Morte: poderes do eliminado viram orbes", dropped.Fireball and dropped.ElectricFist and count("Orb") >= before + 2)
 
 	-- 8. Limpeza
 	LootService.Cleanup()
@@ -213,7 +215,6 @@ function Tests.RunAll()
 	return table.concat(lines, "\n")
 end
 
-local TestEnv = require(script.Parent.TestEnv)
 local innerRunAll = Tests.RunAll
 function Tests.RunAll(...)
 	local restore = TestEnv.HideTrainingDummies()

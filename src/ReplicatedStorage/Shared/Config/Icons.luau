@@ -23,8 +23,7 @@ local ids = {
 }
 
 local powerIcons = {
-	ElectricFist = "ElectricFist", ElectricDash = "Mobility", Teleport = "Teleport", IcePrison = "Lock", RepulsionWave = "Control", Fireball = "Fire",
-	ElectricLance = "Lightning", SeismicBlast = "Hammer", Singularity = "Singularity", Reflection = "Trade",
+	ElectricFist = "ElectricFist", ElectricDash = "Mobility", Fireball = "Fire", Singularity = "Singularity",
 }
 
 local statIcons = {

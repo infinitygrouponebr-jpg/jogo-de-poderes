@@ -68,55 +68,12 @@ números por nível e escolha (`Shared.Utilities.PowerStats.Resolve`) e o compor
   - **abertura:** núcleo, disco de acreção girando, anéis encolhendo e sucção de partículas;
   - **explosão:** flash, anéis claro e escuro, onda de choque, raios, estilhaços, fumaça e tremida de câmera.
 
-## Outros poderes do jogo (aparecem no loot)
+## Poderes removidos
 
-| Poder | Tipo | Números principais | Recarga / energia / conjuração | Nível 3 |
-|---|---|---|---|---|
-| Teleporte (`Teleport`) | Mobilidade, `Blink`, raro | alcance 30, para em paredes | 10 s / 30 / 0,15 s | alcance ×1,2 |
-| Explosão Sísmica (`SeismicBlast`) | Ataque, `AreaBurst` na mira, raro | 35 de dano, raio 10, alcance 30 | 12 s / 40 / 0,9 s | dano ×1,15 |
-| Onda de Repulsão (`RepulsionWave`) | Controle, `AreaBurst` em volta de si, comum | 4 de dano, raio 14, empurrão 55, stagger 0,3 s | 12 s / 30 / 0,2 s | dano 10, empurrão ×1,2 |
-| Reflexão (`Reflection`) | Defesa, `Reflect`, raro | reflete projéteis por 1,5 s no dono, com o mesmo dano | 16 s / 30 / 0 | dano refletido ×1,25 |
-| Prisão de Gelo (`IcePrison`) | Controle, `Projectile`, raro | 6 de dano + root 1,5 s, velocidade 70 | 14 s / 35 / 0,4 s | explode em área de raio 8 |
-| Lança Elétrica (`ElectricLance`) | Ataque, `Projectile`, comum | 18 de dano, alcance 80, velocidade 140 | 4,5 s / 22 / 0,35 s | explode em área de raio 6 (escolha "Chain" atinge um 2º alvo) |
+O jogo tem **só 3 poderes aprovados**: Projétil de Fogo, Punho Elétrico e Singularidade. Em 2026-12-05 foram removidos
+Teleporte, Explosão Sísmica, Onda de Repulsão, Reflexão, Prisão de Gelo e Lança Elétrica (não tinham sido aprovados). O
+código deles continua no git, no commit `3770b8c` (`Config/Powers/*.luau`), se algum voltar a ser aprovado.
 
-O arquétipo `Dash` e o behavior `Shield` existem no código, mas nenhum poder atual usa. O antigo
-`EnergyBarrier` foi substituído pela Singularidade.
-
-## Combate corpo a corpo e movimento (contexto)
-
-- **Golpes:**
-  - Combos de 5 leves, ou N leves + 1 pesado.
-  - **PC:** clique = leve; segurar 0,32 s = pesado.
-  - **Animações:** do **MMA Animation Pack** (R6), misturando Boxe, Muay Thai, Karatê e MMA. As reações de quem apanha
-    também vêm do pack (`Config.Melee.MMA`, `CombatController`, `HitReactions`).
-- **Bloqueio (botão direito / F):**
-  - Levantar a guarda custa 8 de stamina, e segurar drena 7/s. Cada golpe defendido custa 14.
-  - Só defende golpes **pela frente**. Golpe pelas costas ou sem stamina quebra a guarda (stun).
-- **Stamina** (100, regenera 26/s após 0,8 s): esquiva 18, dash no ar 16, pulo duplo 12.
-- **Anti-spam de movimento:** esquiva com recarga de **0,8 s** e dash no ar com recarga de **0,7 s**.
-- **Agachar:**
-  - **PC:** X. **Celular:** botão **AGACHAR** acima da esquiva, que muda para LEVANTAR e fica amarelo.
-  - **Pular estando agachado levanta** e pula.
-  - O sistema de deitar/rastejar foi **removido**. A **jetpack** também foi **removida** (item de loot, voo e barra de
-    combustível).
-- **Avatar:** R6 no padrão do rig clássico (asset 9983142905). Não usa malhas de pacote, usa a cabeça clássica, e os
-  pontos de encaixe dos acessórios são refeitos para o cabelo ficar no lugar.
-- **Dummy de treino:**
-  - Fica no mapa, em (0, 3, -22).
-  - Regenera 4 s depois de parar de apanhar, renasce 3 s depois de morrer e volta se for arremessado longe.
-
-## Sistema de preparação dos poderes (Bola de Fogo, Punho Elétrico, Singularidade)
-Fluxo: pedido → servidor valida (energia, recarga, estado) e abre a **preparação** → todos os clientes próximos recebem
-`CastStart` (inimigos veem a preparação) → animação exclusiva + VFX presos às mãos crescem de 0 a 100 % → no tempo de
-preparação o servidor solta o poder de verdade (projétil, bloco do punho ou esfera da singularidade).
-- **Bola de Fogo (0,5 s):** braço à frente, palma para o alvo; bola de fogo cresce na mão (núcleo, chamas, brasas, chamas
-  orbitando, energia sugada, luz). Lançada pelo sistema de projétil existente, saindo da posição da mão (`HandOffset`).
-- **Singularidade (0,7 s):** braço para cima, palma para cima; anomalia escura acima da mão (núcleo, disco e anéis que
-  encolhem, partículas sugadas, esferas orbitando, pulsos, casca de distorção).
-- **Punho Elétrico (0,45 s):** os dois braços recuam, os punhos se chocam (palma) soltando arcos entre as mãos e descargas
-  pelos braços, e terminam em guarda com uma descarga forte.
-- **Cancelamento:** morte, eliminação, atordoamento/interrupção ou perda da capacidade de conjurar cancelam a preparação
-  **e devolvem** energia e recarga. O próprio jogador não consegue cancelar por vontade própria (sem apagar a janela de
-  reação do adversário). Spam é bloqueado enquanto prepara.
-- Configuração: `Config/CastAnimations` (animação, instante de lançamento, mãos) e `CastTime` em cada `Config/Powers/*`.
-  Animações geradas por `tools/make_cast_anims.py` (R6, marcador `Release`).
+Os comportamentos de motor usados por eles (`AreaBurst`, `Blink`, `Dash`, `Reflect`, `Shield`, encadeamento e reflexão
+de projéteis, orçamento de mobilidade) continuam no código, mas nenhum poder atual os usa. O antigo `EnergyBarrier` foi
+substituído pela Singularidade.

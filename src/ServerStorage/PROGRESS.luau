@@ -6,7 +6,7 @@ IMPLEMENTADO (testado em playtest, 43/43 testes de servidor passando)
   EntityService (jogadores + NPCs CombatDummy), escala R15 travada.
 - Etapa 3 Combate: CombatService (dano unico, escudo, resistencia com teto, dano max/golpe, credito de kill),
   StatusService (Root/Stun com DR + imunidade + teto 2s, Slow, Stagger), ProjectileService (loop unico Heartbeat, Spherecast).
-- Etapa 4 Poderes: 3 slots, 9 poderes (Dash, Teleporte, Prisao de Gelo, Onda de Repulsao, Fogo, Lanca, Sismica, Barreira, Reflexao),
+- Etapa 4 Poderes: 3 slots, 3 poderes aprovados (Projetil de Fogo, Punho Eletrico, Singularidade); os outros 6 poderes foram removidos em 2026-12-05 (nao eram aprovados; codigo no git, commit 3770b8c),
   3 niveis + escolhas de nivel 2 (Chain/Explode/EndBurst funcionais), energia, recarga, conjuracao interrompivel.
 - Cliente: input Q/E/R + botoes (toque), HUD minimo, VFXManager com pooling e overrides por poder.
 

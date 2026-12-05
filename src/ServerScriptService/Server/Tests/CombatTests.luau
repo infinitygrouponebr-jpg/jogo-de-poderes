@@ -15,6 +15,7 @@ local PowerService = require(Server.Powers.PowerService)
 local ProjectileService = require(Server.Combat.ProjectileService)
 local RateLimiter = require(Server.AntiExploit.RateLimiter)
 local DevTools = require(Server.Dev.DevTools)
+local TestEnv = require(script.Parent.TestEnv)
 
 local Tests = {}
 
@@ -61,11 +62,12 @@ function Tests.RunAll()
 	check("Inventário: 3 poderes equipados", slotOf("Fireball") and slotOf("ElectricFist") and slotOf("Singularity"))
 	local ok, why = PowerService.Equip(me, "Fireball")
 	check("Inventário: duplicata rejeitada", not ok and why == "Duplicate", why)
-	ok, why = PowerService.Equip(me, "Teleport")
+	local spare = TestEnv.AddPower("TestePoderA") -- poder falso: o jogo tem só 3 poderes
+	ok, why = PowerService.Equip(me, spare)
 	check("Inventário: 4º poder rejeitado (cheio)", not ok and why == "Full", why)
 	ok, why = PowerService.Equip(me, "Inexistente", 1)
 	check("Inventário: poder desconhecido rejeitado", not ok and why == "UnknownPower", why)
-	ok, why = PowerService.Equip(me, "Teleport", 7)
+	ok, why = PowerService.Equip(me, spare, 7)
 	check("Inventário: slot inválido rejeitado", not ok, why)
 
 	-- 2. Validação de cast e projétil
@@ -138,22 +140,21 @@ function Tests.RunAll()
 	d3.Status = {}; StatusService.Refresh(d3)
 	check("Controle: velocidade restaurada ao fim", d3.Humanoid.WalkSpeed == Balance.Movement.WalkSpeed, d3.Humanoid.WalkSpeed)
 
-	-- 5. Interrupção e Explosão Sísmica
+	-- 5. Interrupção (Singularidade) e dano ao fim da conjuração (Projétil de Fogo)
 	reset()
-	PowerService.Equip(me, "SeismicBlast", 3)
 	d3.Humanoid.Health = d3.Humanoid.MaxHealth
 	local hpD = d3.Humanoid.Health
-	ok, why = PowerService.TryCast(me, 3, aimAt(d3))
-	check("Conjuração: Explosão Sísmica inicia cast (0.9s)", ok and me.Casting ~= nil, why)
+	ok, why = PowerService.TryCast(me, barrier, aimAt(d3))
+	check("Conjuração: Singularidade inicia cast (0.7s)", ok and me.Casting ~= nil, why)
 	StatusService.ApplyControl(me, "Stagger", 0.3)
 	check("Conjuração: Stagger interrompe o cast", me.Casting == nil)
 	task.wait(1.2)
 	check("Conjuração: interrompida não causa dano", d3.Humanoid.Health == hpD, d3.Humanoid.Health)
 	reset()
-	ok, why = PowerService.TryCast(me, 3, aimAt(d3))
+	ok, why = PowerService.TryCast(me, fire, aimAt(d3))
 	task.wait(1.4)
-	local sd = d3.Humanoid.MaxHealth - d3.Humanoid.Health
-	check("Explosão Sísmica: dano em área ao fim da conjuração (~35)", sd > 0, sd)
+	local sd = hpD - d3.Humanoid.Health
+	check("Projétil de Fogo: dano ao fim da conjuração (0.5s)", sd > 0, sd)
 	setLoadout({ "Fireball", "ElectricFist", "Singularity" })
 
 	-- 6. Reflexão
@@ -167,43 +168,21 @@ function Tests.RunAll()
 	check("Reflexão: projétil volta ao atirador (22)", myBefore - me.Humanoid.Health >= 20, ("%s hp=%s"):format(tostring(why), myBefore - me.Humanoid.Health))
 	dummy.ReflectUntil = 0
 
-	-- 7. Mobilidade e defesa
-	reset()
-	PowerService.Equip(me, "Teleport", 3) -- único poder de mobilidade (Category = "Mobility"; alcance 30)
-	me.MobilityLog = { { t = Clock.Now(), d = 60 } }
-	ok, why = PowerService.TryCast(me, 3, Vector3.new(1, 0, 0))
-	check("Mobilidade: orçamento por janela bloqueia fuga infinita", not ok and why == "MobilityBudget", why)
+	-- 7. Controle
 	setLoadout({ "Fireball", "ElectricFist", "Singularity" })
 	reset()
 	ok, why = PowerService.TryCast(me, barrier, Vector3.new(1, 0, 0))
 	check("Controle: Singularidade conjurada", ok, why)
 
-	-- 8. Evolução de poderes: validação, Chain, Prisão de Gelo
+	-- 8. Evolução de poderes: validação das escolhas
 	reset()
-	PowerService.Equip(me, "ElectricLance", 3)
-	local lance = 3
-	ok, why = PowerService.SetLevel(me, lance, 3, nil)
+	ok, why = PowerService.SetLevel(me, fire, 3, nil)
 	check("Evolução: pular nível rejeitado", not ok and why == "BadLevel", why)
-	ok, why = PowerService.SetLevel(me, lance, 2, "Hack")
+	ok, why = PowerService.SetLevel(me, fire, 2, "Hack")
 	check("Evolução: escolha inválida rejeitada", not ok and why == "BadChoice", why)
-	ok, why = PowerService.SetLevel(me, lance, 2, "Chain")
-	check("Evolução: Lança Nv2 com escolha Chain", ok and me.Slots[lance].Flags.Chain == true, why)
-	local dA = dummy
-	dA.Humanoid.Health = dA.Humanoid.MaxHealth
-	local dB = placeDummy(Vector3.new(8, 0, -30), "TestDummy3")
-	dB.Humanoid.Health = dB.Humanoid.MaxHealth
-	reset()
-	ok, why = PowerService.TryCast(me, lance, aimAt(dA))
-	task.wait(1.5)
-	check("Chain: alvo principal recebe dano (~18.9)", dA.Humanoid.MaxHealth - dA.Humanoid.Health > 15, dA.Humanoid.Health)
-	check("Chain: segundo inimigo próximo é atingido (70%)", dB.Humanoid.MaxHealth - dB.Humanoid.Health > 8, dB.Humanoid.Health)
-
-	reset()
-	PowerService.Equip(me, "IcePrison", 3)
-	dA.Status = {}; dA.ControlImmuneUntil = 0; dA.DR = { Count = 0, WindowEnd = 0 }
-	ok, why = PowerService.TryCast(me, 3, aimAt(dA))
-	task.wait(1.4)
-	check("Prisão de Gelo: alvo atingido fica preso", dA.Humanoid.WalkSpeed == 0, dA.Humanoid.WalkSpeed)
+	ok, why = PowerService.SetLevel(me, fire, 2, "Far")
+	check("Evolução: Fogo Nv2 com escolha Far (alcance 70 → 91)", ok and math.abs(me.Slots[fire].Stats.Range - 91) < 0.01, why)
+	setLoadout({ "Fireball", "ElectricFist", "Singularity" })
 
 	-- 9. Rate limit e validação
 	local blocked = false
@@ -240,7 +219,6 @@ function Tests.RunAll()
 	return table.concat(lines, "\n")
 end
 
-local TestEnv = require(script.Parent.TestEnv)
 local innerRunAll = Tests.RunAll
 function Tests.RunAll(...)
 	local restore = TestEnv.HideTrainingDummies()

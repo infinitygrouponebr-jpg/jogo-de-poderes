@@ -12,6 +12,7 @@ local CombatService = require(Server.Combat.CombatService)
 local PowerService = require(Server.Powers.PowerService)
 local EvolutionService = require(Server.Evolution.EvolutionService)
 local DevTools = require(Server.Dev.DevTools)
+local TestEnv = require(script.Parent.TestEnv)
 
 local Tests = {}
 
@@ -30,7 +31,7 @@ function Tests.RunAll()
 
 	local function fresh()
 		me.Slots = {}
-		for _, id in { "Fireball", "ElectricLance", "Singularity" } do PowerService.Equip(me, id) end
+		for _, id in { "Fireball", "ElectricFist", "Singularity" } do PowerService.Equip(me, id) end
 		me.PendingUpgrade = nil; me.NextLevelUpAt = 0; me.EvoDamageXP = {}
 		me.Humanoid.Health = me.Humanoid.MaxHealth
 	end
@@ -45,7 +46,7 @@ function Tests.RunAll()
 	-- XP de dano
 	CombatService.ApplyDamage(dummy, 20, { Source = me, PowerId = "Fireball" })
 	check("XP: dano concede 0.6 XP por ponto ao slot do poder usado", math.abs(xp(1) - 12) < 0.1, xp(1))
-	CombatService.ApplyDamage(dummy, 20, { Source = me, PowerId = "Teleport" })
+	CombatService.ApplyDamage(dummy, 20, { Source = me, PowerId = "NaoEquipado" })
 	check("XP: dano de poder não equipado não concede XP", math.abs(xp(1) - 12) < 0.1 and xp(2) == 0 and xp(3) == 0)
 	for _ = 1, 100 do CombatService.ApplyDamage(dummy, 5, { Source = me, PowerId = "Fireball" }) end
 	check("XP: teto por vítima (45) impede farm em um alvo", math.abs(me.EvoDamageXP[dummy] - 45) < 0.1 and xp(1) <= 45.1, xp(1))
@@ -82,16 +83,17 @@ function Tests.RunAll()
 	-- Teto da soma de níveis (3 + 2 + 1 = 6 → chega a 7 e trava)
 	me.NextLevelUpAt = 0
 	EvolutionService.AddXP(me, 2, 60); EvolutionService.AddXP(me, 2, 60)
-	check("Teto: Nv2 da Lança pendente (total 6 < 7)", me.PendingUpgrade and me.PendingUpgrade.Slot == 2)
-	EvolutionService.Choose(me, 2, "Reach")
+	check("Teto: Nv2 do Punho Elétrico pendente (total 6 < 7)", me.PendingUpgrade and me.PendingUpgrade.Slot == 2)
+	EvolutionService.Choose(me, 2, "Long")
 	me.NextLevelUpAt = 0
 	for _ = 1, 4 do EvolutionService.AddXP(me, 1, 60) end
 	check("Teto: soma de níveis = 7 impede nova evolução", me.Slots[1].Level == 2 and me.PendingUpgrade == nil, me.Slots[1].Level)
 	check("Teto: XP do slot fica retido no limite do próximo nível", xp(1) <= Config.Thresholds[3] + 0.01, xp(1))
 
 	-- Substituição de slot descarta progresso
-	PowerService.Equip(me, "Teleport", 1)
-	check("Substituição: slot novo começa no Nv1 sem XP", me.Slots[1].Id == "Teleport" and me.Slots[1].Level == 1 and xp(1) == 0)
+	local spare = TestEnv.AddPower("TestePoderA") -- poder falso: o jogo tem só 3 poderes
+	PowerService.Equip(me, spare, 1)
+	check("Substituição: slot novo começa no Nv1 sem XP", me.Slots[1].Id == spare and me.Slots[1].Level == 1 and xp(1) == 0)
 
 	-- Eliminação concede recompensa
 	fresh()
@@ -139,7 +141,6 @@ function Tests.RunAll()
 	return table.concat(lines, "\n")
 end
 
-local TestEnv = require(script.Parent.TestEnv)
 local innerRunAll = Tests.RunAll
 function Tests.RunAll(...)
 	local restore = TestEnv.HideTrainingDummies()

@@ -5,8 +5,23 @@
 local CollectionService = game:GetService("CollectionService")
 local ServerStorage = game:GetService("ServerStorage")
 local EntityService = require(script.Parent.Parent.Combat.EntityService)
+local PowerRegistry = require(game:GetService("ReplicatedStorage").Shared.Config.PowerRegistry)
 
 local TestEnv = {}
+
+local fakes = {}
+
+-- Poder falso (cópia do Projétil de Fogo, raridade Rare) só para testar inventário/loot/substituição; sai do registro
+-- quando o teste termina (a função devolvida por HideTrainingDummies).
+function TestEnv.AddPower(id: string): string
+	local def = table.clone(PowerRegistry.Get("Fireball"))
+	def.Id = id
+	def.Name = "Poder de Teste " .. id
+	def.Rarity = "Rare"
+	PowerRegistry.AddTestPower(def)
+	table.insert(fakes, id)
+	return id
+end
 
 function TestEnv.HideTrainingDummies(): () -> ()
 	local hidden = {}
@@ -19,6 +34,8 @@ function TestEnv.HideTrainingDummies(): () -> ()
 		end
 	end
 	return function()
+		for _, id in fakes do PowerRegistry.RemoveTestPower(id) end
+		table.clear(fakes)
 		for _, h in hidden do
 			if h.Model.Parent == ServerStorage and h.Parent and h.Parent.Parent then h.Model.Parent = h.Parent end
 			local hum = h.Model:FindFirstChildOfClass("Humanoid")
