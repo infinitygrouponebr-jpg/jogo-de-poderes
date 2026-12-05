@@ -10,7 +10,9 @@
   - **fluxo de energia** orbe -> mão -> corpo (dois feixes, pacotes de partículas e partículas sugadas pelo peito) na cor do poder;
   - no fim, um **brilho sutil no jogador** com a arte do poder: brasas e anel (Fogo), arcos e faíscas (Punho Elétrico), anel
     que encolhe e partículas sugadas (Singularidade); poder novo usa o estilo padrão.
-- Em R15 ficam o fluxo e o brilho final, sem o braço. O personagem não gira para a orbe.
+- Em R15 ficam o fluxo e o brilho final, sem o braço.
+- **O jogador local vira para a orbe** enquanto segura F (mesmo método do `CastFacing`: desliga o `AutoRotate`, gira o corpo e
+  devolve ao fim). Cede se o Shift Lock estiver ligado ou se ele conjurar um poder no meio. Medido: de costas, olha para a orbe em 0,3 s.
 - **Testes:** LootTests 33 (10 novos de coleta com tempo). Combat 38, Evolution 22, Card 23, Persistence 32, Match 29: todos passando.
   No Play também medi: braço apontando a 3° da orbe, barra enchendo, cancelamento por dano e retorno do ombro ao C0 original.
 

@@ -6,10 +6,12 @@
 --   * o NOME do poder acima da orbe, que aparece (fade) quando o jogador chega perto;
 --   * a coleta com tempo (segurar F): o servidor manda OrbChannel/OrbCollected e aqui o cliente mostra uma barra, o braço
 --     direito esticado para a orbe, um fluxo de energia orbe -> mão -> corpo e, no fim, um brilho sutil no jogador na cor do poder;
+--   * o jogador local vira para a orbe enquanto segura F (mesmo método do CastFacing: desliga o AutoRotate e gira o corpo);
 --   * um pequeno brilho ao ser coletada.
 -- Poder sem estilo próprio (futuro) usa o estilo padrão com a cor da categoria. Nada aqui decide coleta ou dano.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local Debris = game:GetService("Debris")
 local RS = game:GetService("ReplicatedStorage")
@@ -397,9 +399,22 @@ local function mkBeam(a0: Attachment, a1: Attachment, color: Color3, w: number, 
 	return b
 end
 
+local TURN_RATE = 10
+local function shiftLocked(): boolean
+	return Players.LocalPlayer:GetAttribute("ShiftLocked") == true and UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter
+end
+-- encerra o giro do jogador local; restore = devolve o AutoRotate (não devolve se outro sistema assumiu a rotação)
+local function dropTurn(r, restore: boolean)
+	local t = r.turn
+	if not t then return end
+	r.turn = nil
+	if restore and t.hum.Parent then t.hum.AutoRotate = true end
+end
+
 local function finalize(char: Instance, r)
 	if reachers[char] ~= r then return end
 	reachers[char] = nil
+	dropTurn(r, true)
 	if r.joint and r.joint.Parent and r.c0 then r.joint.C0 = r.c0 end
 	for _, i in r.inst do if i.Parent then i:Destroy() end end
 end
@@ -408,6 +423,7 @@ local function stopChannel(char: Instance, reason: string?)
 	local r = reachers[char]
 	if not r or not r.active then return end
 	r.active = false
+	dropTurn(r, true)
 	for _, e in r.emitters do e.Enabled = false end
 	for _, b in r.beams do b.Enabled = false end
 	if not r.joint then finalize(char, r) end
@@ -423,12 +439,20 @@ local function startChannel(d)
 	local arm = char:FindFirstChild("Right Arm")
 	local joint = torso and torso:FindFirstChild("Right Shoulder")
 	local c0 = old and old.c0 or (joint and joint.C0)
-	if old then old.active = false; for _, i in old.inst do if i.Parent then i:Destroy() end end end
+	if old then old.active = false; dropTurn(old, true); for _, i in old.inst do if i.Parent then i:Destroy() end end end
 	local color = v.style.Color
 	local low = Settings.EffectsQuality ~= "High"
 	local r = { char = char, orb = orbModel, v = v, color = color, t0 = os.clock(), seconds = d.Seconds or 1.2, alpha = 0, active = true,
 		torso = torso, joint = joint, c0 = c0, inst = {}, emitters = {}, beams = {}, packets = {} }
 	reachers[char] = r
+	if char == Players.LocalPlayer.Character then
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		local root = char:FindFirstChild("HumanoidRootPart")
+		if hum and root and hum.Health > 0 and hum.AutoRotate and not shiftLocked() then
+			hum.AutoRotate = false
+			r.turn = { hum = hum, root = root }
+		end
+	end
 	v.channel = { t0 = r.t0, seconds = r.seconds }
 	v.cancelUntil = nil
 	v.fill.BackgroundColor3 = v.style.Color
@@ -493,6 +517,20 @@ function LootOrbVFX._updateReachers(dt: number, t: number)
 				local f = (t * 2.0 + pk.off) % 1
 				local pos = f < 0.65 and orbPos:Lerp(handPos, f / 0.65) or handPos:Lerp(chestPos, (f - 0.65) / 0.35)
 				pk.part.Position = pos + Vector3.new(0, math.sin(f * math.pi) * 0.5, 0)
+			end
+		end
+		-- o jogador local vira para a orbe enquanto segura (cede se o Shift Lock assumir ou se a coleta termina/morre)
+		if r.turn then
+			local hum, root = r.turn.hum, r.turn.root
+			if not r.active or hum.Health <= 0 or not root.Parent then
+				dropTurn(r, true)
+			elseif shiftLocked() then
+				dropTurn(r, false)
+			else
+				local flat = Vector3.new(orbPos.X - root.Position.X, 0, orbPos.Z - root.Position.Z)
+				if flat.Magnitude > 0.5 then
+					root.CFrame = CFrame.new(root.Position) * root.CFrame.Rotation:Lerp(CFrame.lookAt(Vector3.zero, flat), math.clamp(dt * TURN_RATE, 0, 1))
+				end
 			end
 		end
 		-- braço direito esticado para a orbe (só R6; em R15 ficam o fluxo e o brilho)
@@ -614,13 +652,16 @@ local function onFeedback(kind: string, d)
 		end
 	elseif kind == "OrbCollected" then
 		collectedBurst(d.PowerId, d.Model)
+	elseif kind == "CastStart" then
+		local r = reachers[d.Model]
+		if r then dropTurn(r, false) end -- o CastFacing assume a rotação; a coleta continua só com o braço
 	end
 end
 
 task.spawn(function()
 	local remote = RS:WaitForChild("Remotes"):WaitForChild("CombatFeedback")
 	remote.OnClientEvent:Connect(function(kind, data)
-		if kind == "OrbChannel" or kind == "OrbCollected" then
+		if kind == "OrbChannel" or kind == "OrbCollected" or kind == "CastStart" then
 			local ok, err = pcall(onFeedback, kind, data)
 			if not ok then warn("[LootOrbVFX] " .. kind .. ": " .. tostring(err)) end
 		end
