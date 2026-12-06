@@ -1,16 +1,20 @@
 # Histórico de mudanças
 
-## 2026-12-05 (descartar poderes e cartas pelo inventário)
-- **Lixeira no inventário** (faixa vermelha embaixo do painel): arraste um **poder** ou uma **carta** até ela para descartar. A faixa
-  acende e mostra "Solte para descartar" quando o item está em cima. A carta continua tendo o botão Descartar.
-- **Poder pede confirmação** (perde nível, XP e melhorias, sem desfazer): janela "Descartar poder?" com Descartar / Cancelar. Cartas
-  descartam direto, como antes. A janela fecha sozinha se o slot mudar enquanto ela está aberta.
-- **Servidor:** `PowerService.DiscardSlot` + remote `DiscardPower` (limite 4/s). Valida o slot (inteiro 1 a 3), recusa durante conjuração
-  e com o jogador morto, e confere o id do poder que o cliente viu (`Mismatch` se o slot mudou); limpa a evolução pendente do slot.
-  O poder descartado some (não cai orbe no chão) e pode ser pego de novo num slot livre, como novo (Nv1).
-- **Testes:** CombatTests 59 (8 novos de descarte). Loot 35, Evolution 22, Card 23, Persistence 32, Match 29 passando. No Play, com
-  mouse real: arrastar o Punho Elétrico para a lixeira abre a confirmação; Cancelar mantém o poder; Descartar esvazia o slot E; arrastar
-  a carta Agilidade para a lixeira zera as cartas (0/8). Não testado: toque no celular.
+## 2026-12-05 (soltar poderes no chão, no lugar da lixeira)
+- **Arrastar um poder para fora do painel do inventário joga ele no chão** (a lixeira, a janela de confirmação e o botão Descartar
+  das cartas saíram). Enquanto você arrasta para fora, o cartão fica com borda vermelha e mostra "Solte para jogar no chão". Soltar
+  dentro do painel continua trocando a tecla (sobre outro slot) ou não faz nada (em espaço vazio). Sem confirmação.
+- **O que cai:** uma **orbe nova (Nv1, sem XP nem melhorias)** do mesmo poder, 4 studs à frente do jogador (`Config/Loot` `Drop.Distance`),
+  que qualquer jogador pega segurando F, como as orbes do mapa. Se o jogador pegar de volta, o poder volta como novo.
+- **Servidor:** `LootService.DropPower` + remote `DropPower` (limite 4/s). Usa `PowerService.RemoveSlot`, que valida o slot (inteiro 1 a 3),
+  recusa durante conjuração e com o jogador morto, e confere o id do poder (`Mismatch`); limpa a evolução pendente do slot.
+- **Cartas: base pronta, desligada.** Remote `DropCard` (limite 4/s), validação e `LootService.DropCard` existem, mas
+  `Config/Loot` `Drop.Cards = false` e ainda não há item de carta no chão; por isso as cartas não são arrastáveis por enquanto.
+  Para ligar depois falta só criar o item de carta no mundo e trocar a flag.
+- **Testes:** LootTests 49 (14 novos de soltar poder: orbe no chão perto do jogador, só uma orbe nova, pegar de volta = Nv1, slot vazio,
+  id errado, id inválido, slot 9, conjuração, carta desligada). CombatTests 59 (testes do `RemoveSlot`). Evolution 22, Card 23,
+  Persistence 32, Match 29. No Play com mouse real: arrastar o Punho Elétrico para fora do painel esvaziou o slot E e apareceu uma orbe
+  do Punho Elétrico a 4 studs do jogador. Não testado: toque no celular e soltar com o mouse fora da janela do jogo.
 
 ## 2026-12-05 (inventário: arrastar para trocar a tecla e dica corrigida)
 - **Dica (tooltip) corrigida:** aparecia como uma caixa preta vazia. O ScreenGui do jogo usa `ZIndexBehavior = Global`, então o texto

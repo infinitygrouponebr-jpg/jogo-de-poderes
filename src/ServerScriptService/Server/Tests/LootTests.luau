@@ -205,6 +205,44 @@ function Tests.RunAll()
 	end
 	check("Morte: poderes do eliminado viram orbes", dropped.Fireball and dropped.ElectricFist and count("Orb") >= before + 2)
 
+	-- 5b. Soltar do inventário: o poder vira orbe nova no chão
+	loadout({ "Fireball", "ElectricFist" })
+	me.Slots[2].Level = 2; me.Slots[2].XP = 50
+	local orbsBefore = 0
+	for _ in LootService.Items do orbsBefore += 1 end
+	local ok2, why2, dropped = LootService.DropPower(me, 2, "ElectricFist")
+	check("Soltar poder: aceito", ok2 == true and dropped ~= nil, why2)
+	check("Soltar poder: o slot fica vazio e o outro poder fica", me.Slots[2] == nil and me.Slots[1] ~= nil and me.Slots[1].Id == "Fireball")
+	check("Soltar poder: cai uma orbe do poder no chão, perto do jogador",
+		dropped ~= nil and dropped.Kind == "Orb" and dropped.Data.PowerId == "ElectricFist" and dropped.Model.Parent ~= nil
+		and (dropped.Base.Position - me.Root.Position).Magnitude <= 12, dropped and (dropped.Base.Position - me.Root.Position).Magnitude)
+	check("Soltar poder: a orbe é coletável (prompt ligado, nasce livre)", dropped ~= nil and dropped.Prompt.Enabled and not dropped.Claimed and not dropped.Taken)
+	local orbsAfter = 0
+	for _ in LootService.Items do orbsAfter += 1 end
+	check("Soltar poder: só uma orbe nova", orbsAfter == orbsBefore + 1, orbsAfter - orbsBefore)
+	if dropped then
+		goTo(dropped)
+		LootService.Collect(dropped, player)
+		check("Soltar poder: pegar a orbe de volta devolve o poder como NOVO (Nv1)", me.Slots[2] ~= nil and me.Slots[2].Id == "ElectricFist" and me.Slots[2].Level == 1)
+		check("Soltar poder: a orbe some depois de coletada", dropped.Taken == true)
+	end
+	local okb, whyb = LootService.DropPower(me, 3, "Fireball")
+	check("Soltar poder: slot vazio rejeitado", not okb and whyb == "NoPower", whyb)
+	okb, whyb = LootService.DropPower(me, 1, "ElectricFist")
+	check("Soltar poder: id que não bate com o slot rejeitado", not okb and whyb == "Mismatch" and me.Slots[1] ~= nil, whyb)
+	okb, whyb = LootService.DropPower(me, 1, 123)
+	check("Soltar poder: id que não é texto rejeitado", not okb and whyb == "BadPower", whyb)
+	okb, whyb = LootService.DropPower(me, 1, nil)
+	check("Soltar poder: id nulo rejeitado", not okb and whyb == "BadPower", whyb)
+	okb, whyb = LootService.DropPower(me, 9, "Fireball")
+	check("Soltar poder: slot 9 rejeitado", not okb and whyb == "BadSlot", whyb)
+	me.Casting = { Slot = 1 }
+	okb, whyb = LootService.DropPower(me, 1, "Fireball")
+	check("Soltar poder: bloqueado durante conjuração", not okb and whyb == "Busy" and me.Slots[1] ~= nil, whyb)
+	me.Casting = nil
+	local okc, whyc = LootService.DropCard(me, 1)
+	check("Soltar carta: desligado por enquanto (Config Drop.Cards)", not okc and whyc == "Disabled", whyc)
+
 	-- 6. Limpeza
 	LootService.Cleanup()
 	check("Limpeza: remove todos os itens e interrompe a partida de loot", next(LootService.Items) == nil

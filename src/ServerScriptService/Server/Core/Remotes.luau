@@ -6,7 +6,8 @@ local NAMES = {
 	"CastPower",      -- C→S (slot, origem, direção)
 	"EquipSwap",      -- C→S (slot a substituir)
 	"SwapSlots",
-	"DiscardPower",   -- C→S (slot, powerId): descarta o poder do slot      -- C→S (slot a, slot b): troca dois poderes de lugar (muda a tecla de cada um)
+	"DropPower",      -- C→S (slot, powerId): joga o poder do slot no chão como orbe
+	"DropCard",       -- C→S (uid): joga a carta no chão (desligado: Config/Loot Drop.Cards)      -- C→S (slot a, slot b): troca dois poderes de lugar (muda a tecla de cada um)
 	"ChooseUpgrade",  -- C→S (slot, escolha)
 	"DiscardCard",    -- C→S (uid da carta)
 	"Sprint",         -- C→S (boolean: correndo ou não)

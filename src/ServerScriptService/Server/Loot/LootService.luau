@@ -17,6 +17,9 @@ local PowerService = require(script.Parent.Parent.Powers.PowerService)
 local EvolutionService = require(script.Parent.Parent.Evolution.EvolutionService)
 local MatchService = require(script.Parent.Parent.Match.MatchService)
 local Feedback = require(script.Parent.Parent.Core.Feedback)
+local Remotes = require(script.Parent.Parent.Core.Remotes)
+local RateLimiter = require(script.Parent.Parent.AntiExploit.RateLimiter)
+local Validate = require(RS.Shared.Utilities.Validate)
 
 local LootService = {}
 
@@ -252,6 +255,51 @@ local function spillOrb(position: Vector3, powerId: string)
 	local a = rng:NextNumber(0, math.pi * 2)
 	return createItem("Orb", groundAt(position + Vector3.new(math.cos(a) * 4, 0, math.sin(a) * 4)), { PowerId = powerId }, false)
 end
+
+-- Soltar do inventário (arrastar para fora do painel) -------------------------------------------------------------
+-- O poder sai do slot e cai no chão à frente do jogador como uma orbe NOVA (Nv1, sem XP nem melhorias), que qualquer um pode coletar.
+local function dropPoint(e): Vector3
+	local root = e.Root
+	local flat = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	flat = flat.Magnitude > 0.01 and flat.Unit or Vector3.new(0, 0, -1)
+	local from = root.Position + flat * Config.Drop.Distance
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { itemsFolder, e.Model }
+	local hit = Workspace:Raycast(from, Vector3.new(0, -25, 0), params)
+	return hit and hit.Position or (root.Position - Vector3.new(0, 3, 0))
+end
+
+-- Retorna ok, motivo, item
+function LootService.DropPower(e, slot, powerId)
+	if type(powerId) ~= "string" then return false, "BadPower" end
+	local ok, why = PowerService.RemoveSlot(e, slot, powerId)
+	if not ok then return false, why end
+	local item = createItem("Orb", dropPoint(e), { PowerId = powerId }, false)
+	lines(e.Player, { "Poder jogado no chão: " .. PowerRegistry.Get(powerId).Name })
+	return true, nil, item
+end
+
+-- Carta no chão: a ligação (remote, validação, limite) já está pronta; falta o item de carta no mundo.
+function LootService.DropCard(e, uid)
+	if not Config.Drop.Cards then return false, "Disabled" end
+	return false, "NotImplemented"
+end
+
+Remotes.DropPower.OnServerEvent:Connect(function(player: Player, slot, powerId)
+	if not RateLimiter.Check(player, "DropPower") then return end
+	local e = EntityService.GetFromPlayer(player)
+	if not e then return end
+	LootService.DropPower(e, slot, powerId)
+end)
+
+Remotes.DropCard.OnServerEvent:Connect(function(player: Player, uid)
+	if not RateLimiter.Check(player, "DropCard") then return end
+	if not Validate.IsInt(uid, 1, 1e9) then return end
+	local e = EntityService.GetFromPlayer(player)
+	if not e or not e.Alive then return end
+	LootService.DropCard(e, uid)
+end)
 
 -- Pickup pendente (inventário cheio) ---------------------------------------------------------------
 

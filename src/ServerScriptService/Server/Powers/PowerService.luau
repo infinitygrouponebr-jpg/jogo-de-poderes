@@ -301,9 +301,9 @@ Remotes.CastPower.OnServerEvent:Connect(function(player: Player, slot, origin, d
 	PowerService.TryCast(entity, slot, dir, origin)
 end)
 
--- Descarta o poder de um slot (o slot fica vazio). powerId confere que o cliente viu o mesmo poder que o servidor tem ali
+-- Tira o poder de um slot (o slot fica vazio); quem chama decide o que acontece com ele (ex.: virar orbe no chão). powerId confere que o cliente viu o mesmo poder que o servidor tem ali
 -- (evita descartar o errado se os slots mudaram no meio do caminho).
-function PowerService.DiscardSlot(entity, slot: number, powerId: string?)
+function PowerService.RemoveSlot(entity, slot: number, powerId: string?)
 	if not Validate.IsInt(slot, 1, Balance.Slots) then return false, "BadSlot" end
 	if not entity.Alive then return false, "Dead" end
 	if entity.Casting then return false, "Busy" end
@@ -316,13 +316,6 @@ function PowerService.DiscardSlot(entity, slot: number, powerId: string?)
 	PowerService.Sync(entity)
 	return true
 end
-
-Remotes.DiscardPower.OnServerEvent:Connect(function(player: Player, slot, powerId)
-	if not RateLimiter.Check(player, "DiscardPower") then return end
-	if powerId ~= nil and type(powerId) ~= "string" then return end
-	local entity = EntityService.GetFromPlayer(player); if not entity then return end
-	PowerService.DiscardSlot(entity, slot, powerId)
-end)
 
 Remotes.SwapSlots.OnServerEvent:Connect(function(player: Player, a, b)
 	if not RateLimiter.Check(player, "SwapSlots") then return end

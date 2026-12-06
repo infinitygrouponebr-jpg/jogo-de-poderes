@@ -9,6 +9,11 @@ return {
 		MaxActive = { Orb = 14 },
 	},
 
+	Drop = {
+		Cards = false,   -- carta no chão ainda não existe: o sistema de soltar fora já está pronto, só falta o item
+		Distance = 4,    -- a que distância à frente do jogador a orbe cai (studs)
+	},
+
 	Orb = {
 		CollectSeconds = 1.2,                -- tempo segurando F para coletar o poder (cancela se sofrer dano)
 		-- raridade do poder por tier do ponto (usa PowerDef.Rarity)

@@ -105,25 +105,25 @@ function Tests.RunAll()
 	me.PendingUpgrade = nil
 	setLoadout({ "Fireball", "ElectricFist", "Singularity" })
 
-	-- 1c. Descartar poder
-	ok, why = PowerService.DiscardSlot(me, 0, nil)
-	check("Descarte de poder: slot 0 rejeitado", not ok and why == "BadSlot", why)
-	ok, why = PowerService.DiscardSlot(me, 2.5, nil)
-	check("Descarte de poder: slot quebrado rejeitado", not ok and why == "BadSlot", why)
-	ok, why = PowerService.DiscardSlot(me, 2, "Fireball")
-	check("Descarte de poder: id diferente do slot rejeitado", not ok and why == "Mismatch" and me.Slots[2] ~= nil, why)
+	-- 1c. Tirar poder do slot
+	ok, why = PowerService.RemoveSlot(me, 0, nil)
+	check("Tirar poder do slot: slot 0 rejeitado", not ok and why == "BadSlot", why)
+	ok, why = PowerService.RemoveSlot(me, 2.5, nil)
+	check("Tirar poder do slot: slot quebrado rejeitado", not ok and why == "BadSlot", why)
+	ok, why = PowerService.RemoveSlot(me, 2, "Fireball")
+	check("Tirar poder do slot: id diferente do slot rejeitado", not ok and why == "Mismatch" and me.Slots[2] ~= nil, why)
 	me.Casting = { Slot = 1 }
-	ok, why = PowerService.DiscardSlot(me, 2, "ElectricFist")
-	check("Descarte de poder: bloqueado durante conjuração", not ok and why == "Busy" and me.Slots[2] ~= nil, why)
+	ok, why = PowerService.RemoveSlot(me, 2, "ElectricFist")
+	check("Tirar poder do slot: bloqueado durante conjuração", not ok and why == "Busy" and me.Slots[2] ~= nil, why)
 	me.Casting = nil
 	me.PendingUpgrade = { Slot = 2, Level = 2 }
-	ok, why = PowerService.DiscardSlot(me, 2, "ElectricFist")
-	check("Descarte de poder: aceito, slot fica vazio", ok == true and me.Slots[2] == nil and me.Slots[1].Id == "Fireball" and me.Slots[3].Id == "Singularity", why)
-	check("Descarte de poder: evolução pendente do slot some", me.PendingUpgrade == nil)
-	ok, why = PowerService.DiscardSlot(me, 2, nil)
-	check("Descarte de poder: slot vazio rejeitado", not ok and why == "NoPower", why)
+	ok, why = PowerService.RemoveSlot(me, 2, "ElectricFist")
+	check("Tirar poder do slot: aceito, slot fica vazio", ok == true and me.Slots[2] == nil and me.Slots[1].Id == "Fireball" and me.Slots[3].Id == "Singularity", why)
+	check("Tirar poder do slot: evolução pendente do slot some", me.PendingUpgrade == nil)
+	ok, why = PowerService.RemoveSlot(me, 2, nil)
+	check("Tirar poder do slot: slot vazio rejeitado", not ok and why == "NoPower", why)
 	ok = PowerService.Equip(me, "ElectricFist")
-	check("Descarte de poder: o poder pode ser pego de novo no slot livre", ok == true and me.Slots[2] ~= nil and me.Slots[2].Id == "ElectricFist" and me.Slots[2].Level == 1)
+	check("Tirar poder do slot: o poder pode ser pego de novo no slot livre", ok == true and me.Slots[2] ~= nil and me.Slots[2].Id == "ElectricFist" and me.Slots[2].Level == 1)
 	setLoadout({ "Fireball", "ElectricFist", "Singularity" })
 
 	-- 2. Validação de cast e projétil
