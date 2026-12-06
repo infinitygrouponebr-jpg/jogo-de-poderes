@@ -1,5 +1,17 @@
 # Histórico de mudanças
 
+## 2026-12-05 (descartar poderes e cartas pelo inventário)
+- **Lixeira no inventário** (faixa vermelha embaixo do painel): arraste um **poder** ou uma **carta** até ela para descartar. A faixa
+  acende e mostra "Solte para descartar" quando o item está em cima. A carta continua tendo o botão Descartar.
+- **Poder pede confirmação** (perde nível, XP e melhorias, sem desfazer): janela "Descartar poder?" com Descartar / Cancelar. Cartas
+  descartam direto, como antes. A janela fecha sozinha se o slot mudar enquanto ela está aberta.
+- **Servidor:** `PowerService.DiscardSlot` + remote `DiscardPower` (limite 4/s). Valida o slot (inteiro 1 a 3), recusa durante conjuração
+  e com o jogador morto, e confere o id do poder que o cliente viu (`Mismatch` se o slot mudou); limpa a evolução pendente do slot.
+  O poder descartado some (não cai orbe no chão) e pode ser pego de novo num slot livre, como novo (Nv1).
+- **Testes:** CombatTests 59 (8 novos de descarte). Loot 35, Evolution 22, Card 23, Persistence 32, Match 29 passando. No Play, com
+  mouse real: arrastar o Punho Elétrico para a lixeira abre a confirmação; Cancelar mantém o poder; Descartar esvazia o slot E; arrastar
+  a carta Agilidade para a lixeira zera as cartas (0/8). Não testado: toque no celular.
+
 ## 2026-12-05 (inventário: arrastar para trocar a tecla e dica corrigida)
 - **Dica (tooltip) corrigida:** aparecia como uma caixa preta vazia. O ScreenGui do jogo usa `ZIndexBehavior = Global`, então o texto
   (ZIndex 1) ficava atrás do fundo da dica (ZIndex 50). O inventário agora usa `Sibling`.
