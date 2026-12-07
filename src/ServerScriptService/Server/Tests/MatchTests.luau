@@ -137,15 +137,24 @@ function Tests.RunAll()
 	me.Slots = {}
 	PowerService.Equip(me, "Fireball")
 	local t0 = Clock.Now()
-	DropService.Run({ me, dd1, dd2 }, Random.new(3), { MaxSeconds = 3 })
+	-- (2 s: ninguém chega ao chão sozinho de 800 studs, então todos passam pela colocação forçada do limite de tempo;
+	-- com 3 s os bonecos chegavam ao chão quase no mesmo instante do limite e o resultado oscilava)
+	DropService.Run({ me, dd1, dd2 }, Random.new(3), { MaxSeconds = 2 })
 	local elapsed = Clock.Now() - t0
 	check("Queda: todos começam em altitude (>= 200)", maxY >= 200, maxY)
 	check("Queda: posições iniciais distribuídas na linha de voo", spread > 50, spread)
 	check("Queda: poderes bloqueados enquanto cai", castReason == "Dropping", castReason)
 	check("Queda: respeita o tempo máximo", elapsed <= 4.5, elapsed)
 	local grounded = true
+	-- (na cidade o "chão" pode ser um telhado alto: vale estar pousado em cima de algo, não uma altura fixa)
+	local function onGround(e)
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { e.Model }
+		return workspace:Raycast(e.Root.Position, Vector3.new(0, -8, 0), params) ~= nil
+	end
 	for _, e in { me, dd1, dd2 } do
-		if e.Dropping or e.Root.Position.Y > 30 then grounded = false end
+		if e.Dropping or not onGround(e) then grounded = false end
 	end
 	check("Queda: todos pousam e voltam ao controle normal", grounded, ("%.0f/%.0f/%.0f"):format(me.Root.Position.Y, dd1.Root.Position.Y, dd2.Root.Position.Y))
 

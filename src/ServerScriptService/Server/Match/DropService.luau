@@ -1,6 +1,7 @@
 -- Queda: todos começam sem poderes, em posições distribuídas ao longo de uma linha de voo, e descem controlando a direção
 -- (o cliente aplica o movimento: DropController; o servidor posiciona, marca a fase pelo atributo DropPhase do personagem
--- — "Freefall" ou "Chute", usado pelo visual de todos os clientes — valida o pouso e coloca no chão quem passar do limite).
+-- — "Freefall" ou "Land" (pouso de impacto, sem paraquedas), usado pelo visual de todos os clientes — valida o pouso e coloca
+-- no chão quem passar do limite).
 local RS = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -59,7 +60,7 @@ function DropService.Run(entities, rng: Random?, overrides)
 	local half = LootConfig.Area.Radius * cfg.LineScale
 	local n = #order
 	local payload = {
-		Altitude = cfg.Altitude, Modes = cfg.Modes, Chute = cfg.Chute, Accel = cfg.Accel, Strafe = cfg.Strafe,
+		Altitude = cfg.Altitude, Modes = cfg.Modes, Land = cfg.Land, Accel = cfg.Accel, Strafe = cfg.Strafe,
 		Center = LootConfig.Area.Center, Radius = LootConfig.Area.Radius,
 	}
 	for i, e in order do
@@ -73,7 +74,7 @@ function DropService.Run(entities, rng: Random?, overrides)
 		if e.Player then Remotes.DropControl:FireClient(e.Player, true, payload) end
 	end
 
-	local chuteHeight = cfg.Chute.Height
+	local landHeight = cfg.Land.Height
 	local deadline = Clock.Now() + cfg.MaxSeconds
 	while Clock.Now() < deadline do
 		local pending = 0
@@ -87,7 +88,7 @@ function DropService.Run(entities, rng: Random?, overrides)
 					if agl and agl <= LAND_DISTANCE then
 						endDrop(e)
 					else
-						setPhase(e, (agl and agl <= chuteHeight) and "Chute" or "Freefall")
+						setPhase(e, (agl and agl <= landHeight) and "Land" or "Freefall")
 						pending += 1
 					end
 				end

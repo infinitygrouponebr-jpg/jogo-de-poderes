@@ -1,5 +1,27 @@
 # Histórico de mudanças
 
+## 2026-12-07 (queda sem paraquedas, animação e câmera melhoradas, gás de rocha no lugar da zona)
+- **Sem paraquedas** (os jogadores têm poderes): `Config/Match` `Drop.Chute` virou `Drop.Land` e a fase `Chute` virou `Land`. Nos últimos
+  110 studs a energia das mãos e dos pés amortece a descida sozinha (V 30 studs/s, e 11 nos últimos 22 studs): "pouso de impacto", sem
+  dano. No pouso: anéis de choque, poeira, pedras, clarão, estrondo 3D e tremor (vale para todos os jogadores).
+- **Animação de queda (`Client/VFX/DropVisuals`):** os braços balançam (muito no começo, como a saída instável de um salto, e depois
+  estabilizam), no mergulho o corpo vira "tracking" (braços para trás, pernas juntas), a saída tem roll instável, as pernas tremem.
+  **Ar saindo das mãos e dos pés:** linhas de vento, rajadas e um redemoinho nas mãos, apontados contra a velocidade; no pouso viram
+  jatos para baixo que levantam poeira do chão. Rastros nos quatro membros continuam.
+- **Câmera:** tremor sutil só do jogador local, por "trauma" (intensidade = trauma², ruído suave, só pitch e roll, de ~0,3° parado a ~1,3°
+  em velocidade máxima; no pouso um impulso de 0,9). Medido no Play: desvio do roll da câmera de ~0,5° em queda livre.
+- **Gás no lugar da zona vermelha (`Client/VFX/ZoneVisuals`, só visual):** parede de gás cor de rocha (cascas translúcidas de longe +
+  colunas de partículas e névoa rasteira perto da câmera), gás sobre o chão fora da área, e a tela fica cor de terra (atmosfera e cor,
+  efeitos locais restaurados ao sair) quando a câmera está no gás. **O mapa se desfaz em fissuras:** onde a parede passa o chão racha
+  (linhas escuras com brasa por dentro), escurece, solta brasas e cinzas e pedaços de rocha sobem e giram devagar. Determinístico por
+  célula (todos veem iguais) e só perto da câmera (~200 a 300 peças), sem colisão. O dano segue no `ZoneService`; textos agora dizem
+  "gás". O contorno da PRÓXIMA área segura continua (bege). Pesquisa usada: ver comentários no topo de `DropVisuals`.
+- **Testes:** MatchTests ficou estável (a queda forçada agora usa 2 s e "pousou" vale estar em cima de algo, porque na cidade o chão pode
+  ser um telhado); 6 execuções seguidas passaram (29/29). Combat 59 (quando o jogador nasce em Lobby1; em outros pontos 3 testes de
+  projétil falham por obstáculo da cidade, como já anotado), Loot 49, Evolution 22, Card 23, Persistence 32.
+  **Não testado:** partida com vários jogadores vendo a animação uns dos outros, celular/toque, desempenho com 20 jogadores e o gás ao
+  mesmo tempo (limites: 24 colunas ativas, 12 em qualidade baixa), som do gás (não há).
+
 ## 2026-12-07 (lugar da partida: sem espera nem contagem)
 - O lugar "cidade" é só a partida; o lobby será outro lugar. Por isso `Balance.Match` agora tem `MinPlayers = 1` e `Countdown = 0`:
   assim que o servidor tem um jogador a queda começa, sem "Aguardando jogadores" nem "Início em". O estado Countdown só existe se

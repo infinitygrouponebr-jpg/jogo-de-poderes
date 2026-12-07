@@ -1,7 +1,8 @@
 -- Queda: o servidor posiciona e libera (DropControl); o cliente move o próprio personagem escolhendo onde pousar.
 --   mouse = direção (a câmera aponta para onde você vai) • W/Shift mergulha • S/Ctrl frena • A/D deslizam de lado • M amplia o mapa
--- Planar é o padrão (alcance máximo); mergulhar chega rápido e perto; frenar fica mais tempo no ar. Perto do chão o paraquedas
--- abre sozinho (o visual é do DropVisuals, de todos os jogadores, a partir do atributo DropPhase do personagem).
+-- Planar é o padrão (alcance máximo); mergulhar chega rápido e perto; frenar fica mais tempo no ar. Sem paraquedas (os jogadores
+-- têm poderes): perto do chão a energia das mãos e dos pés amortece a descida sozinha, o "pouso de impacto" (o visual é do
+-- DropVisuals, de todos os jogadores, a partir do atributo DropPhase do personagem).
 -- Mostra um minimapa com a sua posição, a zona inicial e o ponto estimado de pouso (também marcado no chão por um anel).
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -105,7 +106,7 @@ chuteMark.Parent = altFrame
 local altLabel = label(altFrame, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, 8, 0.5, 0), Size = UDim2.fromOffset(70, 20),
 	TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
 local chuteText = label(altFrame, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, 8, 0, 0), Size = UDim2.fromOffset(90, 16),
-	TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 190, 100), Text = "paraquedas" })
+	TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 190, 100), Text = "amortece" })
 
 -- minimapa (embaixo, à direita; M amplia no centro)
 local MINI, BIG = 230, 560
@@ -272,7 +273,7 @@ end
 
 local function validCfg(cfg): boolean
 	if type(cfg) ~= "table" then return false end
-	local m, c = cfg.Modes, cfg.Chute
+	local m, c = cfg.Modes, cfg.Land
 	if type(m) ~= "table" or type(c) ~= "table" then return false end
 	for _, k in { "Glide", "Dive", "Brake" } do
 		if type(m[k]) ~= "table" or not validNumber(m[k].H, 0, 200) or not validNumber(m[k].V, 0, 200) then return false end
@@ -298,7 +299,7 @@ local function start(cfg)
 	player:SetAttribute("MovementLock", true)
 	zoneRing.Position = toMap(cfg.Center)
 	zoneRing.Size = UDim2.fromScale(cfg.Radius / MapGrid.Half, cfg.Radius / MapGrid.Half)
-	chuteMark.Position = UDim2.fromScale(0.5, 1 - cfg.Chute.Height / cfg.Altitude)
+	chuteMark.Position = UDim2.fromScale(0.5, 1 - cfg.Land.Height / cfg.Altitude)
 	ensureGuide()
 
 	att = Instance.new("Attachment")
@@ -320,7 +321,7 @@ local function start(cfg)
 	local lastFwd = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
 	if lastFwd.Magnitude < 0.05 then lastFwd = Vector3.new(0, 0, -1) end
 	lastFwd = lastFwd.Unit
-	local c = cfg.Chute
+	local c = cfg.Land
 	local t0 = os.clock()
 
 	conn = RunService.RenderStepped:Connect(function(dt)
@@ -342,12 +343,13 @@ local function start(cfg)
 		if dive and brake then dive, brake = false, false end
 		local strafe = (UserInputService:IsKeyDown(Enum.KeyCode.D) and 1 or 0) - (UserInputService:IsKeyDown(Enum.KeyCode.A) and 1 or 0)
 
-		local chute = agl <= c.Height
+		local chute = agl <= c.Height -- (pouso de impacto: o amortecimento vale de c.Height para baixo)
 		local H, V, name, color
 		if chute then
 			H = dive and c.BoostH or (brake and c.BrakeH or c.H)
 			V = brake and c.BrakeV or c.V
-			name, color = "PARAQUEDAS", Color3.fromRGB(120, 235, 150)
+			if agl <= 22 then V = math.min(V, 11) end -- nos últimos metros a descida suaviza ainda mais
+			name, color = "POUSO", Color3.fromRGB(120, 235, 150)
 		else
 			local m = dive and cfg.Modes.Dive or (brake and cfg.Modes.Brake or cfg.Modes.Glide)
 			H, V = m.H, m.V

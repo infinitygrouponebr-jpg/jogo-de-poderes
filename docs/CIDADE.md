@@ -29,4 +29,9 @@ Raios 1200 -> 840 -> 560 -> 320 -> 140 -> 40 (mesmas proporções da arena antig
 `Workspace.SpawnPoints`: 21 `SpawnLocation` (Neutral, invisíveis) em volta de (340, 0, 60), em chão livre.
 
 ## Queda
-Ver `docs/CHANGELOG.md` (2026-12-07). Altitude 800 studs, três modos (planar, mergulho, frear) e paraquedas automático a 140 studs do chão.
+Ver `docs/CHANGELOG.md` (2026-12-07). Altitude 800 studs, três modos (planar, mergulho, frear) e, sem paraquedas, pouso de impacto
+automático nos últimos 110 studs (a energia das mãos e dos pés amortece a descida, sem dano).
+
+## Gás (zona)
+O gás cor de rocha fecha o mapa e o chão fora da área se desfaz em fissuras: `Client/VFX/ZoneVisuals` (só visual, no cliente). O dano
+continua no `ZoneService` (servidor). Raios e tempos em `Config/Zone`.

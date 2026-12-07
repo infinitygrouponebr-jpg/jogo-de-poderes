@@ -88,7 +88,7 @@ function ZoneService.Start(opts)
 				Phase = i, Stage = "Hold", Damage = prevDamage,
 			}
 			publish()
-			announce(("Nova zona marcada! Fecha em %ds"):format(ph.Hold))
+			announce(("Nova área segura marcada! O gás avança em %ds"):format(ph.Hold))
 			task.wait(ph.Hold)
 			if token ~= myToken then return end
 
@@ -96,7 +96,7 @@ function ZoneService.Start(opts)
 			state.Damage = ph.Damage -- a nova zona começou a fechar: agora vale o dano dela
 			stateFolder:SetAttribute("Stage", "Shrink")
 			stateFolder:SetAttribute("Damage", ph.Damage)
-			announce("A zona está fechando!")
+			announce("O gás está avançando!")
 			task.wait(ph.Shrink)
 			if token ~= myToken then return end
 

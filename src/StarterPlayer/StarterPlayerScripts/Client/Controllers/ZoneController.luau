@@ -34,8 +34,9 @@ local function ring(color: Color3, transparency: number, height: number)
 	return a
 end
 
-local wall = ring(Color3.fromRGB(255, 60, 60), 0.55, 500)
-local target = ring(Color3.fromRGB(255, 255, 255), 0.7, 300)
+-- a parede de gás e o chão que se desfaz fora dela são do ZoneVisuals; aqui fica só o contorno da PRÓXIMA área segura
+local ZoneVisuals = require(script.Parent.Parent.VFX.ZoneVisuals)
+local target = ring(Color3.fromRGB(246, 232, 205), 0.8, 140)
 
 local function readState()
 	if not zoneFolder:GetAttribute("Active") then return nil end
@@ -56,10 +57,10 @@ local function setRing(a: CylinderHandleAdornment, center: Vector3, radius: numb
 	a.Visible = true
 end
 
-RunService.RenderStepped:Connect(function()
+RunService.RenderStepped:Connect(function(dt)
 	local s = readState()
 	if not s then
-		wall.Visible = false
+		ZoneVisuals.Hide()
 		target.Visible = false
 		ZoneController.Outside = false
 		ZoneController.Stage = "Idle"
@@ -67,7 +68,7 @@ RunService.RenderStepped:Connect(function()
 	end
 	local now = Clock.Now()
 	local center, radius = ZoneMath.Current(s, now)
-	setRing(wall, center, radius, 0.6)
+	ZoneVisuals.Update(center, radius, dt)
 
 	local hasNext = s.Stage == "Hold" or s.Stage == "Shrink"
 	if hasNext then
