@@ -1,5 +1,28 @@
 # Histórico de mudanças
 
+## 2026-12-07 (lugar "cidade": mapa final, queda com escolha de pouso, loot para 20 jogadores, bug do telhado)
+- **Lugar novo "cidade"** (placeId 84289321068174, mesma experiência): cidade copiada do mapa 83122185541026 (sem scripts, loja, carros,
+  móveis) + todo o jogo de poderes. Detalhes e contas em `docs/CIDADE.md`. O lugar de testes não foi alterado.
+- **Bug do telhado corrigido (`MovementValidator`):** ao pisar em telhado inclinado (partes cunha) o jogador era "corrigido" para a
+  mesma posição a cada ~1 s (aviso "corpo dentro de parede sólida"), indo e voltando. O teste de sobreposição usa a caixa envolvente, que
+  em cunha, cilindro, esfera e malha é maior que o sólido. Agora só partes cuja caixa é exata (bloco; malha com colisão Box) contam.
+  Reproduzido no Play e, depois da correção, 0 correções em 3 telhados diferentes.
+- **Queda reescrita:** altitude 800, o jogador escolhe onde pousar. Mouse = direção, **W/Shift mergulha** (105 studs/s, desce 85),
+  **S/Ctrl frena** (26/22), A/D deslizam de lado, planar é o padrão (62/36). O paraquedas abre sozinho a 140 studs do chão (32/14).
+  Não dá para sair da zona inicial. Minimapa (M amplia) com a posição, a zona e o **ponto estimado de pouso** (também um anel e uma
+  coluna no chão), altímetro e modo atual. Botões Mergulhar/Frear para toque. O kit de movimento fica travado durante a queda
+  (atributo `MovementLock` do jogador, novo gancho em `LXSTRZG_Movement.client`).
+- **Animação de queda (`Client/VFX/DropVisuals`, vale para todos os jogadores):** de bruços com braços e pernas abertos, inclina de cabeça
+  para baixo ao mergulhar, rola ao virar, rastros nas mãos e pés; o paraquedas de asa abre com um tranco, corpo na vertical com as mãos nas
+  linhas; ao pousar fecha e sai um anel no chão. O servidor marca a fase no atributo `DropPhase` do personagem.
+- **Loot para 20 jogadores:** pool de 1.485 pontos ao ar livre (nada dentro ou encostado em casas), sorteio com afastamento mínimo
+  de 150 studs: `jogadores x 2,5` orbes (8 a 60) = 50 com 20 jogadores. Zona escalada de 170 para 1200 (raios 840/560/320/140/40).
+  Lobby: 21 `SpawnLocation` em chão livre.
+- **Testes:** Combat 59, Loot 49, Evolution 22, Card 23, Persistence 32, Match 29 passando na cidade. No Play: queda inteira com 1 jogador
+  (planar, W, S, M, paraquedas, pouso sem dano, kit destravado) e capturas da pose e do paraquedas.
+  **Não testado:** partida com 20 jogadores de verdade, vista de outros jogadores, botões de toque/celular, A/D, pouso na água,
+  conflito do kit de movimento além do travamento.
+
 ## 2026-12-05 (soltar poderes no chão, no lugar da lixeira)
 - **Arrastar um poder para fora do painel do inventário joga ele no chão** (a lixeira, a janela de confirmação e o botão Descartar
   das cartas saíram). Enquanto você arrasta para fora, o cartão fica com borda vermelha e mostra "Solte para jogar no chão". Soltar

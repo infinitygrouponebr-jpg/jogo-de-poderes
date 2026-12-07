@@ -1,5 +1,6 @@
--- Queda: todos começam sem poderes, em posições distribuídas ao longo de uma linha de voo, e planam
--- (o cliente aplica o movimento; o servidor valida o pouso e coloca no chão quem passar do limite).
+-- Queda: todos começam sem poderes, em posições distribuídas ao longo de uma linha de voo, e descem controlando a direção
+-- (o cliente aplica o movimento: DropController; o servidor posiciona, marca a fase pelo atributo DropPhase do personagem
+-- — "Freefall" ou "Chute", usado pelo visual de todos os clientes — valida o pouso e coloca no chão quem passar do limite).
 local RS = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -12,17 +13,31 @@ local MovementValidator = require(script.Parent.Parent.AntiExploit.MovementValid
 
 local DropService = {}
 
-local function groundBelow(e, fromY: number?): Vector3?
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { e.Model }
+local LAND_DISTANCE = 5 -- raiz a este tanto do chão = pousou (o HRP fica ~3 studs acima dos pés)
+
+local rayParams = setmetatable({}, { __mode = "k" })
+
+-- Distância da raiz até o chão logo abaixo (nil se não houver chão em maxDist).
+local function groundDistance(e, maxDist: number): number?
+	local params = rayParams[e]
+	if not params then
+		params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { e.Model }
+		rayParams[e] = params
+	end
 	local origin = e.Root.Position
-	local hit = Workspace:Raycast(origin, Vector3.new(0, -(fromY or 6) , 0), params)
-	return hit and hit.Position or nil
+	local hit = Workspace:Raycast(origin, Vector3.new(0, -maxDist, 0), params)
+	return hit and (origin.Y - hit.Position.Y) or nil
+end
+
+local function setPhase(e, phase: string?)
+	if e.Model:GetAttribute("DropPhase") ~= phase then e.Model:SetAttribute("DropPhase", phase) end
 end
 
 local function endDrop(e)
 	e.Dropping = false
+	setPhase(e, nil)
 	MovementValidator.Grant(e, 2.5)
 	if e.Player then Remotes.DropControl:FireClient(e.Player, false) end
 end
@@ -43,18 +58,22 @@ function DropService.Run(entities, rng: Random?, overrides)
 	local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
 	local half = LootConfig.Area.Radius * cfg.LineScale
 	local n = #order
+	local payload = {
+		Altitude = cfg.Altitude, Modes = cfg.Modes, Chute = cfg.Chute, Accel = cfg.Accel, Strafe = cfg.Strafe,
+		Center = LootConfig.Area.Center, Radius = LootConfig.Area.Radius,
+	}
 	for i, e in order do
 		local t = n == 1 and 0.5 or (i - 1) / (n - 1)
 		local pos = LootConfig.Area.Center + dir * (half * (1 - 2 * t)) + Vector3.new(0, cfg.Altitude, 0)
 		e.Dropping = true
+		setPhase(e, "Freefall")
 		MovementValidator.Grant(e, 2)
 		e.Model:PivotTo(CFrame.new(pos))
 		e.Root.AssemblyLinearVelocity = Vector3.zero
-		if e.Player then
-			Remotes.DropControl:FireClient(e.Player, true, { HSpeed = cfg.HSpeed, VSpeed = cfg.VSpeed, Altitude = cfg.Altitude })
-		end
+		if e.Player then Remotes.DropControl:FireClient(e.Player, true, payload) end
 	end
 
+	local chuteHeight = cfg.Chute.Height
 	local deadline = Clock.Now() + cfg.MaxSeconds
 	while Clock.Now() < deadline do
 		local pending = 0
@@ -62,10 +81,15 @@ function DropService.Run(entities, rng: Random?, overrides)
 			if e.Dropping then
 				if not e.Alive or not e.Model.Parent then
 					e.Dropping = false
-				elseif groundBelow(e, 5) then
-					endDrop(e)
+					if e.Model.Parent then setPhase(e, nil) end
 				else
-					pending += 1
+					local agl = groundDistance(e, cfg.Altitude + 400)
+					if agl and agl <= LAND_DISTANCE then
+						endDrop(e)
+					else
+						setPhase(e, (agl and agl <= chuteHeight) and "Chute" or "Freefall")
+						pending += 1
+					end
 				end
 			end
 		end
@@ -77,9 +101,12 @@ function DropService.Run(entities, rng: Random?, overrides)
 	for _, e in order do
 		if e.Dropping then
 			if e.Alive and e.Model.Parent then
-				local hit = groundBelow(e, 2000)
+				local params = RaycastParams.new()
+				params.FilterType = Enum.RaycastFilterType.Exclude
+				params.FilterDescendantsInstances = { e.Model }
+				local hit = Workspace:Raycast(e.Root.Position, Vector3.new(0, -4000, 0), params)
 				if hit then
-					e.Model:PivotTo(CFrame.new(hit + Vector3.new(0, 3.5, 0)))
+					e.Model:PivotTo(CFrame.new(hit.Position + Vector3.new(0, 3.5, 0)))
 					e.Root.AssemblyLinearVelocity = Vector3.zero
 				end
 			end

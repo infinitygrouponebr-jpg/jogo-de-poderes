@@ -2,11 +2,18 @@
 return {
 	PickupDistance = 14,                       -- distância máxima validada no servidor
 	DropOnDeath = true,                        -- poderes de quem morre viram orbes no chão
-	Area = { Center = Vector3.new(0, 0, 0), Radius = 170 },
+	Area = { Center = Vector3.new(0, 0, 0), Radius = 1200 }, -- cidade inteira sem as montanhas (quadrado de 2400 studs)
 
+	-- Distribuição inicial. Contas (mapa 2400x2400 = 5,76 milhões de studs²; 20 jogadores):
+	--   orbes = jogadores x PerPlayer (2,5 -> 50), entre Min e Max;
+	--   distância média até o orbe mais próximo ~ 0,5 / sqrt(orbes / área) = 0,5 / sqrt(50 / 5,76e6) = 170 studs (~8 s correndo);
+	--   afastamento mínimo entre orbes = MinSpacing, relaxado só se faltar espaço (nunca vira bolo de orbes).
 	Spawn = {
-		Chance = { [1] = 0.55, [2] = 0.80 },   -- chance de um ponto gerar um orbe, por tier do ponto
-		MaxActive = { Orb = 14 },
+		PerPlayer = 2.5,                       -- orbes iniciais por jogador na partida
+		Min = 8, Max = 60,
+		MinSpacing = 150,                      -- studs entre orbes (o gerador relaxa 30% por rodada se não couber)
+		Tier2Share = 0.30,                     -- fração dos orbes nos pontos de tier 2 (centro urbano: mais raros e disputados)
+		MaxActive = { Orb = 60 },              -- teto absoluto (igual ao Max)
 	},
 
 	Drop = {

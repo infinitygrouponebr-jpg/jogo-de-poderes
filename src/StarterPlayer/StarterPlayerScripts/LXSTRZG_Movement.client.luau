@@ -61,6 +61,12 @@ local generation, controllers = 0, 0
 local current = nil
 -- the right mouse button always throws the grapple
 input.mouseHooks = function(): boolean return false end -- jogo: botão direito é o golpe pesado
+-- jogo: a queda (DropController) trava os golpes e o movimento do kit enquanto o jogador controla o planeio
+player:GetAttributeChangedSignal("MovementLock"):Connect(function()
+	local on = player:GetAttribute("MovementLock") == true
+	input:setLocked(on, "game")
+	if current then current.motor:hold(on) end
+end)
 
 local function unbind()
 	if current then

@@ -3,12 +3,20 @@ return {
 	Mode = "Solo",                                   -- "Solo" | "Duos" | "Squads"
 	TeamSize = { Solo = 1, Duos = 2, Squads = 4 },
 
+	-- Queda: todos saltam da linha de voo, em altitude, e escolhem onde pousar (mouse = direção, W mergulha, S frena).
+	-- Mapa 2400 x 2400 studs (zona inicial raio 1200). Alcance medido: planando ~1300 studs, mergulhando ~850.
 	Drop = {
-		Altitude = 250,        -- altura inicial
-		HSpeed = 40,           -- velocidade horizontal ao planar (studs/s)
-		VSpeed = 22,           -- velocidade de descida (studs/s)
-		MaxSeconds = 40,       -- quem ainda não pousou é colocado no chão
-		LineScale = 0.85,       -- a linha de voo fica DENTRO da zona inicial (fração do raio da área)
+		Altitude = 800,        -- altura inicial (studs)
+		MaxSeconds = 80,       -- quem ainda não pousou é colocado no chão (planar+paraquedas leva ~30 s)
+		LineScale = 0.85,      -- a linha de voo fica DENTRO da zona inicial (fração do raio da área)
+		Modes = {              -- H = velocidade horizontal, V = velocidade de descida (studs/s)
+			Glide = { H = 62, V = 36 },
+			Dive = { H = 105, V = 85 },
+			Brake = { H = 26, V = 22 },
+		},
+		Chute = { Height = 140, H = 32, V = 14, BoostH = 44, BrakeH = 18, BrakeV = 10 }, -- abre sozinho a esta altura do chão
+		Accel = 70,            -- studs/s² para mudar de velocidade (a abertura do paraquedas freia em ~1 s)
+		Strafe = 0.4,          -- A/D: fração da velocidade horizontal para o lado
 	},
 
 	Rewards = {

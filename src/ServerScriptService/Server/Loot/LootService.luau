@@ -3,6 +3,7 @@
 -- disponibilidade são revalidados em Collect(). O orbe no servidor é só o ponto de coleta (invisível, com os
 -- atributos Kind e PowerId); a arte, a flutuação, o VFX e o nome ficam no cliente (Client/VFX/LootOrbVFX).
 local Workspace = game:GetService("Workspace")
+local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 
 local Config = require(RS.Shared.Config.Loot)
@@ -408,15 +409,50 @@ local function parseAllowed(str: string?): { [string]: boolean }
 	return set
 end
 
-local function spawnAtPoint(point: BasePart)
-	-- só orbes de poder (baús e altares foram removidos); pontos marcados como Altar ficam sem uso
-	if point:GetAttribute("LootType") == "Altar" then return end
+local function spawnOrbAt(point: BasePart)
 	if active.Orb >= Config.Spawn.MaxActive.Orb then return end
 	local tier = point:GetAttribute("Tier") or 1
-	if rng:NextNumber() > (Config.Spawn.Chance[tier] or 0.5) then return end
-	if not parseAllowed(point:GetAttribute("AllowedTypes")).Orb then return end
 	local id = pickPower(Config.Orb.TierRarityWeights[tier] or Config.Orb.TierRarityWeights[1])
 	if id then createItem("Orb", groundAt(point.Position), { PowerId = id }, true) end
+end
+
+local function flatDistance(a: Vector3, b: Vector3): number
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+-- Escolhe `want` pontos com afastamento mínimo entre eles (rejeição, estilo blue noise): o loot se espalha pelo mapa em vez
+-- de formar bolos. Tier 2 (centro urbano) recebe a cota Tier2Share. Se não couber, o afastamento relaxa 30% por rodada.
+local function selectPoints(points: { BasePart }, want: number): { BasePart }
+	local cfg = Config.Spawn
+	local tier1, tier2 = {}, {}
+	for _, p in points do
+		if p:GetAttribute("LootType") ~= "Altar" and parseAllowed(p:GetAttribute("AllowedTypes")).Orb then
+			table.insert(((p:GetAttribute("Tier") or 1) >= 2) and tier2 or tier1, p)
+		end
+	end
+	local chosen, used = {}, {}
+	local function fill(list: { BasePart }, quota: number)
+		local got, spacing = 0, cfg.MinSpacing
+		for _ = 1, 5 do
+			for _, p in list do
+				if got >= quota then return got end
+				if not used[p] then
+					local ok = true
+					for _, q in chosen do
+						if flatDistance(p.Position, q.Position) < spacing then ok = false break end
+					end
+					if ok then used[p] = true table.insert(chosen, p) got += 1 end
+				end
+			end
+			spacing *= 0.7
+		end
+		return got
+	end
+	local quota2 = math.min(#tier2, math.floor(want * cfg.Tier2Share + 0.5))
+	local got2 = fill(tier2, quota2)
+	local got1 = fill(tier1, want - got2)
+	if got1 + got2 < want then fill(tier2, want - got1 - got2) end -- tier 1 não deu: completa com o que sobrou do tier 2
+	return chosen
 end
 
 -- Eventos ---------------------------------------------------------------------------------------------
@@ -501,7 +537,7 @@ function LootService.Cleanup()
 	itemsFolder:ClearAllChildren()
 end
 
-function LootService.StartMatch(seed: number?, withEvents: boolean?)
+function LootService.StartMatch(seed: number?, withEvents: boolean?, playerCount: number?)
 	LootService.Cleanup()
 	token += 1
 	running = true
@@ -511,12 +547,15 @@ function LootService.StartMatch(seed: number?, withEvents: boolean?)
 	for _, p in Workspace.LootPoints:GetChildren() do
 		if p:IsA("BasePart") then table.insert(points, p) end
 	end
-	-- embaralha para que os limites por tipo não favoreçam sempre os mesmos pontos
+	-- embaralha para que o sorteio não favoreça sempre os mesmos pontos (mesma semente = mesmo mapa)
 	for i = #points, 2, -1 do
 		local j = rng:NextInteger(1, i)
 		points[i], points[j] = points[j], points[i]
 	end
-	for _, p in points do spawnAtPoint(p) end
+	local cfg = Config.Spawn
+	local players = playerCount or #Players:GetPlayers()
+	local want = math.clamp(math.floor(players * cfg.PerPlayer + 0.5), cfg.Min, math.min(cfg.Max, cfg.MaxActive.Orb))
+	for _, p in selectPoints(points, want) do spawnOrbAt(p) end
 	if withEvents ~= false then scheduleEvents(token) end
 	return #points
 end
