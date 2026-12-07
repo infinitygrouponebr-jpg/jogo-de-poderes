@@ -96,8 +96,9 @@ return {
 	Projectile = { MaxActive = 150, MaxPerOwner = 8, MaxLifetime = 6, MaxChainRange = 18, ChainDamageFraction = 0.7, ExplodeDamageFraction = 0.6 },
 
 	Match = {
-		MinPlayers = 2, MaxPlayers = 16,
-		Countdown = 10, ResultTime = 12,
+		-- lugar da partida (o lobby é outro lugar): sem espera por mínimo de jogadores e sem contagem
+		MinPlayers = 1, MaxPlayers = 16,
+		Countdown = 0, ResultTime = 12,
 		DropTime = 15,
 	},
 }

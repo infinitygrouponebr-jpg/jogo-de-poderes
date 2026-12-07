@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-12-07 (lugar da partida: sem espera nem contagem)
+- O lugar "cidade" é só a partida; o lobby será outro lugar. Por isso `Balance.Match` agora tem `MinPlayers = 1` e `Countdown = 0`:
+  assim que o servidor tem um jogador a queda começa, sem "Aguardando jogadores" nem "Início em". O estado Countdown só existe se
+  `Countdown` for maior que 0 (ou `DevCountdown` no Studio). Testado no Play sem nenhum atributo Dev: Drop em 0 s.
+- **Pendente (depende do lobby):** jogador que chega depois da queda começar não entra na partida; depois do resultado o servidor
+  começa outra partida sozinho com quem estiver (o lobby deve mandar os jogadores de volta).
+
 ## 2026-12-07 (orbes já no mapa durante a queda)
 - **Os orbes de poder agora nascem quando começa a queda** (estado Drop), não só depois que todo mundo pousa. Antes o jogador caía
   de 800 studs sem ver nenhum orbe e só apareciam no começo da luta. Pegar continua só na luta (`IsCombatAllowed`); os eventos

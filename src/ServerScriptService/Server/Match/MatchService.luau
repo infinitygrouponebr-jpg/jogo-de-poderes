@@ -281,12 +281,16 @@ task.spawn(function()
 		setState("Waiting")
 		while #Players:GetPlayers() < minPlayers() do task.wait(1) end
 
-		setState("Countdown", countdownSeconds())
-		local endsAt = Clock.Now() + countdownSeconds()
+		-- Este é o lugar da partida: o lobby (outro lugar) já reuniu os jogadores. Com Countdown = 0 não há
+		-- contagem: a queda começa assim que há jogador suficiente.
 		local aborted = false
-		while Clock.Now() < endsAt do
-			task.wait(0.5)
-			if #Players:GetPlayers() < minPlayers() then aborted = true break end
+		if countdownSeconds() > 0 then
+			setState("Countdown", countdownSeconds())
+			local endsAt = Clock.Now() + countdownSeconds()
+			while Clock.Now() < endsAt do
+				task.wait(0.5)
+				if #Players:GetPlayers() < minPlayers() then aborted = true break end
+			end
 		end
 		if not aborted then runMatch() end
 	end
