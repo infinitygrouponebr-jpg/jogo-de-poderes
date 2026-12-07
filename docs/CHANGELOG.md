@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-12-07 (orbes já no mapa durante a queda)
+- **Os orbes de poder agora nascem quando começa a queda** (estado Drop), não só depois que todo mundo pousa. Antes o jogador caía
+  de 800 studs sem ver nenhum orbe e só apareciam no começo da luta. Pegar continua só na luta (`IsCombatAllowed`); os eventos
+  (meteoros, cristais) começam junto com a luta, e os mesmos orbes seguem no mapa (não sorteia de novo).
+- Observação dos testes: Combat "Projétil: dano" e "Reflexão" dependem do ponto de nascimento do jogador (o dummy fica 30 studs ao norte;
+  em alguns pontos do lobby da cidade há obstáculo no caminho). Falha de ambiente, não do jogo: nascendo em Lobby1 passam os 59.
+
 ## 2026-12-07 (lugar "cidade": mapa final, queda com escolha de pouso, loot para 20 jogadores, bug do telhado)
 - **Lugar novo "cidade"** (placeId 84289321068174, mesma experiência): cidade copiada do mapa 83122185541026 (sem scripts, loja, carros,
   móveis) + todo o jogo de poderes. Detalhes e contas em `docs/CIDADE.md`. O lugar de testes não foi alterado.

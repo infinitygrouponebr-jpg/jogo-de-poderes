@@ -581,8 +581,12 @@ EntityService.Died:Connect(function(e)
 end)
 
 MatchService.StateChanged:Connect(function(state)
-	if state == "InMatch" then
-		LootService.StartMatch()
+	if state == "Drop" then
+		-- os orbes já estão no mapa durante a queda: dá para escolher o pouso vendo onde está o loot
+		-- (pegar continua só em InMatch, ver IsCombatAllowed); os eventos começam quando a luta começa
+		LootService.StartMatch(nil, false)
+	elseif state == "InMatch" then
+		if running then scheduleEvents(token) else LootService.StartMatch() end
 	elseif running then
 		LootService.Cleanup()
 	end
