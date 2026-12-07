@@ -66,8 +66,12 @@ local function groundAt(pos: Vector3): Vector3
 	return hit and hit.Position or pos
 end
 
--- Eventos caem dentro da zona segura atual (quando existe), nunca fora dela.
-local function randomPoint(): Vector3
+local function flatDistance(a: Vector3, b: Vector3): number
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+-- Zona segura atual (centro, raio): a da partida (ZoneState) ou, sem zona ativa, a área inteira do mapa.
+local function zoneNow(): (Vector3, number)
 	local center, radius = Config.Area.Center, Config.Area.Radius
 	local zone = RS:FindFirstChild("ZoneState")
 	if zone and zone:GetAttribute("Active") then
@@ -78,8 +82,14 @@ local function randomPoint(): Vector3
 			ShrinkStart = zone:GetAttribute("ShrinkStart"), ShrinkEnd = zone:GetAttribute("ShrinkEnd"),
 		}
 		center, radius = ZoneMath.Current(s, Clock.Now())
-		radius *= 0.9
 	end
+	return center, radius
+end
+
+-- Eventos caem dentro da zona segura atual (quando existe), nunca fora dela.
+local function randomPoint(): Vector3
+	local center, radius = zoneNow()
+	if RS:FindFirstChild("ZoneState") and RS.ZoneState:GetAttribute("Active") then radius *= 0.9 end
 	local a = rng:NextNumber(0, math.pi * 2)
 	local r = radius * math.sqrt(rng:NextNumber())
 	return groundAt(center + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r))
@@ -409,25 +419,31 @@ local function parseAllowed(str: string?): { [string]: boolean }
 	return set
 end
 
-local function spawnOrbAt(point: BasePart)
-	if active.Orb >= Config.Spawn.MaxActive.Orb then return end
+-- Pontos de telhado (Roof = true) já estão em cima do telhado: usa a posição deles como está. Fazer raio para baixo a partir
+-- de 60 studs acima poderia começar dentro/acima de uma peça maior e "cair" no teto de outro prédio.
+local function spawnOrbAt(point: BasePart): boolean
+	if active.Orb >= Config.Spawn.MaxActive.Orb then return false end
 	local tier = point:GetAttribute("Tier") or 1
 	local id = pickPower(Config.Orb.TierRarityWeights[tier] or Config.Orb.TierRarityWeights[1])
-	if id then createItem("Orb", groundAt(point.Position), { PowerId = id }, true) end
-end
-
-local function flatDistance(a: Vector3, b: Vector3): number
-	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+	if not id then return false end
+	local pos = point:GetAttribute("Roof") and point.Position or groundAt(point.Position)
+	createItem("Orb", pos, { PowerId = id }, true)
+	return true
 end
 
 -- Escolhe `want` pontos com afastamento mínimo entre eles (rejeição, estilo blue noise): o loot se espalha pelo mapa em vez
--- de formar bolos. Tier 2 (centro urbano) recebe a cota Tier2Share. Se não couber, o afastamento relaxa 30% por rodada.
+-- de formar bolos. Telhados recebem a cota RoofShare e o tier 2 do chão (centro urbano) a cota Tier2Share. Se não couber, o
+-- afastamento relaxa 30% por rodada.
 local function selectPoints(points: { BasePart }, want: number): { BasePart }
 	local cfg = Config.Spawn
-	local tier1, tier2 = {}, {}
+	local tier1, tier2, roofs = {}, {}, {}
 	for _, p in points do
 		if p:GetAttribute("LootType") ~= "Altar" and parseAllowed(p:GetAttribute("AllowedTypes")).Orb then
-			table.insert(((p:GetAttribute("Tier") or 1) >= 2) and tier2 or tier1, p)
+			if p:GetAttribute("Roof") then
+				table.insert(roofs, p)
+			else
+				table.insert(((p:GetAttribute("Tier") or 1) >= 2) and tier2 or tier1, p)
+			end
 		end
 	end
 	local chosen, used = {}, {}
@@ -448,10 +464,13 @@ local function selectPoints(points: { BasePart }, want: number): { BasePart }
 		end
 		return got
 	end
-	local quota2 = math.min(#tier2, math.floor(want * cfg.Tier2Share + 0.5))
-	local got2 = fill(tier2, quota2)
-	local got1 = fill(tier1, want - got2)
-	if got1 + got2 < want then fill(tier2, want - got1 - got2) end -- tier 1 não deu: completa com o que sobrou do tier 2
+	local gotR = fill(roofs, math.min(#roofs, math.floor(want * cfg.RoofShare + 0.5)))
+	local got2 = fill(tier2, math.min(#tier2, math.floor(want * cfg.Tier2Share + 0.5)))
+	local got1 = fill(tier1, want - gotR - got2)
+	local total = gotR + got2 + got1
+	-- o chão tier 1 não deu: completa com o que sobrou do tier 2 e dos telhados
+	if total < want then total += fill(tier2, want - total) end
+	if total < want then fill(roofs, want - total) end
 	return chosen
 end
 
@@ -469,12 +488,34 @@ local function announce(text: string)
 	Feedback.Broadcast("Announce", { Text = text, Seconds = 5 })
 end
 
-function LootService.StrikeMeteor(position: Vector3)
+-- cristais vivos (não coletados) e se há algum a menos de `spacing` studs (no plano) de `pos`
+local function crystalCount(): number
+	local n = 0
+	for _, it in items do
+		if it.Kind == "Crystal" and not it.Taken then n += 1 end
+	end
+	return n
+end
+
+local function crystalNear(pos: Vector3, spacing: number): boolean
+	for _, it in items do
+		if it.Kind == "Crystal" and not it.Taken and flatDistance(it.Position, pos) < spacing then return true end
+	end
+	return false
+end
+
+-- O meteoro sempre machuca; só às vezes deixa um cristal (CrystalChance), e nunca perto de outro cristal nem passando do teto
+-- de cristais. `forceCrystal` (testes) pula o sorteio e os limites. Retorna o cristal ou nil.
+function LootService.StrikeMeteor(position: Vector3, forceCrystal: boolean?)
 	local cfg = Config.Events.Meteor
 	for _, e in EntityService.InRadius(position, cfg.Radius) do
 		CombatService.ApplyDamage(e, cfg.Damage, { PowerId = "Meteor" })
 	end
 	Feedback.Broadcast("Area", { PowerId = "Meteor", Position = position, Radius = cfg.Radius })
+	if not forceCrystal then
+		if rng:NextNumber() >= cfg.CrystalChance then return nil end
+		if crystalCount() >= Config.Events.Crystals.MaxActive or crystalNear(position, cfg.CrystalSpacing) then return nil end
+	end
 	return createItem("Crystal", position, {}, false)
 end
 
@@ -500,9 +541,17 @@ function events.EnergyCrystals(myToken: number)
 	announce("Cristais de energia surgiram no setor " .. sectorName(center))
 	local created = {}
 	for _ = 1, cfg.Count do
-		local a = rng:NextNumber(0, math.pi * 2)
-		local r = cfg.ClusterRadius * math.sqrt(rng:NextNumber())
-		table.insert(created, createItem("Crystal", groundAt(center + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)), {}, false))
+		if crystalCount() >= cfg.MaxActive then break end
+		-- tenta alguns pontos do setor até achar um com afastamento (cristal não nasce colado em outro)
+		for _ = 1, 25 do
+			local a = rng:NextNumber(0, math.pi * 2)
+			local r = cfg.ClusterRadius * math.sqrt(rng:NextNumber())
+			local pos = groundAt(center + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r))
+			if not crystalNear(pos, cfg.MinSpacing) then
+				table.insert(created, createItem("Crystal", pos, {}, false))
+				break
+			end
+		end
 	end
 	task.delay(cfg.Lifetime, function()
 		if token ~= myToken then return end
@@ -512,7 +561,63 @@ end
 
 LootService.Events = events
 
+-- Reposição de poderes durante a luta (Config.Resupply): conta os orbes soltos DENTRO da zona e, se houver menos que
+-- PerAlive por jogador vivo, cria até Count orbes novos em pontos do pool (chão e telhados) dentro da zona, a MinSpacing de
+-- qualquer outro orbe. Retorna quantos criou.
+local poolPoints: { BasePart } = {}
+
+function LootService.Resupply(): number
+	local cfg = Config.Resupply
+	if not running then return 0 end
+	local alive = 0
+	for _, e in EntityService.All() do
+		if e.Player and e.Alive then alive += 1 end
+	end
+	local center, radius = zoneNow()
+	local orbs, inside = {}, 0
+	for _, it in items do
+		if it.Kind == "Orb" and not it.Taken then
+			table.insert(orbs, it.Position)
+			if flatDistance(it.Position, center) <= radius then inside += 1 end
+		end
+	end
+	local need = math.min(cfg.Count, math.ceil(alive * cfg.PerAlive) - inside)
+	if need <= 0 then return 0 end
+	local candidates = {}
+	for _, p in poolPoints do
+		if p.Parent and flatDistance(p.Position, center) <= radius * 0.92 and p:GetAttribute("LootType") ~= "Altar"
+			and parseAllowed(p:GetAttribute("AllowedTypes")).Orb then
+			table.insert(candidates, p)
+		end
+	end
+	for i = #candidates, 2, -1 do
+		local j = rng:NextInteger(1, i)
+		candidates[i], candidates[j] = candidates[j], candidates[i]
+	end
+	local made = 0
+	for _, p in candidates do
+		if made >= need then break end
+		local ok = true
+		for _, q in orbs do
+			if flatDistance(p.Position, q) < cfg.MinSpacing then ok = false break end
+		end
+		if ok and spawnOrbAt(p) then
+			made += 1
+			table.insert(orbs, p.Position)
+		end
+	end
+	return made
+end
+
 local function scheduleEvents(myToken: number)
+	task.spawn(function()
+		task.wait(Config.Resupply.FirstDelay)
+		while token == myToken and running do
+			local ok, err = pcall(LootService.Resupply)
+			if not ok then warn("[LootService] reposição: " .. tostring(err)) end
+			task.wait(Config.Resupply.Interval)
+		end
+	end)
 	task.spawn(function()
 		task.wait(Config.Events.FirstDelay * rng:NextNumber(0.8, 1.2))
 		while token == myToken and running do
@@ -552,6 +657,7 @@ function LootService.StartMatch(seed: number?, withEvents: boolean?, playerCount
 		local j = rng:NextInteger(1, i)
 		points[i], points[j] = points[j], points[i]
 	end
+	poolPoints = points
 	local cfg = Config.Spawn
 	local players = playerCount or #Players:GetPlayers()
 	local want = math.clamp(math.floor(players * cfg.PerPlayer + 0.5), cfg.Min, math.min(cfg.Max, cfg.MaxActive.Orb))

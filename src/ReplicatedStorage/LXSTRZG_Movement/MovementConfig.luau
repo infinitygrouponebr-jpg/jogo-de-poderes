@@ -42,8 +42,8 @@ return {
 	heavyDip = { studs = 0.6, time = 0.25 }, -- on top of the kit's landing shake
 	heavyShake = { magnitude = 1.5, roughness = 6, fadeOut = 0.4 }, -- through the kit's CameraShaker
 
-	-- stamina pays for dodges only (sprint is free)
-	stamina = { max = 100, dodgeCost = 20, regen = 30, regenDelay = 0.6 },
+	-- (kit default, NOT used by the game: the real values are in Shared/Config/Balance.Stamina; kept in sync so nobody is misled)
+	stamina = { max = 100, dodgeCost = 18, regen = 12, regenDelay = 1.5 },
 
 	-- Rift Pack (step 2): spec section 5 plus the plan's decisions. A double jump or an air dash spends a charge;
 	-- touching ground or a wall refills them

@@ -26,7 +26,7 @@ end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
 updateScale()
 
-local tint = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(160, 110, 60), BackgroundTransparency = 0.86,
+local tint = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(120, 108, 130), BackgroundTransparency = 0.86,
 	BorderSizePixel = 0, Visible = false, Active = false }, gui)
 
 local label = make("TextLabel", { Name = "ZoneLabel", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 86), Size = UDim2.fromOffset(300, 24),

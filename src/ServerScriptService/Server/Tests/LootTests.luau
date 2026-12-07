@@ -178,9 +178,9 @@ function Tests.RunAll()
 	me.Model:PivotTo(CFrame.new(0, 6, 0))
 	task.wait(0.3)
 	local hp = me.Humanoid.Health
-	local crystal = LootService.StrikeMeteor(me.Root.Position - Vector3.new(0, 3, 0))
+	local crystal = LootService.StrikeMeteor(me.Root.Position - Vector3.new(0, 3, 0), true) -- (forçado: o sorteio normal só deixa cristal às vezes)
 	check("Meteoro: causa dano ambiental em área (18)", math.abs((hp - me.Humanoid.Health) - 18) < 0.5, hp - me.Humanoid.Health)
-	check("Meteoro: deixa um cristal no impacto", crystal and crystal.Model.Parent ~= nil)
+	check("Meteoro: deixa um cristal no impacto (quando sorteado)", crystal and crystal.Model.Parent ~= nil)
 	me.Energy = 10; me.EnergyStamp = require(RS.Shared.Utilities.Clock).Now(); me.EnergyBlockedUntil = me.EnergyStamp + 5
 	me.Model:PivotTo(CFrame.new(crystal.Base.Position + Vector3.new(0, 3, 3)))
 	task.wait(0.1)
@@ -189,8 +189,69 @@ function Tests.RunAll()
 	for _, s in me.Slots do xpAny += s.XP end
 	check("Cristal: +35 de energia, XP de evento e item consumido", ok and me.Energy >= 44 and xpAny > 0 and crystal.Model.Parent == nil, ("energia=%s xp=%s"):format(me.Energy, xpAny))
 
+	LootService.Cleanup()
+	LootService.StartMatch(555, false) -- (Cleanup apagou os cristais; recomeça limpo)
 	LootService.Events.EnergyCrystals(LootService.GetToken())
-	check("Cristais de energia: cluster de 6 surge", count("Crystal") >= Config.Events.Crystals.Count)
+	local cry = {}
+	for _, it in LootService.Items do if it.Kind == "Crystal" then table.insert(cry, it) end end
+	check("Cristais de energia: poucos (no máximo Count) e pelo menos 1", #cry >= 1 and #cry <= Config.Events.Crystals.Count, #cry)
+	local minGap = math.huge
+	for i = 1, #cry do
+		for j = i + 1, #cry do
+			minGap = math.min(minGap, Vector3.new(cry[i].Position.X - cry[j].Position.X, 0, cry[i].Position.Z - cry[j].Position.Z).Magnitude)
+		end
+	end
+	check("Cristais de energia: nunca colados (afastamento mínimo respeitado)", minGap >= Config.Events.Crystals.MinSpacing, minGap)
+	-- meteoro: com chance 0 nunca deixa cristal; com chance 1 só deixa se não houver cristal perto e abaixo do teto
+	local origChance = Config.Events.Meteor.CrystalChance
+	Config.Events.Meteor.CrystalChance = 0
+	local none = LootService.StrikeMeteor(Vector3.new(0, 0, 400))
+	check("Meteoro: com chance 0 não deixa cristal", none == nil)
+	Config.Events.Meteor.CrystalChance = 1
+	local near = LootService.StrikeMeteor(cry[1].Position + Vector3.new(10, 0, 0))
+	check("Meteoro: não deixa cristal perto de outro cristal", near == nil)
+	local far = LootService.StrikeMeteor(Vector3.new(-900, 0, -900))
+	check("Meteoro: deixa cristal quando está longe dos outros", far ~= nil and far.Kind == "Crystal")
+	Config.Events.Meteor.CrystalChance = origChance
+	for _ = 1, 10 do LootService.StrikeMeteor(Vector3.new(math.random(-1000, 1000), 0, math.random(-1000, 1000)), true) end
+	local capBefore = count("Crystal")
+	Config.Events.Meteor.CrystalChance = 1
+	local capped = LootService.StrikeMeteor(Vector3.new(1100, 0, 1100))
+	Config.Events.Meteor.CrystalChance = origChance
+	check("Meteoro: respeita o teto de cristais (MaxActive)", capBefore >= Config.Events.Crystals.MaxActive and capped == nil, capBefore)
+
+	-- 4b. Telhados e reposição
+	LootService.StartMatch(777, false, 20) -- 20 jogadores: 80 orbes
+	local nOrb, nRoof, minD = 0, 0, math.huge
+	local list = {}
+	for _, it in LootService.Items do
+		if it.Kind == "Orb" then
+			nOrb += 1
+			table.insert(list, it.Position)
+			if it.Position.Y > 5 then nRoof += 1 end
+		end
+	end
+	for i = 1, #list do
+		for j = i + 1, #list do
+			minD = math.min(minD, Vector3.new(list[i].X - list[j].X, 0, list[i].Z - list[j].Z).Magnitude)
+		end
+	end
+	check("Distribuição: 20 jogadores geram 80 orbes", nOrb == 80, nOrb)
+	check("Distribuição: parte dos orbes nasce em telhados", nRoof >= 15 and nRoof <= 40, nRoof)
+	check("Distribuição: orbes seguem afastados entre si", minD >= Config.Spawn.MinSpacing * 0.49 * 1.0, minD)
+	local roofOrb = firstOf("Orb", function(it) return it.Position.Y > 5 end)
+	check("Orbe de telhado: fica em cima do telhado (a base flutua 3 studs acima do ponto)", roofOrb and roofOrb.Base.Position.Y > 5, roofOrb and roofOrb.Base.Position.Y)
+
+	local origPer = Config.Resupply.PerAlive
+	LootService.StartMatch(888, false)
+	local before = count("Orb")
+	local made0 = LootService.Resupply() -- 1 jogador vivo e 12 orbes: nada a repor
+	check("Reposição: com orbes de sobra na zona não cria nenhum", made0 == 0 and count("Orb") == before, made0)
+	Config.Resupply.PerAlive = 1000
+	local made = LootService.Resupply()
+	Config.Resupply.PerAlive = origPer
+	check("Reposição: com poucos orbes cria até Count", made >= 1 and made <= Config.Resupply.Count and count("Orb") == before + made, made)
+	LootService.StartMatch(111, false)
 
 	-- 5. Queda de poderes ao morrer
 	local d = DevTools.SpawnDummy(me.Root.Position + Vector3.new(0, 0, -30), "TestDummyL1")

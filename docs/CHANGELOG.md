@@ -1,5 +1,35 @@
 # Histórico de mudanças
 
+## 2026-12-07 (barra de vida extra, recuperação mais lenta, cristais, loot em telhados e reposição, gás com tempestade cósmica)
+- **Barra de vida ao lado da engrenagem:** era a barra de vida padrão do Roblox (CoreGui `Health`), por cima da do jogo. O
+  `Client/Bootstrap` agora desliga `Health` (e `PlayerList`) com repetição até pegar. Conferido no Play: `GetCoreGuiEnabled(Health) = false`
+  e a captura de tela mostra só a engrenagem.
+- **Energia (poderes) mais lenta:** `Balance.Energy` `RegenPerSecond` 6 -> 3,5 e `RegenDelayAfterCast` 0,8 -> 1,5 s (100 de energia voltam em
+  ~29 s, eram ~17 s).
+- **Estamina (esquiva, dash no ar, pulo duplo, bloqueio) mais lenta:** `Balance.Stamina` `Regen` 26 -> 12/s e `RegenDelay` 0,8 -> 1,5 s (uma
+  esquiva volta em ~1,5 s; a barra cheia em ~8 s). Custos iguais. O `MovementConfig.stamina` do kit não é usado pelo jogo; foi alinhado só para
+  ninguém se confundir.
+- **Cristais de energia:** o evento criava 6 cristais num raio de 12 studs e cada meteoro (6 por chuva) deixava mais um. Agora: evento com
+  3 cristais num setor de 90 studs, no mínimo 40 studs entre eles; meteoro deixa cristal só com 30% de chance, nunca a menos de 70 studs de
+  outro cristal; no máximo 6 cristais ao mesmo tempo (`Config/Loot` `Events.Crystals` e `Events.Meteor`).
+- **Loot mais abundante, também em telhados:** 4 orbes por jogador (eram 2,5; **80 para 20 jogadores**, eram 50; mín. 12, teto 100), afastamento
+  mínimo 105 studs (era 150). 30% dos orbes nascem em **telhados de prédios, casas, lojas e postos** (313 pontos novos com `Roof = true`, tier 2:
+  mais chance do poder raro, Singularidade). Geração: `tools/studio/gerar_pontos_cidade.luau` (agora com `WHAT = "roofs"`). O servidor usa a
+  posição do ponto do telhado sem fazer raio para baixo.
+- **Reposição de poderes durante a luta (`Config/Loot` `Resupply`):** a cada 25 s (a primeira com 20 s) o mapa conta os orbes soltos dentro da
+  zona; se há menos que 1 por jogador vivo, cria até 3 orbes novos em pontos do pool (chão e telhados), a 70 studs de qualquer outro orbe.
+- **Gás com tempestade cósmica (`Client/VFX/ZoneVisuals`):** cor de pedra (cinza-terra) em vez de marrom alaranjado; nas colunas da parede
+  entram nebulosa roxa, espirais giratórias, estrelas, lascas de pedra levadas pelo vento e **raios** violeta (clarão de luz, clarão nas
+  cascas e na tela e um trovão grave, que reaproveita o som do pouso porque o projeto não tem ID de trovão). Dentro do gás passa vento de
+  tempestade em volta da câmera (riscos, lascas, poeira, faíscas). **Destroços** (lajes, vigas, tijolos, chapas) sobem em espiral em volta da
+  parede e as fissuras agora soltam mais pedaços (6 a 9 em vez de 3 a 5, e lajes inteiras do chão). A atmosfera do jogo é azul: com Haze alto
+  ela virava verde-água/oliva (medido), então a atmosfera no gás ficou moderada e quente. Medido no Play: 60 fps, ~2.650 peças, ~290
+  emissores ativos com a câmera na parede.
+- **Testes:** Loot 60 (novos: cristais poucos e afastados, meteoro com chance/espaçamento/teto, 80 orbes para 20 jogadores, orbes em telhados,
+  reposição), Match 29, Combat 59 (Lobby1), Card 23, Evolution 22, Persistence 32. `BalanceSim.Run` falha com "index nil" porque o jogo só
+  tem 3 poderes e a conta espera várias combinações (já era assim antes, não mexi). **Não testado:** 20 jogadores de verdade, celular,
+  som do trovão (só fica "grave", não ouvi), alcançar todos os telhados a pé/gancho.
+
 ## 2026-12-07 (queda sem paraquedas, animação e câmera melhoradas, gás de rocha no lugar da zona)
 - **Sem paraquedas** (os jogadores têm poderes): `Config/Match` `Drop.Chute` virou `Drop.Land` e a fase `Chute` virou `Land`. Nos últimos
   110 studs a energia das mãos e dos pés amortece a descida sozinha (V 30 studs/s, e 11 nos últimos 22 studs): "pouso de impacto", sem

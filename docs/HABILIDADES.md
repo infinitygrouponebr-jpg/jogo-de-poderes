@@ -9,7 +9,7 @@ números por nível e escolha (`Shared.Utilities.PowerStats.Resolve`) e o compor
 | Regra | Valor |
 |---|---|
 | Espaços de poder (Q / E / R) | 3 |
-| Energia | 100, regenera 6/s, pausa 0,8 s depois de lançar |
+| Energia | 100, regenera 3,5/s, pausa 1,5 s depois de lançar |
 | Intervalo mínimo entre dois poderes (anti-spam) | **0,8 s** (servidor e cliente) |
 | Limite de pedidos `CastPower` | 8 por segundo |
 | Maior dano de um golpe só | 60 |

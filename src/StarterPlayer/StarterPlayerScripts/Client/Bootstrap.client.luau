@@ -10,7 +10,24 @@ task.spawn(function()
 	for _, i in ids do i:Destroy() end
 end)
 -- a lista de jogadores do Roblox ocupa o canto superior direito (onde fica a engrenagem); o HUD já mostra os vivos
-pcall(function() game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false) end)
+-- a barra de vida padrão do Roblox também aparece ali, colada na engrenagem: o HUD do jogo já tem a própria (Vitals), então some
+-- com ela. SetCoreGuiEnabled falha enquanto o núcleo do Roblox não registrou o item: tenta de novo até pegar.
+task.spawn(function()
+	local sg = game:GetService("StarterGui")
+	for _ = 1, 30 do
+		local ok1 = pcall(sg.SetCoreGuiEnabled, sg, Enum.CoreGuiType.PlayerList, false)
+		local ok2 = pcall(sg.SetCoreGuiEnabled, sg, Enum.CoreGuiType.Health, false)
+		local off = ok1 and ok2 and sg:GetCoreGuiEnabled(Enum.CoreGuiType.Health) == false
+			and sg:GetCoreGuiEnabled(Enum.CoreGuiType.PlayerList) == false
+		if off then
+			-- (o Roblox pode religar quando o menu abre/fecha: confere de novo algumas vezes)
+			task.wait(2)
+			if sg:GetCoreGuiEnabled(Enum.CoreGuiType.Health) == false then break end
+		else
+			task.wait(0.5)
+		end
+	end
+end)
 local Controllers = script.Parent.Controllers
 require(Controllers.StateController)
 require(Controllers.MotionController)
