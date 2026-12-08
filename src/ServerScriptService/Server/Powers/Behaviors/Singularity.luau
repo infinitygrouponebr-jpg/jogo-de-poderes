@@ -1,8 +1,8 @@
 -- Singularidade: esfera → buraco negro que PUXA players e blocos → EXPLOSÃO que arremessa tudo.
 -- Tudo no servidor; o cliente só desenha (SingularityThrow / SingularityOpen / SingularityCollapse).
 -- Objetos: PEDAÇOS DE CASAS e prédios da cidade (peças até MaxObjectSize, as mais próximas do centro, até MaxObjects), escolhidos pelo
--- MapInteraction (nunca chão, rua, água ou relevo). São soltos só durante o efeito e VOLTAM ao lugar original depois de BlockReturn
--- segundos (a cidade não fica destruída). Antes só valiam peças em Workspace.Map, que não existe mais na cidade: nada era puxado.
+-- MapInteraction (nunca chão, rua, água ou relevo). Giram em volta do núcleo, são arremessadas na explosão e depois de SettleDelay
+-- segundos assentam e FICAM onde caíram (entulho) até a próxima partida: a casa fica desmontada de verdade.
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
 local EntityService = require(script.Parent.Parent.Parent.Combat.EntityService)
@@ -35,10 +35,10 @@ local function openVortex(ctx, center: Vector3)
 	if ground then center = ground.Position + Vector3.new(0, 3.5, 0) end
 	Feedback.Broadcast("SingularityOpen", { PowerId = ctx.Def.Id, Position = center, Radius = s.PullRadius, Duration = s.Duration })
 
-	local objects = MapInteraction.Gather(center, s.ObjectRadius, s.MaxObjects, s.MaxObjectSize)
+	local objects = MapInteraction.Gather(center, s.ObjectRadius, s.MaxObjects, s.MaxObjectSize, true)
 	local held = {}
 	for _, p in objects do
-		if MapInteraction.Release(p, s.Duration + s.BlockReturn) then table.insert(held, p) end
+		if MapInteraction.Release(p, s.Duration + s.SettleDelay) then table.insert(held, p) end
 	end
 	objects = held
 

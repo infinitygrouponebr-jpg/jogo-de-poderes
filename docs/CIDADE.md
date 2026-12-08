@@ -45,7 +45,9 @@ em fissuras: `Client/VFX/ZoneVisuals` (só visual, no cliente). O dano continua 
 
 ## Interação dos poderes com o mapa
 A cidade tem ~25 mil peças ancoradas e sem solda (cada parede/janela/telhado é uma peça). `Server/Powers/MapInteraction` escolhe, solta e
-devolve essas peças (hoje só a Singularidade usa). Regras e lista de exclusões em `Shared/Config/MapInteraction`. Detalhes em `HABILIDADES.md`.
+deixa o entulho no chão (hoje só a Singularidade usa): as peças **não voltam sozinhas**, ficam onde caíram até a próxima partida. Cada
+prédio tem um bloco sólido gigante (ex.: `Andares.Block` 60x60x46); quando um poder pega um, ele é quebrado em blocos (clones) e a original
+fica invisível até o reset. Regras e lista de exclusões em `Shared/Config/MapInteraction`. Detalhes em `HABILIDADES.md`.
 
 ## Mapa (M)
 `Client/UI/MapUI`, embaixo à direita (M amplia; em celular fica no canto de cima e o toque amplia). Vale na queda e na partida e

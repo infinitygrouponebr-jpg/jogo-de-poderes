@@ -58,14 +58,19 @@ números por nível e escolha (`Shared.Utilities.PowerStats.Resolve`) e o compor
 - Controle, arquétipo `Singularity`, raro.
 - Lança uma esfera (alcance 55, velocidade 65). No ponto de impacto abre um **buraco negro por 2,4 s** que:
   - **puxa jogadores** num raio de 20 (velocidade 24) com 3 de dano a cada 0,5 s e interrompe conjurações;
-  - **arranca pedaços de casas e prédios da cidade** num raio de 24 (até 24 peças de até 16 studs, as mais próximas do núcleo),
-    que giram em órbita em volta do buraco negro. Quem escolhe as peças é o módulo `Powers/MapInteraction` (config em
-    `Shared/Config/MapInteraction`): só `Cidade` e `Condominios`; **nunca** chão, rua, calçada, água, ponte, túnel, relevo nem as paredes
-    invisíveis do limite. No máximo 80 peças soltas ao mesmo tempo.
+  - **desmonta casas e prédios da cidade** num raio de 32: até 70 peças de até 30 studs, as mais próximas do núcleo, que giram em
+    órbita em volta do buraco negro. Peças maiores que 30 (o bloco sólido de cada prédio, paredes e lajes de até 64 studs) são
+    **quebradas em blocos** (grade de até 4 por eixo): cerca de 40 % das peças de cada uso são blocos desses, os outros blocos ficam no
+    lugar e o prédio ganha um buraco (a peça original fica invisível). Quem escolhe/quebra é o módulo `Powers/MapInteraction`
+    (config em `Shared/Config/MapInteraction`): só `Cidade` e `Condominios`; **nunca** chão, rua, calçada, água, ponte, túnel, relevo
+    nem as paredes invisíveis do limite. No máximo 250 peças com física ao mesmo tempo e 1500 fora do lugar na partida.
 - No fim, **explode**: 22 de dano num raio de 10 e **arremessa** jogadores (85 para fora + 32 para cima) e as peças para
   longe, com giro. As peças soltas **não colidem com personagens** (grupo de colisão `Debris`), não empurram nem prendem ninguém.
-  7 s depois do fim do efeito cada peça desliza de volta ao lugar original (0,8 s); peça que cai no vazio volta na hora; ao fim da
-  partida tudo volta (`LootService.Cleanup` → `RestoreAll`).
+- **As peças NÃO voltam ao lugar.** 1,5 s depois do fim do efeito elas assentam (caem) e, quando param (ou em até 9 s), **congelam onde
+  estão** e viram entulho sólido até a próxima partida. Entulho pode ser puxado de novo por outra Singularidade. Se um jogador estiver
+  dentro da peça na hora de congelar, ela espera (até 10 s; depois congela atravessável) para ninguém ficar preso. Peça que cai no
+  vazio volta na hora ao lugar. Tudo (inclusive os blocos criados) volta ao normal no início/fim da partida (`LootService.Cleanup` →
+  `RestoreAll`).
 - Para uma peça não ser solta, use a tag `NoSingularity` ou `NoDisplace`.
 - Recarga 15 s, energia 30, **preparação 0,7 s** (lançamento aos 0,7 s), interrompível.
 - **Nível 2:** dano ×1,2. **Nível 3:** atração, objetos e duração maiores.

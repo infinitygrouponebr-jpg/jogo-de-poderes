@@ -1,5 +1,22 @@
 # Histórico de mudanças
 
+## 2026-12-07 (5) (casas desmontam de verdade e o entulho fica)
+- **O entulho não volta mais ao lugar:** antes, 7 s depois as peças deslizavam de volta. Agora (`Server/Powers/MapInteraction`) a peça
+  solta tem três estados: solta (o poder controla) → assentando (física livre, cai) → **congelada onde parou** (ancorada, volta a colidir
+  como o resto do mapa) até o reset de `LootService.Cleanup` (início/fim da partida). Congela quando fica parada 0,6 s ou em até 9 s.
+  Se um jogador estiver dentro da peça, ela não congela (tenta a cada 0,5 s, até 10 s, e depois fica atravessável) para ninguém ficar
+  preso. Entulho pode ser puxado de novo. Config: `Shared/Config/MapInteraction` (`Settle*`, `FreezeRetry`, `FreezeMaxRetries`).
+- **Desmonta mais:** Singularidade agora pega **70 peças** (era 24) num raio de **32** (era 24) e peças de até **30 studs** (era 16).
+  Teto global: 250 peças com física ao mesmo tempo e 1500 fora do lugar na partida.
+- **Blocos de prédio são quebrados:** cada prédio tem um bloco sólido gigante (ex.: `Andares.Block` 60x60x46) e paredes/lajes de até ~60 studs,
+  grandes demais para voar. Peças maiores que 30 (até 64) perto do núcleo viram uma grade de blocos clonados (até 4 por eixo, ~14 studs):
+  ~40 % das peças de cada uso são esses blocos, os outros ficam no lugar e o prédio fica com um buraco. A peça original fica invisível e
+  volta (e os blocos são apagados) no reset. Até 4 peças grandes quebradas por uso e 1500 blocos por partida.
+- **Testes:** `MapInteractionTests` 42/42 (entulho congela e não volta, não prende jogador, RestoreAll devolve tudo, quebra de bloco e
+  restauração, e a Singularidade de verdade arrancando mais de 30 peças e deixando-as no chão); Loot 67, Match 29, Card 25. Conferido em
+  captura: depois de um uso no Residencial Aurora o térreo ficou com um buraco e entulho espalhado na calçada; os andares de cima, que ficam
+  fora do alcance, continuam de pé (um uso só come o que está perto do núcleo).
+
 ## 2026-12-07 (4) (visão no gás, energia/estamina, Singularidade arranca casas, sons novos)
 - **Gás opaco e visão curta (`Client/VFX/ZoneVisuals`):** a parede ganhou cascas quase opacas e altas (quem está dentro da área segura não vê
   o que há atrás); dentro do gás a atmosfera fecha (`GAS_VIEW`) e só se enxerga a ~100-150 studs. Conferido em captura de tela com a câmera
