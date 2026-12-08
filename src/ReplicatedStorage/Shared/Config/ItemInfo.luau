@@ -37,7 +37,7 @@ return {
 		Resist = "Reduz o dano que você recebe.",
 		Speed = "Aumenta a sua velocidade de movimento.",
 		Energy = "Aumenta a sua energia máxima, que paga os poderes.",
-		Regen = "Recupera vida aos poucos, começando depois de um tempo sem sofrer dano.",
+		Regen = "Recupera vida aos poucos, começando depois de um tempo sem sofrer dano. (Desligado por enquanto: a vida não volta sozinha.)",
 		Precision = "Aumenta a velocidade do projétil e a área dos poderes de Ataque e Controle.",
 		Lifesteal = "Parte do dano que você causa volta para você como vida.",
 	},

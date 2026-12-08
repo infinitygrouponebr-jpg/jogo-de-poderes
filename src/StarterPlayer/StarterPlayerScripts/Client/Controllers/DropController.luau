@@ -1,16 +1,17 @@
 -- Queda: o servidor posiciona e libera (DropControl); o cliente move o próprio personagem escolhendo onde pousar.
---   mouse = direção (a câmera aponta para onde você vai) • W/Shift mergulha • S/Ctrl frena • A/D deslizam de lado • M amplia o mapa
+--   mouse = direção (a câmera aponta para onde você vai) • W/Shift mergulha • S/Ctrl frena • A/D deslizam de lado • M amplia o mapa (UI/MapUI)
 -- Planar é o padrão (alcance máximo); mergulhar chega rápido e perto; frenar fica mais tempo no ar. Sem paraquedas (os jogadores
 -- têm poderes): perto do chão a energia das mãos e dos pés amortece a descida sozinha, o "pouso de impacto" (o visual é do
 -- DropVisuals, de todos os jogadores, a partir do atributo DropPhase do personagem).
--- Mostra um minimapa com a sua posição, a zona inicial e o ponto estimado de pouso (também marcado no chão por um anel).
+-- O mapa em si (posição, zona, poderes no chão) é o UI/MapUI, o mesmo da partida; aqui só se manda para ele o ponto estimado de
+-- pouso, que também é marcado no chão por um anel.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local RS = game:GetService("ReplicatedStorage")
 local Remotes = RS:WaitForChild("Remotes")
-local MapGrid = require(RS.Shared.Config.MapGrid)
+local MapUI = require(script.Parent.Parent.UI.MapUI)
 
 local player = Players.LocalPlayer
 local METERS = 0.28 -- 1 stud = 0.28 m (escala do Roblox)
@@ -108,70 +109,11 @@ local altLabel = label(altFrame, { AnchorPoint = Vector2.new(0, 0.5), Position =
 local chuteText = label(altFrame, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, 8, 0, 0), Size = UDim2.fromOffset(90, 16),
 	TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 190, 100), Text = "amortece" })
 
--- minimapa (embaixo, à direita; M amplia no centro)
-local MINI, BIG = 230, 560
-local mapPanel = Instance.new("Frame")
-mapPanel.AnchorPoint = Vector2.new(1, 1)
-mapPanel.Position = UDim2.new(1, -18, 1, -18)
-mapPanel.Size = UDim2.fromOffset(MINI, MINI)
-mapPanel.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
-mapPanel.BorderSizePixel = 0
-mapPanel.ClipsDescendants = true
-mapPanel.Parent = gui
-corner(mapPanel)
-stroke(mapPanel, Color3.fromRGB(120, 200, 255), 2, 0.3)
-local mapRoot = Instance.new("Frame")
-mapRoot.Size = UDim2.fromScale(1, 1)
-mapRoot.BackgroundTransparency = 1
-mapRoot.Parent = mapPanel
-local mapBuilt = false
-
-local zoneRing = Instance.new("Frame")
-zoneRing.AnchorPoint = Vector2.new(0.5, 0.5)
-zoneRing.BackgroundTransparency = 1
-zoneRing.ZIndex = 5
-zoneRing.Parent = mapRoot
-corner(zoneRing, 0.5)
-stroke(zoneRing, Color3.fromRGB(255, 255, 255), 2, 0.1)
-
-local pathLine = Instance.new("Frame")
-pathLine.AnchorPoint = Vector2.new(0.5, 0.5)
-pathLine.BackgroundColor3 = Color3.fromRGB(255, 200, 80)
-pathLine.BackgroundTransparency = 0.25
-pathLine.BorderSizePixel = 0
-pathLine.ZIndex = 6
-pathLine.Parent = mapRoot
-
-local landMark = Instance.new("Frame")
-landMark.AnchorPoint = Vector2.new(0.5, 0.5)
-landMark.Size = UDim2.fromOffset(16, 16)
-landMark.BackgroundTransparency = 1
-landMark.ZIndex = 8
-landMark.Parent = mapRoot
-corner(landMark, 0.5)
-stroke(landMark, Color3.fromRGB(255, 200, 80), 3)
-local landDot = Instance.new("Frame")
-landDot.AnchorPoint = Vector2.new(0.5, 0.5)
-landDot.Position = UDim2.fromScale(0.5, 0.5)
-landDot.Size = UDim2.fromOffset(4, 4)
-landDot.BackgroundColor3 = Color3.fromRGB(255, 200, 80)
-landDot.BorderSizePixel = 0
-landDot.ZIndex = 8
-landDot.Parent = landMark
-corner(landDot, 0.5)
-
-local arrow = label(mapRoot, { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(22, 22), Text = "▲", TextSize = 20,
-	TextColor3 = Color3.fromRGB(255, 255, 255), ZIndex = 9 })
-stroke(arrow, Color3.new(0, 0, 0), 1.5)
-local mapTitle = label(mapPanel, { Position = UDim2.fromOffset(8, 5), Size = UDim2.fromOffset(200, 16), TextSize = 11, ZIndex = 10,
-	TextXAlignment = Enum.TextXAlignment.Left, Text = "MAPA  •  [M] ampliar" })
-stroke(mapTitle, Color3.new(0, 0, 0), 1.2)
-
 -- botões de toque (só em aparelhos de toque)
 local function touchButton(text: string, y: number, onDown: boolean, setHeld: (boolean) -> ())
 	local b = Instance.new("TextButton")
 	b.AnchorPoint = Vector2.new(1, 0.5)
-	b.Position = UDim2.new(1, -18, 0.5, y)
+	b.Position = UDim2.new(1, UserInputService.TouchEnabled and -190 or -18, 0.5, y) -- (em toque o mapa fica no canto direito)
 	b.Size = UDim2.fromOffset(92, 52)
 	b.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
 	b.BackgroundTransparency = 0.25
@@ -189,45 +131,6 @@ local function touchButton(text: string, y: number, onDown: boolean, setHeld: (b
 end
 touchButton("MERGULHAR", -40, true, function(v) diveHeld = v end)
 touchButton("FREAR", 24, false, function(v) brakeHeld = v end)
-
-local function buildMap()
-	if mapBuilt then return end
-	mapBuilt = true
-	local n = #MapGrid.Rows
-	for row, line in MapGrid.Rows do
-		local x = 1
-		while x <= #line do
-			local c = line:sub(x, x)
-			local x2 = x
-			while x2 < #line and line:sub(x2 + 1, x2 + 1) == c do x2 += 1 end
-			local f = Instance.new("Frame")
-			f.BorderSizePixel = 0
-			f.BackgroundColor3 = MapGrid.Colors[c] or MapGrid.Colors.g
-			f.Position = UDim2.fromScale((x - 1) / #line, (row - 1) / n)
-			f.Size = UDim2.fromScale((x2 - x + 1) / #line + 0.0015, 1 / n + 0.0015)
-			f.Parent = mapRoot
-			x = x2 + 1
-		end
-	end
-end
-
-local bigMap = false
-local function setBigMap(on: boolean)
-	bigMap = on
-	local view = gui.AbsoluteSize
-	local s = on and math.clamp(math.min(view.X, view.Y) * 0.8, MINI, BIG) or MINI
-	mapPanel.AnchorPoint = on and Vector2.new(0.5, 0.5) or Vector2.new(1, 1)
-	mapPanel.Position = on and UDim2.fromScale(0.5, 0.45) or UDim2.new(1, -18, 1, -18)
-	mapPanel.Size = UDim2.fromOffset(s, s)
-	mapTitle.Text = on and "MAPA  •  [M] reduzir" or "MAPA  •  [M] ampliar"
-	arrow.TextSize = on and 26 or 20
-end
-
-local function toMap(p: Vector3): UDim2
-	local u = math.clamp((p.X + MapGrid.Half) / (2 * MapGrid.Half), 0, 1)
-	local v = math.clamp((p.Z + MapGrid.Half) / (2 * MapGrid.Half), 0, 1)
-	return UDim2.fromScale(u, v)
-end
 
 -- Guia no mundo: anel + coluna no ponto estimado de pouso (só deste jogador) ----------------------------------------------
 
@@ -259,7 +162,7 @@ local function stop()
 	if not active and not conn then return end
 	active = false
 	gui.Enabled = false
-	setBigMap(false)
+	MapUI.ClearLanding()
 	if conn then conn:Disconnect() conn = nil end
 	if lv then lv:Destroy() lv = nil end
 	if att then att:Destroy() att = nil end
@@ -293,12 +196,9 @@ local function start(cfg)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not root or not hum then return end
 
-	buildMap()
 	active = true
 	gui.Enabled = true
 	player:SetAttribute("MovementLock", true)
-	zoneRing.Position = toMap(cfg.Center)
-	zoneRing.Size = UDim2.fromScale(cfg.Radius / MapGrid.Half, cfg.Radius / MapGrid.Half)
 	chuteMark.Position = UDim2.fromScale(0.5, 1 - cfg.Land.Height / cfg.Altitude)
 	ensureGuide()
 
@@ -399,24 +299,9 @@ local function start(cfg)
 		altFill.BackgroundColor3 = color
 		altLabel.Text = ("%d m"):format(math.floor(agl * METERS))
 		altLabel.Position = UDim2.new(1, 8, 1 - math.clamp(agl / cfg.Altitude, 0, 1), 0)
-		local p0, p1 = toMap(origin), toMap(landPos)
-		arrow.Position = p0
-		arrow.Rotation = math.deg(math.atan2(fwd.X, -fwd.Z))
-		landMark.Position = p1
-		local sz = mapPanel.AbsoluteSize.X
-		local dx, dy = (p1.X.Scale - p0.X.Scale) * sz, (p1.Y.Scale - p0.Y.Scale) * sz
-		local len = math.sqrt(dx * dx + dy * dy)
-		pathLine.Visible = len > 2
-		pathLine.Size = UDim2.fromOffset(len, 2)
-		pathLine.Position = UDim2.fromScale((p0.X.Scale + p1.X.Scale) / 2, (p0.Y.Scale + p1.Y.Scale) / 2)
-		pathLine.Rotation = math.deg(math.atan2(dy, dx))
+		MapUI.SetLanding(origin, landPos) -- o mapa (UI/MapUI) desenha a linha e o ponto de pouso
 	end)
 end
-
-UserInputService.InputBegan:Connect(function(input, processed)
-	if processed or not active then return end
-	if input.KeyCode == Enum.KeyCode.M then setBigMap(not bigMap) end
-end)
 
 Remotes:WaitForChild("DropControl").OnClientEvent:Connect(function(isActive, cfg)
 	if isActive then start(cfg) else stop() end

@@ -73,6 +73,19 @@ function Tests.RunAll()
 	LootService.StartMatch(222, false)
 	check("Distribuição: semente diferente muda posições/itens (imprevisível)", snapshot() ~= snapA)
 
+	-- 1b. Marcadores para o mapa (o cliente só vê as orbes próximas por causa do StreamingEnabled)
+	local markers = RS:FindFirstChild("LootMarkers")
+	local nOrbs, allMarked = 0, markers ~= nil
+	for _, it in LootService.Items do
+		if it.Kind == "Orb" then
+			nOrbs += 1
+			local m = markers and markers:FindFirstChild(it.Model.Name)
+			if not (m and m:IsA("Vector3Value") and m.Value == it.Position and m:GetAttribute("PowerId") == it.Data.PowerId) then allMarked = false end
+		end
+	end
+	check("Mapa: cada orbe tem um marcador replicado com posição e PowerId", allMarked and nOrbs > 0 and #markers:GetChildren() == nOrbs,
+		("orbes=%d marcadores=%d"):format(nOrbs, markers and #markers:GetChildren() or -1))
+
 	-- 2. Orbe com slot livre, distância, duplicata
 	loadout({ "Fireball" })
 	local orb = firstOf("Orb", function(it) return it.Data.PowerId ~= "Fireball" and it.Base.Position.Magnitude > 40 end)
@@ -87,6 +100,7 @@ function Tests.RunAll()
 	check("Orbe: servidor expõe Kind/PowerId e a base é invisível (a arte é do cliente)",
 		orb.Model:GetAttribute("Kind") == "Orb" and orb.Model:GetAttribute("PowerId") == pid and orb.Base.Transparency == 1)
 	check("Orbe: poder equipado no slot livre e orbe removido", ok and me.Slots[2] and me.Slots[2].Id == pid and orb.Model.Parent == nil, why)
+	check("Mapa: o marcador some junto com a orbe coletada", markers ~= nil and markers:FindFirstChild(orb.Model.Name) == nil)
 	ok, why = LootService.Collect(orb, player)
 	check("Coleta dupla do mesmo orbe rejeitada", not ok and why == "Unavailable", why)
 	ok, why = LootService.Collect(nil, player)
@@ -308,6 +322,7 @@ function Tests.RunAll()
 	LootService.Cleanup()
 	check("Limpeza: remove todos os itens e interrompe a partida de loot", next(LootService.Items) == nil
 		and #workspace.LootItems:GetChildren() == 0 and LootService.IsRunning() == false)
+	check("Limpeza: remove todos os marcadores do mapa", markers ~= nil and #markers:GetChildren() == 0)
 
 	for _, m in workspace:GetChildren() do
 		if m:IsA("Model") and m.Name:match("^TestDummyL") then m:Destroy() end

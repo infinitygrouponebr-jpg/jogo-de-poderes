@@ -15,7 +15,9 @@ return {
 		Lifesteal = 0.08,   -- 8% do dano causado vira vida
 	},
 
-	Regen = { DelayAfterDamage = 4, TickSeconds = 0.5 },
+	-- Enabled = false: NENHUMA vida volta sozinha por enquanto (regeneração automática desligada de propósito; os meios de se curar
+	-- serão criados depois). A carta Recuperação continua existindo e somando o atributo, mas não cura nada até ligar isto.
+	Regen = { Enabled = false, DelayAfterDamage = 4, TickSeconds = 0.5 },
 	Lifesteal = { MaxHealPerSecond = 6 },
 
 	RarityWeights = { Common = 70, Rare = 25, Epic = 5 },

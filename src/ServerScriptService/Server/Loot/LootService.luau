@@ -38,6 +38,12 @@ local channels = setmetatable({}, { __mode = "k" }) -- [entidade] = { Item, Star
 
 LootService.Items = items
 
+-- Marcadores das orbes para o MAPA: com StreamingEnabled o cliente não enxerga as orbes longe, então cada orbe ganha um
+-- Vector3Value em ReplicatedStorage.LootMarkers (nome = nome da orbe, atributo PowerId). Nasce e some junto com a orbe.
+local markersFolder = RS:FindFirstChild("LootMarkers") or Instance.new("Folder")
+markersFolder.Name = "LootMarkers"
+markersFolder.Parent = RS
+
 -- Utilidades ---------------------------------------------------------------------------
 
 local function pickWeighted(weights: { [string]: number }, allowed: { [string]: boolean }?): string?
@@ -169,6 +175,14 @@ local function createItem(kind: string, position: Vector3, data, counted: boolea
 		Taken = false, Claimed = false, Counted = counted == true, Token = token }
 	items[model] = item
 	if item.Counted then active[kind] += 1 end
+	if kind == "Orb" then
+		local marker = Instance.new("Vector3Value")
+		marker.Name = model.Name
+		marker.Value = position
+		marker:SetAttribute("PowerId", data.PowerId)
+		marker.Parent = markersFolder
+		item.Marker = marker
+	end
 	model.Parent = itemsFolder
 	if kind == "Orb" then
 		prompt.PromptButtonHoldBegan:Connect(function(player) LootService.BeginHold(item, player) end)
@@ -185,6 +199,7 @@ local function consume(item)
 	item.Taken = true
 	if item.Counted then active[item.Kind] -= 1 end
 	items[item.Model] = nil
+	if item.Marker then item.Marker:Destroy() end
 	item.Model:Destroy()
 end
 
@@ -640,6 +655,7 @@ function LootService.Cleanup()
 	for _, item in table.clone(items) do consume(item) end
 	for k in active do active[k] = 0 end
 	itemsFolder:ClearAllChildren()
+	markersFolder:ClearAllChildren()
 end
 
 function LootService.StartMatch(seed: number?, withEvents: boolean?, playerCount: number?)

@@ -1,5 +1,24 @@
 # Histórico de mudanças
 
+## 2026-12-07 (2) (névoa cósmica, zona mais lenta, mapa novo, sem regeneração automática de vida)
+- **Névoa cósmica de verdade (`Client/VFX/ZoneVisuals`):** a fumaça, as cascas e a nebulosa eram cinza-terra e pareciam barro. Agora a névoa é
+  violeta/índigo (`GAS`, `GAS_MID`, `GAS_DARK`) com nebulosa rosa e azul e estrelas azuladas; rocha ficou só nos destroços, lascas e
+  fissuras. Dentro do gás, a cor da tela (ColorCorrection) e a atmosfera tendem a violeta, com saturação só -0,3 (era -0,86). Medido no
+  Play (valores): tint (197,169,255) / atmosfera (150,120,225) / saturação -0,30 com a câmera no gás. **Não vi a imagem:** as capturas de
+  tela do 3D saíram pretas nesta sessão (só a interface aparece), então a cor final no mundo não foi conferida a olho.
+- **Zona mais lenta (`Config/Zone`):** a parede andava ~10 studs/s. Agora 2,5 a 4 studs/s: Hold 60/50/45/40/30 s e Shrink 90/80/70/60/40 s
+  (partida ~9 min, era ~4). Dano por fase igual.
+- **Mapa novo (`Client/UI/MapUI`):** substitui o minimapa da queda, no mesmo lugar (embaixo à direita; M amplia). 2D com um pouco de 3D
+  (prédios e montanhas com volume) e **todos os poderes soltos no chão marcados** por cor. Servidor: `LootService` replica cada orbe em
+  `ReplicatedStorage.LootMarkers`. `MapGrid` ganhou `Heights`/`HeightUnit` (raycast no mapa). `DropController` só manda o ponto de pouso. Ver
+  `docs/CIDADE.md` ("Mapa (M)").
+- **Sem regeneração automática de vida:** `Config/Cards` `Regen.Enabled = false`; o loop do `CardService` não cura mais ninguém sozinho. A
+  carta Recuperação continua existindo (e o Vampirismo continua curando por dano causado), mas a Recuperação não cura por enquanto; o
+  texto da carta avisa. Para ligar de novo basta `Enabled = true`.
+- **Testes (Play):** Card 25/25 (novos: regeneração desligada não cura; ligada ainda funciona), Loot 63/63 (novos: marcador por orbe, some ao
+  coletar, limpeza), Match 29/29. Mapa conferido por captura de tela da interface: mini e grande, 80 orbes, anéis da zona e gás, linha e
+  ponto de pouso durante a queda. **Não testado:** celular, 20 jogadores reais, a aparência do gás no mundo (ver acima).
+
 ## 2026-12-07 (barra de vida extra, recuperação mais lenta, cristais, loot em telhados e reposição, gás com tempestade cósmica)
 - **Barra de vida ao lado da engrenagem:** era a barra de vida padrão do Roblox (CoreGui `Health`), por cima da do jogo. O
   `Client/Bootstrap` agora desliga `Health` (e `PlayerList`) com repetição até pegar. Conferido no Play: `GetCoreGuiEnabled(Health) = false`

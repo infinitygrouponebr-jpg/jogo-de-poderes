@@ -123,6 +123,8 @@ task.spawn(function()
 		for e in regenSet do
 			if not e.Alive then
 				regenSet[e] = nil
+			elseif not Config.Regen.Enabled then
+				-- regeneração automática desligada (Config/Cards Regen.Enabled): nada de cura sozinha
 			elseif now - e.LastDamagedAt >= Config.Regen.DelayAfterDamage and e.Humanoid.Health < e.Humanoid.MaxHealth then
 				CombatService.Heal(e, e.RegenRate * Config.Regen.TickSeconds)
 			end

@@ -121,11 +121,20 @@ function Tests.RunAll()
 	check("Regeneração: 2.4/s bruto limitado a 2.0/s", math.abs(me.RegenRate - 2.0) < 1e-6, me.RegenRate)
 	CombatService.ApplyDamage(me, 10, { Source = d })
 	local hpHit = me.Humanoid.Health
+	-- desligada (padrão do jogo): mesmo com a carta e depois do atraso, a vida NÃO volta sozinha
+	check("Regeneração: está desligada por padrão", Config.Regen.Enabled == false)
+	task.wait(Config.Regen.DelayAfterDamage + 2)
+	check("Regeneração desligada: com a carta a vida não volta sozinha", me.Humanoid.Health == hpHit, me.Humanoid.Health - hpHit)
+	-- ligada (só neste teste): o mecanismo ainda funciona para quando houver meios de curar
+	Config.Regen.Enabled = true
+	CombatService.ApplyDamage(me, 10, { Source = d })
+	hpHit = me.Humanoid.Health
 	task.wait(2)
 	check("Regeneração: não cura logo após receber dano (atraso 4s)", me.Humanoid.Health == hpHit, me.Humanoid.Health - hpHit)
 	task.wait(4)
 	local healed = me.Humanoid.Health - hpHit
 	check("Regeneração: após o atraso cura ~2 HP/s (limitado)", healed > 2 and healed <= 8.1, healed)
+	Config.Regen.Enabled = false
 
 	-- Reset da partida
 	clean()

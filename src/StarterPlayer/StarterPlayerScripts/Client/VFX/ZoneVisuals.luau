@@ -1,10 +1,10 @@
 -- Visual do gás que fecha o mapa (só aparência, no cliente; o dano continua sendo do servidor, ZoneService).
--- Um gás cor de rocha com TEMPESTADE CÓSMICA cerca a área segura e o mapa fora dela se desfaz:
+-- Um gás CÓSMICO (violeta/índigo, com nebulosa rosa e azul e raios) cerca a área segura e o mapa fora dela se desfaz:
 --   • parede de gás: cascas translúcidas (de longe) + colunas de partículas nos trechos perto da câmera. Cada coluna solta
---     fumaça de rocha, nebulosa roxa, espirais giratórias, estrelas, lascas de pedra levadas pelo vento e RAIOS cósmicos
+--     fumaça violeta, nebulosa rosa/azul, espirais giratórias, estrelas, lascas de pedra levadas pelo vento e RAIOS cósmicos
 --     (violeta, com clarão de luz, clarão nas cascas e na tela e um trovão grave);
 --   • dentro do gás: vento de tempestade em volta da câmera (riscos de vento, lascas e poeira passando) e a atmosfera e a cor da
---     tela viram cor de rocha (efeitos locais, restaurados ao sair);
+--     tela viram violeta cósmico (efeitos locais, restaurados ao sair);
 --   • "a cidade sendo destruída": campo de destroços (lajes, vigas, tijolos, chapas) que sobem em espiral girando em volta da
 --     parede, perto da câmera. É truque visual: peças soltas que nascem do chão no gás, a cidade de verdade não é tocada;
 --   • fissuras: quando a parede passa por um trecho de chão ele racha (linhas escuras com brasa por dentro), escurece, solta
@@ -21,7 +21,7 @@ local RS = game:GetService("ReplicatedStorage")
 local MovementConfig = require(RS:WaitForChild("LXSTRZG_Movement"):WaitForChild("MovementConfig"))
 local Settings = require(script.Parent.Parent.Settings)
 
--- rocha (cinza-terra) e o toque cósmico (violeta/azul/rosa, só nos raios, estrelas e na nebulosa)
+-- rocha (cinza-terra, só nos destroços, lascas e fissuras) e o cósmico (violeta/azul/rosa: a névoa em si, raios, estrelas e nebulosa)
 local ROCK = Color3.fromRGB(136, 124, 112)
 local ROCK_MID = Color3.fromRGB(108, 98, 90)
 local ROCK_DARK = Color3.fromRGB(60, 54, 50)
@@ -29,6 +29,12 @@ local ASH = Color3.fromRGB(22, 18, 16)
 local EMBER = Color3.fromRGB(255, 104, 30)
 local COSMIC = Color3.fromRGB(156, 112, 255)
 local COSMIC_DEEP = Color3.fromRGB(84, 58, 148)
+-- a névoa em si é CÓSMICA (violeta/índigo com nebulosa rosa e azul); rocha ficou só nos destroços, lascas e fissuras
+local GAS = Color3.fromRGB(112, 80, 196)
+local GAS_MID = Color3.fromRGB(76, 56, 150)
+local GAS_DARK = Color3.fromRGB(34, 24, 72)
+local NEB_PINK = Color3.fromRGB(204, 96, 214)
+local NEB_BLUE = Color3.fromRGB(84, 128, 240)
 local BOLT = Color3.fromRGB(214, 192, 255)
 local STAR_A = Color3.fromRGB(150, 210, 255)
 local STAR_B = Color3.fromRGB(255, 150, 230)
@@ -138,13 +144,13 @@ local function build()
 		ad.Parent = a
 		table.insert(shells, { ad = ad, kind = kind, y = y, thick = thick, t = transparency, color = color })
 	end
-	shell("wall", 260, 520, 1.5, 0.9, ROCK)
-	shell("wall", 90, 180, 5, 0.8, ROCK_MID)
-	shell("wall", 25, 50, 14, 0.66, ROCK_DARK)
+	shell("wall", 260, 520, 1.5, 0.88, GAS)
+	shell("wall", 90, 180, 5, 0.78, GAS_MID)
+	shell("wall", 25, 50, 14, 0.62, GAS_DARK)
 	-- gás sobre o chão FORA da área (três camadas que ralam para cima; ralo o bastante para ver as fissuras)
-	shell("floor", 7, 14, 0, 0.7, ROCK_MID)
-	shell("floor", 21, 42, 0, 0.86, ROCK)
-	shell("floor", 55, 110, 0, 0.94, ROCK)
+	shell("floor", 7, 14, 0, 0.66, GAS_MID)
+	shell("floor", 21, 42, 0, 0.84, GAS)
+	shell("floor", 55, 110, 0, 0.93, GAS)
 
 	-- colunas de partículas (perto da câmera)
 	local low = lowQuality()
@@ -161,7 +167,7 @@ local function build()
 			Acceleration = tangent * 3 + Vector3.new(0, 1.5, 0),
 			Size = ns({ { 0, 30 }, { 0.3, 52 }, { 1, 70 } }),
 			Transparency = ns({ { 0, 1 }, { 0.14, 0.45 }, { 0.7, 0.55 }, { 1, 1 } }),
-			Color = ColorSequence.new(ROCK), LightEmission = 0.04, LightInfluence = 0.5,
+			Color = ColorSequence.new(GAS_MID, GAS), LightEmission = 0.22, LightInfluence = 0.15, Brightness = 1.3,
 			RotSpeed = NumberRange.new(-14, 14), Rotation = NumberRange.new(0, 360), Rate = 2 * q,
 		}))
 		local ash = emitter(p, {
@@ -169,7 +175,7 @@ local function build()
 			Lifetime = NumberRange.new(6, 9), Speed = NumberRange.new(2, 5), SpreadAngle = Vector2.new(180, 180),
 			Size = ns({ { 0, 20 }, { 1, 46 } }),
 			Transparency = ns({ { 0, 1 }, { 0.2, 0.6 }, { 0.75, 0.66 }, { 1, 1 } }),
-			Color = ColorSequence.new(ROCK_DARK), LightEmission = 0, LightInfluence = 0.4, ZOffset = -0.05,
+			Color = ColorSequence.new(GAS_DARK), LightEmission = 0, LightInfluence = 0.2, ZOffset = -0.05,
 			RotSpeed = NumberRange.new(-10, 10), Rotation = NumberRange.new(0, 360), Rate = 1 * q,
 		})
 		-- nebulosa roxa (a parte "cósmica" da fumaça: aparece menos que a rocha)
@@ -179,8 +185,8 @@ local function build()
 			Acceleration = tangent * 6,
 			Size = ns({ { 0, 26 }, { 0.4, 46 }, { 1, 64 } }),
 			Transparency = ns({ { 0, 1 }, { 0.2, 0.62 }, { 0.7, 0.72 }, { 1, 1 } }),
-			Color = ColorSequence.new(COSMIC_DEEP, ROCK_MID), LightEmission = 0.45, LightInfluence = 0.1, Brightness = 1.6,
-			RotSpeed = NumberRange.new(-24, 24), Rotation = NumberRange.new(0, 360), Rate = 0.9 * q,
+			Color = ColorSequence.new(NEB_PINK, NEB_BLUE), LightEmission = 0.6, LightInfluence = 0.05, Brightness = 2,
+			RotSpeed = NumberRange.new(-24, 24), Rotation = NumberRange.new(0, 360), Rate = 1.4 * q,
 		}))
 		-- espirais giratórias (a tempestade rodando)
 		local swirl = emitter(p, {
@@ -188,7 +194,7 @@ local function build()
 			Lifetime = NumberRange.new(4, 6), Speed = NumberRange.new(0, 2),
 			Size = ns({ { 0, 40 }, { 0.5, 86 }, { 1, 120 } }),
 			Transparency = ns({ { 0, 1 }, { 0.25, 0.84 }, { 0.7, 0.9 }, { 1, 1 } }),
-			Color = ColorSequence.new(COSMIC, ROCK), LightEmission = 0.6, LightInfluence = 0, Brightness = 1.8,
+			Color = ColorSequence.new(COSMIC, NEB_BLUE), LightEmission = 0.7, LightInfluence = 0, Brightness = 2,
 			RotSpeed = NumberRange.new(-70, -30), Rotation = NumberRange.new(0, 360), Rate = 0.45 * q,
 		})
 		-- estrelas e poeira cósmica
@@ -234,7 +240,7 @@ local function build()
 			Lifetime = NumberRange.new(5, 7), Speed = NumberRange.new(2, 4), SpreadAngle = Vector2.new(60, 60),
 			Size = ns({ { 0, 18 }, { 1, 34 } }),
 			Transparency = ns({ { 0, 1 }, { 0.2, 0.55 }, { 0.8, 0.62 }, { 1, 1 } }),
-			Color = ColorSequence.new(ROCK_MID), LightEmission = 0.04, LightInfluence = 0.5,
+			Color = ColorSequence.new(GAS_MID), LightEmission = 0.2, LightInfluence = 0.15, Brightness = 1.2,
 			RotSpeed = NumberRange.new(-20, 20), Rotation = NumberRange.new(0, 360), Rate = 2.4 * q,
 		}))
 		segs[i] = { part = p, mist = mist, toggle = { gas, ash, neb, swirl, stars, chips, m }, bolt = bolt, on = false,
@@ -252,7 +258,7 @@ local function build()
 			Shape = Enum.ParticleEmitterShape.Box, ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume,
 			Lifetime = NumberRange.new(0.8, 1.2), Speed = NumberRange.new(110, 170), SpreadAngle = Vector2.new(4, 4),
 			Size = ns({ { 0, 6 }, { 1, 6 } }), Transparency = ns({ { 0, 1 }, { 0.15, 0.45 }, { 0.8, 0.55 }, { 1, 1 } }),
-			Color = ColorSequence.new(ROCK), LightEmission = 0.3, Brightness = 2, LightInfluence = 0.3,
+			Color = ColorSequence.new(Color3.fromRGB(176, 150, 245)), LightEmission = 0.6, Brightness = 2, LightInfluence = 0.1,
 		}),
 		chips = emitter(sp, grid4({
 			Texture = TEX.rocks, EmissionDirection = Enum.NormalId.Front,
@@ -268,7 +274,7 @@ local function build()
 			Shape = Enum.ParticleEmitterShape.Box, ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume,
 			Lifetime = NumberRange.new(1.2, 1.8), Speed = NumberRange.new(60, 100), SpreadAngle = Vector2.new(8, 8),
 			Size = ns({ { 0, 16 }, { 1, 34 } }), Transparency = ns({ { 0, 1 }, { 0.2, 0.62 }, { 0.8, 0.7 }, { 1, 1 } }),
-			Color = ColorSequence.new(ROCK_MID), LightEmission = 0.1, LightInfluence = 0.5,
+			Color = ColorSequence.new(GAS_MID), LightEmission = 0.3, LightInfluence = 0.15, Brightness = 1.4,
 			RotSpeed = NumberRange.new(-60, 60), Rotation = NumberRange.new(0, 360),
 		})),
 		sparks = emitter(sp, {
@@ -404,7 +410,7 @@ local function updateStorm(dt: number, camPos: Vector3)
 	end
 end
 
--- Gás na tela: atmosfera e cor ficam cor de rocha quando a câmera está no gás ------------------------------------------------------
+-- Gás na tela: atmosfera e cor ficam violeta cósmico quando a câmera está no gás ------------------------------------------------------
 
 local atmosphere: Atmosphere? = nil
 local original = nil
@@ -429,16 +435,17 @@ local function applyGas(k: number)
 	ensureLighting()
 	local flash = flashK * k
 	if gasCC then
-		gasCC.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(236, 212, 186), k):Lerp(Color3.fromRGB(214, 196, 255), flash * 0.6)
-		gasCC.Saturation = -0.86 * k -- cinza de pedra: o verde e o azul da cidade e do céu somem (o azul virava verde-água)
+		-- tom CÓSMICO: violeta/índigo (antes era bege de terra); saturação reduzida só um pouco para a cidade não ficar colorida demais
+		gasCC.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(190, 160, 255), k):Lerp(Color3.fromRGB(226, 206, 255), flash * 0.6)
+		gasCC.Saturation = -0.3 * k
 		gasCC.Brightness = -0.05 * k + 0.16 * flash
 		gasCC.Contrast = 0.12 * k
 	end
 	if atmosphere and original then
 		-- (medido no Studio: com Haze alto e cores escuras a atmosfera do jogo, que é azul, virava verde-água/oliva e escondia tudo;
-		-- valores moderados e quentes deixam a poeira de pedra por cima e a cidade ainda visível)
-		atmosphere.Color = original.Color:Lerp(Color3.fromRGB(176, 160, 142), k)
-		atmosphere.Decay = original.Decay:Lerp(Color3.fromRGB(140, 124, 108), k)
+		-- valores moderados; agora violeta, na mesma família do azul do céu, então não vira oliva)
+		atmosphere.Color = original.Color:Lerp(Color3.fromRGB(150, 120, 225), k)
+		atmosphere.Decay = original.Decay:Lerp(Color3.fromRGB(96, 70, 170), k)
 		atmosphere.Density = lerp(original.Density, 0.4, k)
 		atmosphere.Offset = lerp(original.Offset, 0.1, k)
 		atmosphere.Haze = lerp(original.Haze, 1.8, k)
@@ -689,7 +696,7 @@ local function createFissure(key: string, cx: number, cz: number, seed: number, 
 		Texture = TEX.ash, Shape = Enum.ParticleEmitterShape.Box, ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume,
 		Lifetime = NumberRange.new(3, 5), Speed = NumberRange.new(3, 6), SpreadAngle = Vector2.new(30, 30),
 		Size = ns({ { 0, 4 }, { 1, 14 } }), Transparency = ns({ { 0, 1 }, { 0.2, 0.62 }, { 1, 1 } }),
-		Color = ColorSequence.new(ROCK_DARK), LightInfluence = 0.5, Rate = low and 0.6 or 1.2,
+		Color = ColorSequence.new(GAS_DARK), LightInfluence = 0.2, Rate = low and 0.6 or 1.2,
 		RotSpeed = NumberRange.new(-15, 15), Rotation = NumberRange.new(0, 360),
 	})
 	fz.emitters = { embers, wisp }

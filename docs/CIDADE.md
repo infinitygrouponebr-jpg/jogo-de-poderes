@@ -10,7 +10,7 @@ estava. A cidade veio do mapa 83122185541026; o resto é o mesmo jogo (scripts d
 
 ## Área da partida
 Quadrado de 2400 x 2400 studs (|x|, |z| <= 1200) sem as montanhas da borda. `Config/Loot` `Area` = centro (0,0), raio 1200; a zona
-inicial é esse círculo. 1 stud = 0,28 m, então são ~670 m de lado. Minimapa: `Config/MapGrid` (60 x 60 células de 40 studs).
+inicial é esse círculo. 1 stud = 0,28 m, então são ~670 m de lado. Mapa: `Config/MapGrid` (60 x 60 células de 40 studs, com `Heights` para o relevo 3D). Ver "Mapa" abaixo.
 
 ## Loot (20 jogadores)
 - Pool: `Workspace.LootPoints`: 1.485 pontos ao ar livre (caixa livre de 8 x 5 x 8 studs acima de cada um, 45 studs entre si; 188 de
@@ -25,7 +25,9 @@ inicial é esse círculo. 1 stud = 0,28 m, então são ~670 m de lado. Minimapa:
   vivo, até 3 por rodada) e dos eventos (meteoros, cristais, dentro da zona atual; cristais poucos e afastados).
 
 ## Zona
-Raios 1200 -> 840 -> 560 -> 320 -> 140 -> 40 (mesmas proporções da arena antiga de 170), tempos e dano iguais.
+Raios 1200 -> 840 -> 560 -> 320 -> 140 -> 40 (mesmas proporções da arena antiga de 170). O gás fechava rápido demais (~10 studs/s):
+agora a parede anda 2,5 a 4 studs/s, com esperas maiores (60/50/45/40/30 s) e encolhimentos de 90/80/70/60/40 s; a partida dura
+~9 min. O dano de cada fase não mudou (1,5 / 3 / 5 / 8 / 12 por segundo).
 
 ## Lobby
 `Workspace.SpawnPoints`: 21 `SpawnLocation` (Neutral, invisíveis) em volta de (340, 0, 60), em chão livre.
@@ -35,5 +37,18 @@ Ver `docs/CHANGELOG.md` (2026-12-07). Altitude 800 studs, três modos (planar, m
 automático nos últimos 110 studs (a energia das mãos e dos pés amortece a descida, sem dano).
 
 ## Gás (zona)
-O gás cor de rocha com tempestade cósmica (raios violeta, nebulosa, estrelas, destroços girando) fecha o mapa e o chão fora da área se desfaz
+O gás cósmico (violeta/índigo com nebulosa rosa e azul, raios, estrelas, destroços de pedra girando) fecha o mapa e o chão fora da área se desfaz
 em fissuras: `Client/VFX/ZoneVisuals` (só visual, no cliente). O dano continua no `ZoneService` (servidor). Raios e tempos em `Config/Zone`.
+
+## Mapa (M)
+`Client/UI/MapUI`, embaixo à direita (M amplia; em celular fica no canto de cima e o toque amplia). Vale na queda e na partida e
+substituiu o minimapa que só existia na queda. Visto de cima, com um pouco de 3D: prédios e montanhas têm telhado levantado e parede sul
+(altura exagerada 2,4x, lida de `MapGrid.Heights`, em unidades de 6 studs). Mostra:
+- **poderes no chão**, um ponto por orbe (laranja = Projétil de Fogo, azul = Punho Elétrico, roxo = Singularidade) com anel pulsando. Com
+  StreamingEnabled o cliente não vê orbes distantes, então o servidor replica a posição de cada uma em `ReplicatedStorage.LootMarkers`
+  (um `Vector3Value` por orbe, atributo `PowerId`; some quando a orbe é coletada ou na limpeza);
+- você (seta na direção da câmera), a zona segura (anel branco), a próxima zona (anel fino) e o gás fora dela (roxo);
+- na queda, a linha e o ponto estimado de pouso (o `DropController` chama `MapUI.SetLanding`).
+Todos os jogadores veem todas as orbes soltas (decisão de design: achar poderes estava difícil). Para esconder, é só filtrar em
+`LootService` antes de criar o marcador.
+
