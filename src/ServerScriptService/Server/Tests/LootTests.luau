@@ -142,14 +142,26 @@ function Tests.RunAll()
 	local function newOrb(id, dist) return LootService.CreateItem("Orb", me.Root.Position + Vector3.new(0, -2, dist or 3), { PowerId = id }, false) end
 	local h1 = newOrb("ElectricFist")
 	check("Coleta com tempo: o prompt exige segurar F", math.abs(h1.Prompt.HoldDuration - secs) < 0.001 and secs > 0, h1.Prompt.HoldDuration)
+	-- alertas do mapa: ReplicatedStorage.LootAlerts (State = Channel / Done / Cancel), na posição da orbe
+	local alertsF = RS:FindFirstChild("LootAlerts")
+	local function alertsAt(item, state)
+		local n = 0
+		for _, a in alertsF and alertsF:GetChildren() or {} do
+			if a:IsA("Vector3Value") and a.Value == item.Position and a:GetAttribute("State") == state then n += 1 end
+		end
+		return n
+	end
 	check("Coleta com tempo: início da segurada abre o canal", LootService.BeginHold(h1, player) and LootService.IsChanneling(me))
+	check("Mapa: quem começa a canalizar fica exposto (alerta Channel na posição da orbe)", alertsAt(h1, "Channel") == 1, alertsAt(h1, "Channel"))
 	local okEarly, whyEarly = LootService.CompleteHold(h1, player)
 	check("Coleta com tempo: completar cedo demais é rejeitado e o orbe fica", not okEarly and whyEarly == "NotHeld" and h1.Model.Parent ~= nil and #me.Slots == 1, whyEarly)
 	check("Coleta com tempo: o canal fecha depois do pedido", not LootService.IsChanneling(me))
+	check("Mapa: completar cedo demais deixa o alerta como Cancel (some em poucos segundos)", alertsAt(h1, "Cancel") == 1 and alertsAt(h1, "Channel") == 0)
 	LootService.BeginHold(h1, player)
 	task.wait(secs + 0.1)
 	local okHeld, whyHeld = LootService.CompleteHold(h1, player)
 	check("Coleta com tempo: segurou o tempo todo e coletou", okHeld and me.Slots[2] and me.Slots[2].Id == "ElectricFist" and h1.Model.Parent == nil, whyHeld)
+	check("Mapa: depois da coleta o alerta continua (Done) mesmo sem a orbe", alertsAt(h1, "Done") == 1 and markers:FindFirstChild(h1.Model.Name) == nil, alertsAt(h1, "Done"))
 
 	-- ordem real do motor: HoldEnded chega junto e ANTES do Triggered
 	local hr = newOrb("Singularity")
@@ -323,6 +335,7 @@ function Tests.RunAll()
 	check("Limpeza: remove todos os itens e interrompe a partida de loot", next(LootService.Items) == nil
 		and #workspace.LootItems:GetChildren() == 0 and LootService.IsRunning() == false)
 	check("Limpeza: remove todos os marcadores do mapa", markers ~= nil and #markers:GetChildren() == 0)
+	check("Limpeza: remove todos os alertas do mapa", alertsF ~= nil and #alertsF:GetChildren() == 0)
 
 	for _, m in workspace:GetChildren() do
 		if m:IsA("Model") and m.Name:match("^TestDummyL") then m:Destroy() end

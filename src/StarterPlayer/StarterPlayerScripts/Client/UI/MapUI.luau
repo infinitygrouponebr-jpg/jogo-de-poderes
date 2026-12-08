@@ -3,7 +3,10 @@
 -- ler a cidade. Em cima do relevo ficam:
 --   • os PODERES no chão (um ponto colorido por poder), lidos de ReplicatedStorage.LootMarkers (o servidor replica a posição de
 --     cada orbe; com StreamingEnabled o cliente não enxerga as orbes distantes). Some na hora em que alguém pega.
---   • você (seta virada para onde a câmera olha), a zona segura (anel branco), a PRÓXIMA zona (anel fino) e o gás fora dela.
+--   • ALERTAS DE COLETA (ReplicatedStorage.LootAlerts): quem segura F numa orbe fica exposto para todos, num ponto vermelho piscando,
+--     e o ponto continua um tempo depois da coleta (laranja, apagando).
+--   • você (bolinha ciano com a ponta virada para onde a câmera olha) e o GÁS. De propósito NÃO há marca de zona segura nem da próxima
+--     zona: só o gás aparece, e cada jogador descobre para onde fugir.
 --   • na queda: a linha e o ponto estimado de pouso (o DropController chama MapUI.SetLanding / ClearLanding).
 -- Só desenha. Nada aqui decide regra de jogo.
 local Players = game:GetService("Players")
@@ -13,13 +16,14 @@ local Workspace = game:GetService("Workspace")
 local RS = game:GetService("ReplicatedStorage")
 
 local MapGrid = require(RS.Shared.Config.MapGrid)
-local ZoneConfig = require(RS.Shared.Config.Zone)
+local LootConfig = require(RS.Shared.Config.Loot)
 local ZoneMath = require(RS.Shared.Utilities.ZoneMath)
 local Clock = require(RS.Shared.Utilities.Clock)
 
 local player = Players.LocalPlayer
 local zoneFolder = RS:WaitForChild("ZoneState")
 local markersFolder = RS:WaitForChild("LootMarkers")
+local alertsFolder = RS:WaitForChild("LootAlerts")
 
 local MapUI = {}
 
@@ -170,12 +174,8 @@ local function circleFrame(z: number): Frame
 	return f
 end
 
-local gasRing = circleFrame(300) -- o gás é a borda GROSSA dele (desenhada para fora do círculo seguro)
+local gasRing = circleFrame(300) -- o gás é a borda GROSSA dele (desenhada para fora do círculo que ainda não é gás)
 local gasStroke = stroke(gasRing, GAS_COLOR, 1, 0.5)
-local zoneRing = circleFrame(304)
-stroke(zoneRing, Color3.new(1, 1, 1), 2, 0.05)
-local nextRing = circleFrame(303)
-stroke(nextRing, Color3.fromRGB(255, 240, 200), 1.2, 0.35)
 
 -- orbes de poder -------------------------------------------------------------------------------------------------------------------
 
@@ -223,10 +223,131 @@ for _, m in markersFolder:GetChildren() do addMarker(m) end
 markersFolder.ChildAdded:Connect(addMarker)
 markersFolder.ChildRemoved:Connect(removeMarker)
 
+-- alertas de coleta: quem canaliza fica exposto, piscando; depois da coleta o ponto fica um tempo ---------------------------------------------------
+
+local ALERT_RED = Color3.fromRGB(255, 56, 64)
+local ALERT_ORANGE = Color3.fromRGB(255, 160, 50)
+local alerts = {} :: { [Instance]: { Dot: Frame, Ring: Frame, Mark: TextLabel } }
+
+local function addAlert(a: Instance)
+	if not a:IsA("Vector3Value") or alerts[a] then return end
+	local d = Instance.new("Frame")
+	d.Name = "Alert"
+	d.AnchorPoint = Vector2.new(0.5, 0.5)
+	d.Position = toScale(a.Value)
+	d.Size = UDim2.fromOffset(dotPx * 2, dotPx * 2)
+	d.BackgroundColor3 = ALERT_RED
+	d.BorderSizePixel = 0
+	d.ZIndex = 450
+	d.Parent = root
+	corner(d, 0.5)
+	stroke(d, Color3.new(1, 1, 1), 2.5, 0)
+	local ring = Instance.new("Frame") -- anel que se abre a cada piscada
+	ring.Name = "Ring"
+	ring.AnchorPoint = Vector2.new(0.5, 0.5)
+	ring.Position = UDim2.fromScale(0.5, 0.5)
+	ring.Size = UDim2.fromScale(2, 2)
+	ring.BackgroundTransparency = 1
+	ring.ZIndex = 449
+	ring.Parent = d
+	corner(ring, 0.5)
+	stroke(ring, ALERT_RED, 3, 0.2)
+	local mark = label(d, { Size = UDim2.fromScale(1, 1), Text = "!", TextSize = 12, ZIndex = 451, TextScaled = true, TextColor3 = Color3.new(1, 1, 1) })
+	alerts[a] = { Dot = d, Ring = ring, Mark = mark }
+end
+
+local function removeAlert(a: Instance)
+	local x = alerts[a]
+	if x then
+		x.Dot:Destroy()
+		alerts[a] = nil
+	end
+end
+
+for _, a in alertsFolder:GetChildren() do addAlert(a) end
+alertsFolder.ChildAdded:Connect(addAlert)
+alertsFolder.ChildRemoved:Connect(removeAlert)
+
+local function updateAlerts(now: number)
+	local px = dotPx * 2
+	for a, x in alerts do
+		local state = a:GetAttribute("State")
+		local color, dotT, ringT, ringScale
+		if state == "Channel" then
+			-- piscada rápida: o ponto acende e apaga e o anel se abre
+			local ph = (now * 3) % 1
+			color = ALERT_RED
+			dotT = ph < 0.5 and 0 or 0.65
+			ringScale, ringT = 1.3 + ph * 2.4, 0.1 + ph * 0.9
+		else
+			-- depois da coleta (ou de largar): piscada lenta, laranja, e vai apagando até sumir
+			local total = state == "Done" and LootConfig.Orb.AlertDoneSeconds or LootConfig.Orb.AlertCancelSeconds
+			local ended = a:GetAttribute("EndedAt")
+			local left = type(ended) == "number" and math.clamp((ended + total - Clock.Now()) / total, 0, 1) or 0
+			local ph = (now * 1.2) % 1
+			color = ALERT_ORANGE
+			dotT = math.clamp((1 - left) * 0.7 + (ph < 0.5 and 0 or 0.25), 0, 0.95)
+			ringScale, ringT = 1.4 + ph * 1.2, math.clamp(0.4 + ph * 0.6 + (1 - left) * 0.4, 0, 1)
+		end
+		x.Dot.BackgroundColor3 = color
+		x.Dot.BackgroundTransparency = dotT
+		x.Dot.Size = UDim2.fromOffset(px, px)
+		x.Mark.TextTransparency = dotT
+		x.Ring.Size = UDim2.fromScale(ringScale, ringScale)
+		local st = x.Ring:FindFirstChildOfClass("UIStroke")
+		if st then
+			st.Color = color
+			st.Transparency = ringT
+		end
+	end
+end
+
 -- você, queda e legenda --------------------------------------------------------------------------------------------------------------------
 
-local arrow = label(root, { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(22, 22), Text = "▲", TextSize = 20,
-	TextColor3 = Color3.new(1, 1, 1), ZIndex = 500, TextStrokeTransparency = 0.1 })
+-- indicador do jogador: bolinha ciano com borda branca e uma ponta (losango) virada para onde a câmera olha, mais um anel que pulsa.
+-- (é um Frame que gira inteiro em volta do centro; antes era o texto "▲", que girava torto e ficava com uma caixa em volta)
+local me = Instance.new("Frame")
+me.Name = "Me"
+me.AnchorPoint = Vector2.new(0.5, 0.5)
+me.Size = UDim2.fromOffset(30, 30)
+me.BackgroundTransparency = 1
+me.ZIndex = 500
+me.Visible = false
+me.Parent = root
+local meScale = Instance.new("UIScale")
+meScale.Parent = me
+local mePulse = Instance.new("Frame")
+mePulse.Name = "Pulse"
+mePulse.AnchorPoint = Vector2.new(0.5, 0.5)
+mePulse.Position = UDim2.fromScale(0.5, 0.5)
+mePulse.Size = UDim2.fromScale(0.6, 0.6)
+mePulse.BackgroundTransparency = 1
+mePulse.ZIndex = 500
+mePulse.Parent = me
+corner(mePulse, 0.5)
+local mePulseStroke = stroke(mePulse, Color3.fromRGB(90, 225, 255), 2, 0.3)
+local meTip = Instance.new("Frame") -- a ponta: um quadrado girado 45 graus, na frente da bolinha
+meTip.Name = "Tip"
+meTip.AnchorPoint = Vector2.new(0.5, 0.5)
+meTip.Position = UDim2.fromScale(0.5, 0.17)
+meTip.Size = UDim2.fromOffset(11, 11)
+meTip.Rotation = 45
+meTip.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+meTip.BorderSizePixel = 0
+meTip.ZIndex = 501
+meTip.Parent = me
+stroke(meTip, Color3.fromRGB(10, 20, 40), 1.5, 0)
+local meDot = Instance.new("Frame")
+meDot.Name = "Dot"
+meDot.AnchorPoint = Vector2.new(0.5, 0.5)
+meDot.Position = UDim2.fromScale(0.5, 0.5)
+meDot.Size = UDim2.fromOffset(14, 14)
+meDot.BackgroundColor3 = Color3.fromRGB(70, 215, 255)
+meDot.BorderSizePixel = 0
+meDot.ZIndex = 502
+meDot.Parent = me
+corner(meDot, 0.5)
+stroke(meDot, Color3.new(1, 1, 1), 2, 0)
 
 local pathLine = Instance.new("Frame")
 pathLine.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -265,7 +386,7 @@ local north = label(panel, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.n
 local legend = Instance.new("Frame")
 legend.Name = "Legend"
 legend.AnchorPoint = Vector2.new(0, 0)
-legend.Size = UDim2.fromOffset(190, 84)
+legend.Size = UDim2.fromOffset(190, 106)
 legend.BackgroundColor3 = Color3.fromRGB(10, 12, 22)
 legend.BackgroundTransparency = 0.25
 legend.BorderSizePixel = 0
@@ -294,7 +415,18 @@ do
 	end
 	label(legend, { Position = UDim2.fromOffset(10, 62), Size = UDim2.fromOffset(176, 16), TextSize = 11, ZIndex = 701,
 		TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamMedium, TextColor3 = Color3.fromRGB(190, 205, 225),
-		Text = "Branco: zona segura  •  Roxo: gás" })
+		Text = "Roxo: gás  •  Ciano: você" })
+	local ad = Instance.new("Frame")
+	ad.Position = UDim2.fromOffset(10, 86)
+	ad.Size = UDim2.fromOffset(9, 9)
+	ad.BackgroundColor3 = ALERT_RED
+	ad.BorderSizePixel = 0
+	ad.ZIndex = 701
+	ad.Parent = legend
+	corner(ad, 0.5)
+	stroke(ad, Color3.new(1, 1, 1), 1, 0.1)
+	label(legend, { Position = UDim2.fromOffset(28, 82), Size = UDim2.fromOffset(156, 17), TextSize = 12, ZIndex = 701,
+		TextXAlignment = Enum.TextXAlignment.Left, Text = "Alguém coletando" })
 end
 
 -- tamanho / posição ----------------------------------------------------------------------------------------------------------------------
@@ -319,8 +451,7 @@ local function layout()
 	local rightEdge = view.X * 0.5 + s * 0.5
 	legend.Visible = bigMap and (view.X - rightEdge) > 220
 	legend.Position = UDim2.fromOffset(rightEdge + 12, view.Y * 0.46 - s * 0.5)
-	arrow.TextSize = bigMap and 28 or 20
-	arrow.Size = UDim2.fromOffset(bigMap and 30 or 22, bigMap and 30 or 22)
+	meScale.Scale = bigMap and 1.3 or 0.9
 	panel.ZIndex = bigMap and 2 or 1
 	dotPx = bigMap and 13 or 9
 	for _, d in dots do d.Size = UDim2.fromOffset(dotPx, dotPx) end
@@ -392,37 +523,37 @@ local function update(dt: number)
 	end
 	if not shown then return end
 
-	-- zona
+	-- gás: só aparece com a zona ativa (na queda, antes do gás, não há nada para mostrar)
 	local s = readZone()
-	local center, radius = ZoneConfig.Initial.Center, ZoneConfig.Initial.Radius
 	if s then
-		center, radius = ZoneMath.Current(s, Clock.Now())
-		if s.Stage == "Hold" or s.Stage == "Shrink" then
-			setCircle(nextRing, s.TargetCenter, s.TargetRadius)
-		else
-			nextRing.Visible = false
-		end
+		local center, radius = ZoneMath.Current(s, Clock.Now())
+		setCircle(gasRing, center, radius)
+		gasStroke.Thickness = panel.AbsoluteSize.X * 1.6 -- o gás preenche tudo fora do círculo (o painel recorta)
 	else
-		nextRing.Visible = false
+		gasRing.Visible = false
 	end
-	setCircle(zoneRing, center, radius)
-	setCircle(gasRing, center, radius)
-	gasStroke.Thickness = panel.AbsoluteSize.X * 1.6 -- o gás preenche tudo fora do círculo seguro (o painel recorta)
 
 	-- você
 	local char = player.Character
 	local rootPart = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local cam = Workspace.CurrentCamera
-	if rootPart then
-		arrow.Visible = true
-		arrow.Position = toScale(rootPart.Position)
+	if rootPart and rootPart.Parent then
+		me.Visible = true
+		me.Position = toScale(rootPart.Position)
 		if cam then
 			local look = cam.CFrame.LookVector
-			arrow.Rotation = math.deg(math.atan2(look.X, -look.Z))
+			if look.X * look.X + look.Z * look.Z > 0.0004 then -- câmera quase vertical: mantém a última direção
+				me.Rotation = math.deg(math.atan2(look.X, -look.Z))
+			end
 		end
+		local pp = (os.clock() * 1.4) % 1
+		mePulse.Size = UDim2.fromScale(0.6 + pp * 0.9, 0.6 + pp * 0.9)
+		mePulseStroke.Transparency = 0.2 + pp * 0.8
 	else
-		arrow.Visible = false
+		me.Visible = false
 	end
+
+	updateAlerts(os.clock())
 
 	-- pouso (queda)
 	if landing then
@@ -441,7 +572,7 @@ local function update(dt: number)
 	-- pulso dos anéis das orbes
 	pulse = (pulse + dt * 1.6) % 1
 	local grow = 1.7 + pulse * 1.3
-	local fade = 0.25 + pulse * 0.75
+	local fade = 0.55 + pulse * 0.45
 	for _, d in dots do
 		local halo = d:FindFirstChild("Halo") :: Frame?
 		if halo then

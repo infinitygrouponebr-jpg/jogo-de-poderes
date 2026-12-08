@@ -33,6 +33,9 @@ return {
 
 	Orb = {
 		CollectSeconds = 1.2,                -- tempo segurando F para coletar o poder (cancela se sofrer dano)
+		-- Quem canaliza (segura F) fica EXPOSTO no mapa de todos, piscando, e continua marcado um tempo depois (segundos):
+		AlertDoneSeconds = 15,               --   depois de coletar o poder
+		AlertCancelSeconds = 5,              --   depois de soltar, levar dano ou morrer antes de coletar
 		-- raridade do poder por tier do ponto (usa PowerDef.Rarity)
 		TierRarityWeights = { [1] = { Common = 80, Rare = 20 }, [2] = { Common = 40, Rare = 60 } },
 	},

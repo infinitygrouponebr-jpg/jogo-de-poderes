@@ -1,11 +1,28 @@
 # Histórico de mudanças
 
+## 2026-12-07 (3) (mapa v2: indicador novo, alertas de coleta, sem zona segura)
+- **Sem zona segura marcada:** só o gás aparece. Saíram o contorno da próxima área segura no mundo (`ZoneController`) e os anéis de zona
+  segura/próxima zona do mapa (`MapUI`); o mapa só pinta o gás (roxo) fora do círculo atual. Os jogadores têm de descobrir para onde fugir.
+  O texto "Gás n/5 — avança em Xs" continua (é só o tempo). Obs.: o servidor ainda replica o alvo da zona em `ZoneState` porque o
+  cliente interpola a parede com ele; só não é desenhado em lugar nenhum.
+- **Indicador do jogador novo:** era o texto "▲" (girava torto e ficava com uma caixa em volta). Agora é um Frame que gira inteiro: bolinha
+  ciano com borda branca, ponta (losango) virada para onde a câmera olha e anel que pulsa; maior no mapa grande.
+- **Alertas de coleta no mapa:** quem começa a segurar F numa orbe fica exposto para todos: ponto vermelho com "!" piscando e anel que se
+  abre, na posição da orbe. Depois da coleta o ponto continua 15 s (laranja, piscando devagar e apagando); se o jogador soltar, levar dano ou
+  morrer antes, continua 5 s. Servidor: `ReplicatedStorage.LootAlerts` (`Vector3Value`, atributos `State` = Channel/Done/Cancel e `EndedAt`),
+  criado no `BeginHold` e fechado no `endChannel` (com rede de segurança de `CollectSeconds + 3` s). Tempos em `Config/Loot` `Orb.AlertDoneSeconds`
+  e `AlertCancelSeconds`. Legenda do mapa grande ganhou "Alguém coletando".
+- **Testes:** Loot 67/67 (novos: alerta Channel ao começar, Cancel ao soltar cedo, Done depois de coletar, limpeza dos alertas). A primeira
+  execução logo depois de abrir o Play falhou 4 testes de coleta com "TooFar" porque o personagem ainda estava assentando; rodando de novo
+  passou tudo. Conferido por captura de tela: mapa grande com o alerta vermelho, os alaranjados apagando, a legenda e o novo indicador;
+  e a névoa cósmica no mundo, sem anel de zona.
+
 ## 2026-12-07 (2) (névoa cósmica, zona mais lenta, mapa novo, sem regeneração automática de vida)
 - **Névoa cósmica de verdade (`Client/VFX/ZoneVisuals`):** a fumaça, as cascas e a nebulosa eram cinza-terra e pareciam barro. Agora a névoa é
   violeta/índigo (`GAS`, `GAS_MID`, `GAS_DARK`) com nebulosa rosa e azul e estrelas azuladas; rocha ficou só nos destroços, lascas e
   fissuras. Dentro do gás, a cor da tela (ColorCorrection) e a atmosfera tendem a violeta, com saturação só -0,3 (era -0,86). Medido no
-  Play (valores): tint (197,169,255) / atmosfera (150,120,225) / saturação -0,30 com a câmera no gás. **Não vi a imagem:** as capturas de
-  tela do 3D saíram pretas nesta sessão (só a interface aparece), então a cor final no mundo não foi conferida a olho.
+  Play (valores): tint (197,169,255) / atmosfera (150,120,225) / saturação -0,30 com a câmera no gás. Conferido a olho na captura de tela
+  (ver o item "Mapa v2" abaixo): céu e parede violeta/azul com destroços, sem cor de terra.
 - **Zona mais lenta (`Config/Zone`):** a parede andava ~10 studs/s. Agora 2,5 a 4 studs/s: Hold 60/50/45/40/30 s e Shrink 90/80/70/60/40 s
   (partida ~9 min, era ~4). Dano por fase igual.
 - **Mapa novo (`Client/UI/MapUI`):** substitui o minimapa da queda, no mesmo lugar (embaixo à direita; M amplia). 2D com um pouco de 3D

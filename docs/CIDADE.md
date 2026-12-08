@@ -47,7 +47,10 @@ substituiu o minimapa que só existia na queda. Visto de cima, com um pouco de 3
 - **poderes no chão**, um ponto por orbe (laranja = Projétil de Fogo, azul = Punho Elétrico, roxo = Singularidade) com anel pulsando. Com
   StreamingEnabled o cliente não vê orbes distantes, então o servidor replica a posição de cada uma em `ReplicatedStorage.LootMarkers`
   (um `Vector3Value` por orbe, atributo `PowerId`; some quando a orbe é coletada ou na limpeza);
-- você (seta na direção da câmera), a zona segura (anel branco), a próxima zona (anel fino) e o gás fora dela (roxo);
+- **alertas de coleta**: quem segura F numa orbe fica exposto num ponto vermelho piscando, que continua um tempo depois (15 s depois de
+  coletar, 5 s se cancelou). `ReplicatedStorage.LootAlerts`, tempos em `Config/Loot` `Orb`;
+- você (bolinha ciano com a ponta na direção da câmera) e o gás (roxo). **Não há marca de zona segura nem da próxima zona**, nem no
+  mundo: só o gás;
 - na queda, a linha e o ponto estimado de pouso (o `DropController` chama `MapUI.SetLanding`).
 Todos os jogadores veem todas as orbes soltas (decisão de design: achar poderes estava difícil). Para esconder, é só filtrar em
 `LootService` antes de criar o marcador.

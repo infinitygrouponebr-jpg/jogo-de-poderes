@@ -44,6 +44,12 @@ local markersFolder = RS:FindFirstChild("LootMarkers") or Instance.new("Folder")
 markersFolder.Name = "LootMarkers"
 markersFolder.Parent = RS
 
+-- Alertas de coleta para o MAPA: quem começa a segurar F numa orbe vira um Vector3Value em ReplicatedStorage.LootAlerts (posição da
+-- orbe, atributo State = "Channel" enquanto segura; "Done" / "Cancel" depois, quando fica um tempo e some sozinho).
+local alertsFolder = RS:FindFirstChild("LootAlerts") or Instance.new("Folder")
+alertsFolder.Name = "LootAlerts"
+alertsFolder.Parent = RS
+
 -- Utilidades ---------------------------------------------------------------------------
 
 local function pickWeighted(weights: { [string]: number }, allowed: { [string]: boolean }?): string?
@@ -213,6 +219,19 @@ local function endChannel(e, reason: string)
 	local ch = channels[e]
 	if not ch then return end
 	channels[e] = nil
+	local alert = ch.Alert
+	if alert then
+		if reason == "Restart" then
+			alert:Destroy() -- (o BeginHold cria um novo logo em seguida)
+		else
+			local done = reason == "Done"
+			alert:SetAttribute("State", done and "Done" or "Cancel")
+			alert:SetAttribute("EndedAt", Clock.Now())
+			task.delay(done and Config.Orb.AlertDoneSeconds or Config.Orb.AlertCancelSeconds, function()
+				if alert.Parent then alert:Destroy() end
+			end)
+		end
+	end
 	Feedback.Broadcast("OrbChannel", { Model = e.Model, Orb = ch.Item.Model, Active = false, Reason = reason })
 end
 
@@ -222,7 +241,17 @@ function LootService.BeginHold(item, player: Player)
 	if not MatchService.IsCombatAllowed() then return false end
 	if (e.Root.Position - item.Base.Position).Magnitude > Config.PickupDistance then return false end
 	endChannel(e, "Restart")
-	channels[e] = { Item = item, Start = Clock.Now() }
+	local alert = Instance.new("Vector3Value")
+	alert.Name = "Alert" .. e.Model.Name .. "_" .. math.floor(Clock.Now() * 10)
+	alert.Value = item.Position
+	alert:SetAttribute("State", "Channel")
+	alert.Parent = alertsFolder
+	local mine = { Item = item, Start = Clock.Now(), Alert = alert }
+	channels[e] = mine
+	-- rede de segurança: se o jogador sair/sumir no meio, o canal e o alerta não ficam presos
+	task.delay(Config.Orb.CollectSeconds + 3, function()
+		if channels[e] == mine then endChannel(e, "Timeout") end
+	end)
 	Feedback.Broadcast("OrbChannel", { Model = e.Model, Orb = item.Model, PowerId = item.Data.PowerId, Active = true,
 		Seconds = Config.Orb.CollectSeconds })
 	return true
@@ -656,6 +685,7 @@ function LootService.Cleanup()
 	for k in active do active[k] = 0 end
 	itemsFolder:ClearAllChildren()
 	markersFolder:ClearAllChildren()
+	alertsFolder:ClearAllChildren()
 end
 
 function LootService.StartMatch(seed: number?, withEvents: boolean?, playerCount: number?)
