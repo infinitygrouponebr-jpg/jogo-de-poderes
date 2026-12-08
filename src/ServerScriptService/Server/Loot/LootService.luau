@@ -19,6 +19,7 @@ local EvolutionService = require(script.Parent.Parent.Evolution.EvolutionService
 local MatchService = require(script.Parent.Parent.Match.MatchService)
 local Feedback = require(script.Parent.Parent.Core.Feedback)
 local Remotes = require(script.Parent.Parent.Core.Remotes)
+local MapInteraction = require(script.Parent.Parent.Powers.MapInteraction)
 local RateLimiter = require(script.Parent.Parent.AntiExploit.RateLimiter)
 local Validate = require(RS.Shared.Utilities.Validate)
 
@@ -686,6 +687,7 @@ function LootService.Cleanup()
 	itemsFolder:ClearAllChildren()
 	markersFolder:ClearAllChildren()
 	alertsFolder:ClearAllChildren()
+	MapInteraction.RestoreAll() -- peças da cidade que algum poder soltou voltam ao lugar
 end
 
 function LootService.StartMatch(seed: number?, withEvents: boolean?, playerCount: number?)

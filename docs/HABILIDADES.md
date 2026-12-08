@@ -9,7 +9,8 @@ números por nível e escolha (`Shared.Utilities.PowerStats.Resolve`) e o compor
 | Regra | Valor |
 |---|---|
 | Espaços de poder (Q / E / R) | 3 |
-| Energia | 100, regenera 3,5/s, pausa 1,5 s depois de lançar |
+| Energia | 100, regenera 2,5/s (~40 s para encher), pausa 2 s depois de lançar |
+| Estamina | 100, regenera 8/s, pausa 2 s depois de gastar |
 | Intervalo mínimo entre dois poderes (anti-spam) | **0,8 s** (servidor e cliente) |
 | Limite de pedidos `CastPower` | 8 por segundo |
 | Maior dano de um golpe só | 60 |
@@ -57,10 +58,15 @@ números por nível e escolha (`Shared.Utilities.PowerStats.Resolve`) e o compor
 - Controle, arquétipo `Singularity`, raro.
 - Lança uma esfera (alcance 55, velocidade 65). No ponto de impacto abre um **buraco negro por 2,4 s** que:
   - **puxa jogadores** num raio de 20 (velocidade 24) com 3 de dano a cada 0,5 s e interrompe conjurações;
-  - **puxa blocos e objetos** num raio de 24 (até 20 objetos, tamanho até 16 studs), em órbita.
-- No fim, **explode**: 22 de dano num raio de 10 e **arremessa** jogadores (85 para fora + 32 para cima) e objetos para
-  longe, com giro. Os blocos fixos do mapa voltam sozinhos ao lugar 7 s depois.
-- Para não ser puxado, use a tag `NoSingularity` (o Baseplate e o SpawnLocation já ficam de fora).
+  - **arranca pedaços de casas e prédios da cidade** num raio de 24 (até 24 peças de até 16 studs, as mais próximas do núcleo),
+    que giram em órbita em volta do buraco negro. Quem escolhe as peças é o módulo `Powers/MapInteraction` (config em
+    `Shared/Config/MapInteraction`): só `Cidade` e `Condominios`; **nunca** chão, rua, calçada, água, ponte, túnel, relevo nem as paredes
+    invisíveis do limite. No máximo 80 peças soltas ao mesmo tempo.
+- No fim, **explode**: 22 de dano num raio de 10 e **arremessa** jogadores (85 para fora + 32 para cima) e as peças para
+  longe, com giro. As peças soltas **não colidem com personagens** (grupo de colisão `Debris`), não empurram nem prendem ninguém.
+  7 s depois do fim do efeito cada peça desliza de volta ao lugar original (0,8 s); peça que cai no vazio volta na hora; ao fim da
+  partida tudo volta (`LootService.Cleanup` → `RestoreAll`).
+- Para uma peça não ser solta, use a tag `NoSingularity` ou `NoDisplace`.
 - Recarga 15 s, energia 30, **preparação 0,7 s** (lançamento aos 0,7 s), interrompível.
 - **Nível 2:** dano ×1,2. **Nível 3:** atração, objetos e duração maiores.
 - **Escolhas:** Atração maior (×1,3) / Explosão mais forte (dano ×1,3, empurrão ×1,25) / Recarga menor (×0,8).

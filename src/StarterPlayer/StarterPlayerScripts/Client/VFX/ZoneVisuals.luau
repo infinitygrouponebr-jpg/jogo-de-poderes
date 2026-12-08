@@ -63,6 +63,8 @@ local KEEP_DIST = 470         -- depois disso a fissura some (e volta a ser cria
 local EMBER_DIST = 230        -- brasas e cinzas só até aqui
 local SEED = 7731
 local DEBRIS_DIST = 560       -- destroços só quando a câmera está a menos disso da parede
+-- atmosfera de quem está DENTRO do gás (visão ruim: só enxerga até certo alcance; o valor é ajustado olhando o jogo)
+local GAS_VIEW = { Density = 0.95, Offset = 0, Haze = 3 }
 local MAX_ROCKS = 360         -- teto de peças de rocha/laje nas fissuras
 
 local ZoneVisuals = {}
@@ -144,9 +146,12 @@ local function build()
 		ad.Parent = a
 		table.insert(shells, { ad = ad, kind = kind, y = y, thick = thick, t = transparency, color = color })
 	end
-	shell("wall", 260, 520, 1.5, 0.88, GAS)
-	shell("wall", 90, 180, 5, 0.78, GAS_MID)
-	shell("wall", 25, 50, 14, 0.62, GAS_DARK)
+	-- A parede é OPACA e alta: de dentro da área ninguém enxerga o que há atrás do gás (nem por cima: 1200 studs). As camadas de
+	-- fora e as colunas de partículas dão o volume por cima do miolo escuro.
+	shell("wall", 600, 1200, 1.2, 0.03, GAS_DARK)
+	shell("wall", 260, 520, 3, 0.7, GAS)
+	shell("wall", 90, 180, 7, 0.6, GAS_MID)
+	shell("wall", 25, 50, 16, 0.5, GAS_DARK)
 	-- gás sobre o chão FORA da área (três camadas que ralam para cima; ralo o bastante para ver as fissuras)
 	shell("floor", 7, 14, 0, 0.66, GAS_MID)
 	shell("floor", 21, 42, 0, 0.84, GAS)
@@ -446,9 +451,10 @@ local function applyGas(k: number)
 		-- valores moderados; agora violeta, na mesma família do azul do céu, então não vira oliva)
 		atmosphere.Color = original.Color:Lerp(Color3.fromRGB(150, 120, 225), k)
 		atmosphere.Decay = original.Decay:Lerp(Color3.fromRGB(96, 70, 170), k)
-		atmosphere.Density = lerp(original.Density, 0.4, k)
-		atmosphere.Offset = lerp(original.Offset, 0.1, k)
-		atmosphere.Haze = lerp(original.Haze, 1.8, k)
+		-- visão curta dentro do gás: a atmosfera fecha (GAS_VIEW) e as coisas distantes somem no violeta
+		atmosphere.Density = lerp(original.Density, GAS_VIEW.Density, k)
+		atmosphere.Offset = lerp(original.Offset, GAS_VIEW.Offset, k)
+		atmosphere.Haze = lerp(original.Haze, GAS_VIEW.Haze, k)
 		atmosphere.Glare = lerp(original.Glare, 0, k)
 	end
 end

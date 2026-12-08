@@ -43,7 +43,7 @@ return {
 	heavyShake = { magnitude = 1.5, roughness = 6, fadeOut = 0.4 }, -- through the kit's CameraShaker
 
 	-- (kit default, NOT used by the game: the real values are in Shared/Config/Balance.Stamina; kept in sync so nobody is misled)
-	stamina = { max = 100, dodgeCost = 18, regen = 12, regenDelay = 1.5 },
+	stamina = { max = 100, dodgeCost = 18, regen = 8, regenDelay = 2.0 },
 
 	-- Rift Pack (step 2): spec section 5 plus the plan's decisions. A double jump or an air dash spends a charge;
 	-- touching ground or a wall refills them

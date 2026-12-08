@@ -3,8 +3,8 @@ return {
 	Slots = 3,
 
 	Health = { Max = 100 },
-	-- recuperação lenta de propósito: 100 de energia voltam em ~29 s (antes 17 s) e só começam a voltar 1,5 s depois do último poder
-	Energy = { Max = 100, RegenPerSecond = 3.5, RegenDelayAfterCast = 1.5 },
+	-- recuperação lenta de propósito: 100 de energia voltam em ~40 s (era ~29 s, no começo 17 s) e só começam a voltar 2 s depois do último poder
+	Energy = { Max = 100, RegenPerSecond = 2.5, RegenDelayAfterCast = 2.0 },
 	Movement = { WalkSpeed = 16, JumpHeight = 7.2, SprintMultiplier = 1.4 }, -- correr: 16 -> 22.4 studs/s
 
 	Cast = {
@@ -33,8 +33,8 @@ return {
 	-- Stamina (servidor manda): esquiva, dash no ar e pulo duplo gastam um pouco; bloquear drena enquanto segura
 	-- e cada golpe defendido custa. Sem stamina o bloqueio quebra.
 	Stamina = {
-		-- recuperação: 12/s depois de 1,5 s sem gastar (antes 26/s e 0,8 s): uma esquiva volta em ~1,5 s e a barra cheia em ~8 s
-		Max = 100, Regen = 12, RegenDelay = 1.5,
+		-- recuperação: 8/s depois de 2 s sem gastar (era 12/s e 1,5 s, no começo 26/s e 0,8 s): uma esquiva volta em ~2,3 s e a barra cheia em ~12 s
+		Max = 100, Regen = 8, RegenDelay = 2.0,
 		Costs = { Dodge = 18, AirDash = 16, DoubleJump = 12 },
 		MinInterval = { Dodge = 0.5, AirDash = 0.12, DoubleJump = 0.12 }, -- aviso mais rápido que isso é suspeito (esquiva: recarga 0,8 s)
 		BurstSpeed = 56, BurstTime = 0.1,    -- velocidade horizontal (studs/s) acima do teto de momento (48) por BurstTime s sem esquiva/dash/gancho avisado = rajada escondida

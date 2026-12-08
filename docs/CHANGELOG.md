@@ -1,5 +1,27 @@
 # Histórico de mudanças
 
+## 2026-12-07 (4) (visão no gás, energia/estamina, Singularidade arranca casas, sons novos)
+- **Gás opaco e visão curta (`Client/VFX/ZoneVisuals`):** a parede ganhou cascas quase opacas e altas (quem está dentro da área segura não vê
+  o que há atrás); dentro do gás a atmosfera fecha (`GAS_VIEW`) e só se enxerga a ~100-150 studs. Conferido em captura de tela com a câmera
+  dentro do gás (prédios distantes somem no azul/violeta) e com a câmera dentro da área olhando para a parede (cortina violeta, horizonte
+  fechado). Os números de `GAS_VIEW` são fáceis de ajustar.
+- **Energia e estamina mais lentas:** energia 3,5 → **2,5/s** com pausa de 2 s depois de lançar (era 1,5 s); estamina → **8/s** com pausa de 2 s.
+  (`Config/Balance`; `MovementConfig.stamina` alinhado, mesmo sem uso.)
+- **Interação dos poderes com o mapa (novo `Server/Powers/MapInteraction` + `Shared/Config/MapInteraction`):** a Singularidade não puxava
+  nada porque só aceitava peças em `Workspace.Map`, que não existe mais. Agora arranca **pedaços de casas e prédios** (até 24 peças de até
+  16 studs perto do núcleo), orbitam, são arremessadas na explosão e **voltam ao lugar** 7 s depois. Nunca solta chão, rua, calçada, água,
+  ponte, túnel, relevo nem a parede do limite; teto de 80 peças soltas; peças soltas não colidem com personagens (grupo `Debris`); queda no
+  vazio e fim de partida devolvem tudo. `Singularity` (comportamento e config) e `LootService.Cleanup` ajustados.
+- **Sons novos (`Client/Audio/SoundBank` + `AudioManager`):** trocados os sons de lançar poderes, carga, blink, escudo, explosões/meteoro, controle,
+  raio em cadeia, Punho Elétrico (ativar, golpe, golpe forte), Singularidade (lançar, abrir, colapsar + estalo de peças), evoluir, melhoria pronta,
+  coleta, baú, carta, eliminação, anúncio, aviso de meteoro e "negado". Vêm da biblioteca Pro Sound Effects e de efeitos de UI originais, **escolhidos
+  pela descrição e não ouvidos**: troque só o Id da linha se algum não agradar (ids antigos guardados em comentário no `SoundBank`). Todos os 24 ids
+  carregam no Play. O **combate corpo a corpo não mudou**: Swing, dash básico, defesa/Reflect, Hit, HitTaken e HitConfirm. Acerto de poder tem
+  som próprio (`Hit_<PowerId>`, senão `PowerHit`); o Punho Elétrico não toca duas vezes.
+- **Testes:** `MapInteractionTests` 20/20 (seleção, soltar/restaurar, volta sozinha, vazio, teto, e a Singularidade de verdade arrancando e
+  devolvendo peças de uma casa); Loot 67/67, Card 25/25, Match 29/29, Evolution 22/22, Combat 59/59 (na primeira vez, logo depois dos outros
+  testes, 2 falharam e passaram ao rodar de novo sozinho; causa não investigada). O teste de Singularidade precisa desligar o anti-teleporte (`DevNoMovementCheck`).
+
 ## 2026-12-07 (3) (mapa v2: indicador novo, alertas de coleta, sem zona segura)
 - **Sem zona segura marcada:** só o gás aparece. Saíram o contorno da próxima área segura no mundo (`ZoneController`) e os anéis de zona
   segura/próxima zona do mapa (`MapUI`); o mapa só pinta o gás (roxo) fora do círculo atual. Os jogadores têm de descobrir para onde fugir.

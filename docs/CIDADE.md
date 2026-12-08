@@ -39,6 +39,13 @@ automático nos últimos 110 studs (a energia das mãos e dos pés amortece a de
 ## Gás (zona)
 O gás cósmico (violeta/índigo com nebulosa rosa e azul, raios, estrelas, destroços de pedra girando) fecha o mapa e o chão fora da área se desfaz
 em fissuras: `Client/VFX/ZoneVisuals` (só visual, no cliente). O dano continua no `ZoneService` (servidor). Raios e tempos em `Config/Zone`.
+- **Parede opaca:** quem está dentro da área segura não enxerga o que há atrás do gás (cascas de névoa quase opacas, 1200 studs de altura).
+- **Visão curta dentro do gás:** a atmosfera fecha (`GAS_VIEW` em `ZoneVisuals`: Density 0,95, Offset 0, Haze 3) e as coisas distantes somem
+  no violeta; dá para ver uns 100 a 150 studs. Ajuste os três números para mais ou menos visão.
+
+## Interação dos poderes com o mapa
+A cidade tem ~25 mil peças ancoradas e sem solda (cada parede/janela/telhado é uma peça). `Server/Powers/MapInteraction` escolhe, solta e
+devolve essas peças (hoje só a Singularidade usa). Regras e lista de exclusões em `Shared/Config/MapInteraction`. Detalhes em `HABILIDADES.md`.
 
 ## Mapa (M)
 `Client/UI/MapUI`, embaixo à direita (M amplia; em celular fica no canto de cima e o toque amplia). Vale na queda e na partida e

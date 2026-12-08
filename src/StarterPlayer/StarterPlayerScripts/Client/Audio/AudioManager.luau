@@ -105,10 +105,20 @@ local function ownModel(model: Instance?): boolean
 	return model ~= nil and model == player.Character
 end
 
+-- toca "<Base>_<PowerId>" se existir som próprio do poder; senão o genérico
+local function playFor(base: string, powerId: string?, fallback: string?, position: Vector3?)
+	if powerId and SoundBank[base .. "_" .. powerId] then
+		AudioManager.Play(base .. "_" .. powerId, position)
+	elseif fallback then
+		AudioManager.Play(fallback, position)
+	end
+end
+
 local handlers = {
-	ProjectileSpawn = function(d) AudioManager.Play("Cast_" .. categoryOf(d.PowerId), d.Origin) end,
+	ProjectileSpawn = function(d) playFor("Cast", d.PowerId, "Cast_" .. categoryOf(d.PowerId), d.Origin) end,
 	CastStart = function(d) AudioManager.Play("Charge", modelRoot(d.Model)) end,
-	Dash = function(d) AudioManager.Play("Dash", modelRoot(d.Model)) end,
+	-- dash de PODER (tem PowerId) tem som novo; o dash básico do combate corpo a corpo (BasicDash) segue igual
+	Dash = function(d) AudioManager.Play(d.PowerId and "PowerDash" or "Dash", modelRoot(d.Model)) end,
 	BasicDash = function(d) AudioManager.Play("Dash", modelRoot(d.Model)) end,
 	MeleeSwing = function(d) AudioManager.Play("Swing", modelRoot(d.Model)) end,
 	MeleeHit = function(d) if d.Blocked or d.GuardBreak then AudioManager.Play("Reflect", d.Position) end end,
@@ -117,9 +127,29 @@ local handlers = {
 	ShieldBreak = function(d) AudioManager.Play("ShieldBreak", modelRoot(d.Model)) end,
 	ReflectStart = function(d) AudioManager.Play("Reflect", modelRoot(d.Model)) end,
 	Reflect = function(d) AudioManager.Play("Reflect", d.Position) end,
-	Hit = function(d) AudioManager.Play(ownModel(d.Model) and "HitTaken" or "Hit", modelRoot(d.Model)) end,
+	-- golpe corpo a corpo (sem PowerId): sons de sempre. Golpe de PODER: som próprio do poder, ou o genérico de poder
+	Hit = function(d)
+		if not d.PowerId then
+			AudioManager.Play(ownModel(d.Model) and "HitTaken" or "Hit", modelRoot(d.Model))
+		elseif d.PowerId == "ElectricFist" then
+			return -- o Punho Elétrico já toca FistHit / FistChain
+		elseif ownModel(d.Model) and not SoundBank["Hit_" .. d.PowerId] then
+			AudioManager.Play("PowerHitTaken", modelRoot(d.Model))
+		else
+			playFor("Hit", d.PowerId, "PowerHit", modelRoot(d.Model))
+		end
+	end,
 	HitConfirm = function() AudioManager.Play("HitConfirm") end,
-	Area = function(d) AudioManager.Play("Explosion", d.Position) end,
+	Area = function(d) playFor("Explosion", d.PowerId, "Explosion", d.Position) end,
+	ElectricFist = function(d) AudioManager.Play("ElectricFist", modelRoot(d.Model)) end,
+	FistHit = function(d) AudioManager.Play(d.Strong and "FistHitStrong" or "FistHit", d.Position) end,
+	FistChain = function(d) AudioManager.Play("Chain", d.To) end,
+	SingularityThrow = function(d) AudioManager.Play("SingularityThrow", d.From) end,
+	SingularityOpen = function(d) AudioManager.Play("SingularityOpen", d.Position) end,
+	SingularityCollapse = function(d)
+		AudioManager.Play("SingularityCollapse", d.Position)
+		AudioManager.Play("SingularityDebris", d.Position)
+	end,
 	Control = function(d) AudioManager.Play("Control", modelRoot(d.Model)) end,
 	Chain = function(d) AudioManager.Play("Chain", d.To) end,
 	Evolve = function(d) if ownModel(d.Model) then AudioManager.Play("Evolve") end end,

@@ -1,96 +1,25 @@
 -- Singularidade: esfera → buraco negro que PUXA players e blocos → EXPLOSÃO que arremessa tudo.
 -- Tudo no servidor; o cliente só desenha (SingularityThrow / SingularityOpen / SingularityCollapse).
--- Objetos: peças soltas (não ancoradas) e blocos fixos do mapa (até MaxObjectSize). Os fixos são soltos só durante
--- o efeito e VOLTAM ao lugar original depois de BlockReturn segundos (o mapa não fica destruído).
+-- Objetos: PEDAÇOS DE CASAS e prédios da cidade (peças até MaxObjectSize, as mais próximas do centro, até MaxObjects), escolhidos pelo
+-- MapInteraction (nunca chão, rua, água ou relevo). São soltos só durante o efeito e VOLTAM ao lugar original depois de BlockReturn
+-- segundos (a cidade não fica destruída). Antes só valiam peças em Workspace.Map, que não existe mais na cidade: nada era puxado.
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
-local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
 local EntityService = require(script.Parent.Parent.Parent.Combat.EntityService)
 local CombatService = require(script.Parent.Parent.Parent.Combat.CombatService)
 local StatusService = require(script.Parent.Parent.Parent.Combat.StatusService)
 local MotionService = require(script.Parent.Parent.Parent.Combat.MotionService)
 local Feedback = require(script.Parent.Parent.Parent.Core.Feedback)
 local PowerUtil = require(script.Parent.Parent.PowerUtil)
+local MapInteraction = require(script.Parent.Parent.MapInteraction)
 
 local STEP = 0.1
-local displaced: { [BasePart]: { cf: CFrame, anchored: boolean, collide: boolean, token: number } } = {}
 
 local function impactPoint(ctx, origin: Vector3, dir: Vector3, range: number, radius: number): Vector3
 	local params = PowerUtil.ParamsExcluding(ctx.Caster.Model)
 	local hit = Workspace:Spherecast(origin, radius, dir * range, params)
 	if hit then return hit.Position - dir * radius end
 	return origin + dir * range
-end
-
--- peças que o buraco negro pode mover
-local function isMovable(p: BasePart, maxSize: number): boolean
-	if p:IsA("Terrain") or not p:IsDescendantOf(Workspace) then return false end
-	if p.Size.X > maxSize or p.Size.Y > maxSize or p.Size.Z > maxSize then return false end
-	if p.Name == "Baseplate" or p:IsA("SpawnLocation") or p.Transparency >= 1 then return false end
-	if p.Locked and p.Anchored then return false end
-	local model = p:FindFirstAncestorOfClass("Model")
-	if model and model:FindFirstChildOfClass("Humanoid") then return false end -- personagens: MotionService
-	if CollectionService:HasTag(p, "NoSingularity") then return false end
-	if p.Anchored then
-		-- só blocos do mapa (cobertura); nada de pontos de spawn/loot, efeitos etc.
-		local map = Workspace:FindFirstChild("Map")
-		return map ~= nil and p:IsDescendantOf(map)
-	end
-	return true
-end
-
-local function gatherObjects(center: Vector3, s): { BasePart }
-	local params = OverlapParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	local chars = {}
-	for _, pl in Players:GetPlayers() do if pl.Character then table.insert(chars, pl.Character) end end
-	params.FilterDescendantsInstances = chars
-	local list = {}
-	for _, p in Workspace:GetPartBoundsInRadius(center, s.ObjectRadius, params) do
-		if #list >= s.MaxObjects then break end
-		if isMovable(p, s.MaxObjectSize) then
-			-- só a raiz de uma montagem solta (o resto vai junto)
-			local rootPart = p.Anchored and p or p.AssemblyRootPart
-			if rootPart and not table.find(list, rootPart) then table.insert(list, rootPart) end
-		end
-	end
-	return list
-end
-
-local function release(p: BasePart, s)
-	if not p.Anchored then
-		pcall(function() p:SetNetworkOwner(nil) end)
-		return
-	end
-	local rec = displaced[p]
-	if not rec then
-		rec = { cf = p.CFrame, anchored = true, collide = p.CanCollide, token = 0 }
-		displaced[p] = rec
-	end
-	rec.token += 1
-	p.Anchored = false
-	pcall(function() p:SetNetworkOwner(nil) end)
-	local token = rec.token
-	-- volta ao lugar depois do efeito (desliza de onde parou até a posição original)
-	task.delay(s.Duration + s.BlockReturn, function()
-		if not p.Parent or displaced[p] ~= rec or rec.token ~= token then return end
-		p.Anchored = true
-		p.CanCollide = false
-		local from, t = p.CFrame, 0
-		local conn
-		conn = RunService.Heartbeat:Connect(function(dt)
-			t = math.min(1, t + dt / 0.8)
-			local e = 1 - (1 - t) ^ 3
-			p.CFrame = from:Lerp(rec.cf, e)
-			if t >= 1 then
-				conn:Disconnect()
-				p.CFrame = rec.cf
-				p.CanCollide = rec.collide
-				displaced[p] = nil
-			end
-		end)
-	end)
 end
 
 -- o vórtice só existe enquanto o conjurador está vivo e o combate está liberado (a partida não acabou)
@@ -106,8 +35,12 @@ local function openVortex(ctx, center: Vector3)
 	if ground then center = ground.Position + Vector3.new(0, 3.5, 0) end
 	Feedback.Broadcast("SingularityOpen", { PowerId = ctx.Def.Id, Position = center, Radius = s.PullRadius, Duration = s.Duration })
 
-	local objects = gatherObjects(center, s)
-	for _, p in objects do release(p, s) end
+	local objects = MapInteraction.Gather(center, s.ObjectRadius, s.MaxObjects, s.MaxObjectSize)
+	local held = {}
+	for _, p in objects do
+		if MapInteraction.Release(p, s.Duration + s.BlockReturn) then table.insert(held, p) end
+	end
+	objects = held
 
 	-- objetos: a cada quadro (vence a gravidade): sobem até o núcleo girando em volta dele
 	local pull = RunService.Heartbeat:Connect(function()
