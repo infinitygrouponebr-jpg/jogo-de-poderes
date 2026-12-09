@@ -4,8 +4,8 @@
 --     fumaça violeta, nebulosa rosa/azul, espirais giratórias, estrelas, lascas de pedra levadas pelo vento e RAIOS cósmicos
 --     (violeta, com clarão de luz, clarão nas cascas e na tela e um trovão grave);
 --   • dentro do gás: vento de tempestade em volta da câmera (riscos de vento, lascas e poeira passando) e a atmosfera e a cor da
---     tela viram violeta cósmico (efeitos locais, restaurados ao sair). O vidro das janelas vira plástico liso lá dentro: o vidro do
---     Roblox refrata a cena antes dos efeitos de tela e mostraria o mundo sem gás;
+--     tela viram violeta cósmico (efeitos locais, restaurados ao sair). O vidro das janelas vira plástico liso durante a partida: o vidro
+--     do Roblox refrata só a cena opaca e mostraria o mundo sem parede, sem gás e sem cor de tela;
 --   • "a cidade sendo destruída": campo de destroços (lajes, vigas, tijolos, chapas) que sobem em espiral girando em volta da
 --     parede, perto da câmera. É truque visual: peças soltas que nascem do chão no gás, a cidade de verdade não é tocada;
 --   • fissuras: quando a parede passa por um trecho de chão ele racha (linhas escuras com brasa por dentro), escurece, solta
@@ -461,9 +461,11 @@ local function applyGas(k: number)
 end
 
 -- Vidro (Material.Glass) ---------------------------------------------------------------------------------------------------------------
--- O vidro do Roblox refrata o que está atrás dele ANTES dos efeitos de tela (atmosfera e ColorCorrection): olhando por uma janela, o gás
--- não aparecia (cena clara de dia, sem névoa e sem violeta) enquanto pela porta aberta tudo estava escuro e violeta. Dentro do gás as
--- peças de vidro viram plástico liso (mesma cor e transparência), que é desenhado junto com o resto da cena e leva a névoa e a cor.
+-- O vidro do Roblox refrata só a cena opaca que está atrás dele: olhando por uma janela NÃO aparecem as coisas translúcidas (a parede
+-- de gás, as cascas, a fumaça) nem a névoa e a cor de tela; pela porta aberta o gás aparece e pela janela se via a cidade clara, de dia,
+-- além do gás. Isso vale também para quem está dentro da área segura olhando para a parede (e não só dentro do gás). Por isso, enquanto o
+-- visual da zona está ligado (partida), as peças de vidro viram plástico liso (mesma cor e transparência), desenhado junto com o resto da
+-- cena e que mostra a parede, a névoa e a cor. Fora da partida (Hide) voltam a ser vidro.
 local GLASS = Enum.Material.Glass
 local GLASS_SWAP = Enum.Material.SmoothPlastic
 -- peças que são de vidro de verdade (o cliente é quem troca). Tabela FORTE de propósito: com chaves fracas o Roblox pode soltar as
@@ -503,9 +505,10 @@ local function startGlassScan()
 	end)
 end
 
-local function updateGlass(k: number)
+-- liga a troca durante toda a partida (a parede de gás é visível de qualquer lugar do mapa, não só de dentro do gás)
+local function ensureGlassSwapped()
 	if not glassScanned then startGlassScan() end
-	setGlassSwapped(k > (glassSwapped and 0.01 or 0.05))
+	setGlassSwapped(true)
 end
 
 local function stopGlass()
@@ -938,7 +941,7 @@ function ZoneVisuals.Update(center: Vector3, radius: number, dt: number)
 	local target = math.clamp((d - (radius - 40)) / 55, 0, 1)
 	gasK += (target - gasK) * math.min(1, dt * 3)
 	updateWind(camPos, center)
-	updateGlass(gasK)
+	ensureGlassSwapped()
 	if gasK > 0.005 or gasCC then applyGas(gasK) end
 end
 

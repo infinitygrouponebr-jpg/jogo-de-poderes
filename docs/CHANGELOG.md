@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-12-09 (2) (vidro: a troca agora vale a partida inteira)
+- **O conserto anterior não bastava:** a troca de vidro só ligava com a câmera DENTRO do gás. Quem está na área segura e olha pela janela para a
+  parede de gás continuava vendo o céu e a cidade normais pelo vidro (e a parede pela porta aberta). Reproduzido na tela (câmera na área segura,
+  janela do Residencial Aurora): com `Material.Glass` aparece o céu azul com nuvens; com plástico liso aparece a parede de gás rosa/violeta.
+  Agora `ZoneVisuals.Update` chama `ensureGlassSwapped()` a partida inteira (o vidro só volta no `Hide`).
+- Conferido por captura de tela dos dois estados. Depois do `Hide` os 301 vidros voltam a `Glass`.
+
 ## 2026-12-09 (vidro mostrava o mundo sem gás)
 - **Bug:** dentro do gás, olhando por uma janela de vidro via-se o mundo claro, de dia e sem névoa, enquanto pela porta aberta tudo estava escuro
   e violeta. Causa (inferida): o `Material.Glass` do Roblox refrata a cena por trás dele antes dos efeitos de tela, e o gás é feito justamente
