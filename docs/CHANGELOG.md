@@ -1,5 +1,16 @@
 # Histórico de mudanças
 
+## 2026-12-09 (vidro mostrava o mundo sem gás)
+- **Bug:** dentro do gás, olhando por uma janela de vidro via-se o mundo claro, de dia e sem névoa, enquanto pela porta aberta tudo estava escuro
+  e violeta. Causa (inferida): o `Material.Glass` do Roblox refrata a cena por trás dele antes dos efeitos de tela, e o gás é feito justamente
+  de atmosfera + ColorCorrection, então o vidro "pula" o gás.
+- **Correção (`Client/VFX/ZoneVisuals`, só no cliente):** com o gás entrando (`gasK` > 0,05) toda peça de vidro (~280 na cidade) vira
+  `SmoothPlastic` (mesma cor e transparência), que é desenhada junto com a cena e leva a névoa e a cor; ao sair do gás (< 0,01) ou no `Hide`
+  voltam a vidro. O vidro é achado por uma varredura em pedaços na primeira vez e por `Workspace.DescendantAdded` (streaming). A tabela é
+  forte de propósito: com chaves fracas o Roblox soltava as peças e o vidro ficava preso em plástico.
+- **Testado por código no Play:** 280 vidros → 0 no gás → 280 ao sair → 0 ao voltar → 280 depois do `Hide`. **Não foi visto na tela**: a
+  janela 3D do Studio estava preta nesta sessão (a UI aparece, o mundo não), então o resultado visual precisa ser conferido jogando.
+
 ## 2026-12-07 (5) (casas desmontam de verdade e o entulho fica)
 - **O entulho não volta mais ao lugar:** antes, 7 s depois as peças deslizavam de volta. Agora (`Server/Powers/MapInteraction`) a peça
   solta tem três estados: solta (o poder controla) → assentando (física livre, cai) → **congelada onde parou** (ancorada, volta a colidir

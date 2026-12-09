@@ -4,7 +4,8 @@
 --     fumaça violeta, nebulosa rosa/azul, espirais giratórias, estrelas, lascas de pedra levadas pelo vento e RAIOS cósmicos
 --     (violeta, com clarão de luz, clarão nas cascas e na tela e um trovão grave);
 --   • dentro do gás: vento de tempestade em volta da câmera (riscos de vento, lascas e poeira passando) e a atmosfera e a cor da
---     tela viram violeta cósmico (efeitos locais, restaurados ao sair);
+--     tela viram violeta cósmico (efeitos locais, restaurados ao sair). O vidro das janelas vira plástico liso lá dentro: o vidro do
+--     Roblox refrata a cena antes dos efeitos de tela e mostraria o mundo sem gás;
 --   • "a cidade sendo destruída": campo de destroços (lajes, vigas, tijolos, chapas) que sobem em espiral girando em volta da
 --     parede, perto da câmera. É truque visual: peças soltas que nascem do chão no gás, a cidade de verdade não é tocada;
 --   • fissuras: quando a parede passa por um trecho de chão ele racha (linhas escuras com brasa por dentro), escurece, solta
@@ -459,6 +460,61 @@ local function applyGas(k: number)
 	end
 end
 
+-- Vidro (Material.Glass) ---------------------------------------------------------------------------------------------------------------
+-- O vidro do Roblox refrata o que está atrás dele ANTES dos efeitos de tela (atmosfera e ColorCorrection): olhando por uma janela, o gás
+-- não aparecia (cena clara de dia, sem névoa e sem violeta) enquanto pela porta aberta tudo estava escuro e violeta. Dentro do gás as
+-- peças de vidro viram plástico liso (mesma cor e transparência), que é desenhado junto com o resto da cena e leva a névoa e a cor.
+local GLASS = Enum.Material.Glass
+local GLASS_SWAP = Enum.Material.SmoothPlastic
+-- peças que são de vidro de verdade (o cliente é quem troca). Tabela FORTE de propósito: com chaves fracas o Roblox pode soltar as
+-- instâncias da tabela e o vidro ficaria preso em plástico para sempre.
+local glassSet: { [BasePart]: boolean } = {}
+local glassSwapped = false
+local glassScanned = false
+local glassConn: RBXScriptConnection? = nil
+
+local function noteGlass(d: Instance)
+	if d:IsA("BasePart") and d.Material == GLASS then
+		glassSet[d] = true
+		if glassSwapped then d.Material = GLASS_SWAP end
+	end
+end
+
+local function setGlassSwapped(on: boolean)
+	if on == glassSwapped then return end
+	glassSwapped = on
+	for p in glassSet do
+		if p.Parent then p.Material = on and GLASS_SWAP or GLASS else glassSet[p] = nil end -- (saiu do mundo pelo streaming)
+	end
+end
+
+-- procura o vidro que já existe (aos poucos, para não travar) e acompanha o que o streaming trouxer depois
+local function startGlassScan()
+	glassScanned = true
+	glassConn = Workspace.DescendantAdded:Connect(noteGlass)
+	task.spawn(function()
+		local n = 0
+		for _, d in Workspace:GetDescendants() do
+			if not glassScanned then return end
+			noteGlass(d)
+			n += 1
+			if n % 3000 == 0 then task.wait() end
+		end
+	end)
+end
+
+local function updateGlass(k: number)
+	if not glassScanned then startGlassScan() end
+	setGlassSwapped(k > (glassSwapped and 0.01 or 0.05))
+end
+
+local function stopGlass()
+	setGlassSwapped(false)
+	table.clear(glassSet)
+	glassScanned = false
+	if glassConn then glassConn:Disconnect() glassConn = nil end
+end
+
 -- Vento de tempestade em volta da câmera (só quando ela está no gás) -------------------------------------------------------------------
 
 local function updateWind(camPos: Vector3, center: Vector3)
@@ -882,6 +938,7 @@ function ZoneVisuals.Update(center: Vector3, radius: number, dt: number)
 	local target = math.clamp((d - (radius - 40)) / 55, 0, 1)
 	gasK += (target - gasK) * math.min(1, dt * 3)
 	updateWind(camPos, center)
+	updateGlass(gasK)
 	if gasK > 0.005 or gasCC then applyGas(gasK) end
 end
 
@@ -901,6 +958,7 @@ function ZoneVisuals.Hide()
 	flashK = 0
 	if root then root:Destroy() root = nil anchor = nil end
 	gasK = 0
+	stopGlass()
 	applyGas(0)
 end
 
