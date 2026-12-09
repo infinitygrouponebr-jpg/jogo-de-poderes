@@ -28,7 +28,22 @@ local function isNear(player: Player, pos: Vector3, radius: number): boolean
 	return (root.Position - pos).Magnitude <= radius
 end
 
+-- Observadores do servidor (ex.: bots tocam as animações dos golpes no próprio corpo). Só leem; nunca mudam o evento.
+local observers: { [string]: { (any) -> () } } = {}
+function Feedback.Observe(kind: string, fn: (any) -> ())
+	local list = observers[kind]
+	if not list then
+		list = {}
+		observers[kind] = list
+	end
+	table.insert(list, fn)
+end
+
 function Feedback.Broadcast(kind: string, data)
+	local list = observers[kind]
+	if list then
+		for _, fn in list do task.spawn(fn, data) end
+	end
 	if GLOBAL[kind] then
 		Remotes.CombatFeedback:FireAllClients(kind, data)
 		return

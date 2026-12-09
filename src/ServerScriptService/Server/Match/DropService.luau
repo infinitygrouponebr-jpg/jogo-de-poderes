@@ -13,6 +13,8 @@ local Remotes = require(script.Parent.Parent.Core.Remotes)
 local MovementValidator = require(script.Parent.Parent.AntiExploit.MovementValidator)
 
 local DropService = {}
+-- Bots descem como os jogadores: o servidor guia a descida deles (BotService liga este gancho: (entidade, payload|nil, ligado)).
+DropService.BotDrive = nil
 
 local LAND_DISTANCE = 5 -- raiz a este tanto do chão = pousou (o HRP fica ~3 studs acima dos pés)
 
@@ -40,7 +42,8 @@ local function endDrop(e)
 	e.Dropping = false
 	setPhase(e, nil)
 	MovementValidator.Grant(e, 2.5)
-	if e.Player then Remotes.DropControl:FireClient(e.Player, false) end
+	if e.Player then Remotes.DropControl:FireClient(e.Player, false)
+	elseif e.IsBot and DropService.BotDrive then DropService.BotDrive(e, nil, false) end
 end
 
 -- Bloqueia até todos pousarem ou o tempo máximo acabar. Retorna a lista de entidades usadas.
@@ -71,7 +74,8 @@ function DropService.Run(entities, rng: Random?, overrides)
 		MovementValidator.Grant(e, 2)
 		e.Model:PivotTo(CFrame.new(pos))
 		e.Root.AssemblyLinearVelocity = Vector3.zero
-		if e.Player then Remotes.DropControl:FireClient(e.Player, true, payload) end
+		if e.Player then Remotes.DropControl:FireClient(e.Player, true, payload)
+		elseif e.IsBot and DropService.BotDrive then DropService.BotDrive(e, payload, true) end
 	end
 
 	local landHeight = cfg.Land.Height

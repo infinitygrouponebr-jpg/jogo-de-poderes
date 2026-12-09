@@ -111,7 +111,7 @@ RunService.Heartbeat:Connect(function(dt)
 		if e.Player and e.Alive and e.Root.Parent and e.Stamina ~= nil then watchBurst(e, now) end
 		if e.Alive and e.Stamina ~= nil then
 			local blocking = e.Melee and e.Melee.Blocking
-			if blocking and e.Player then -- (bonecos de treino seguram a guarda à vontade)
+			if blocking and (e.Player or e.IsBot) then -- (bonecos de treino seguram a guarda à vontade; bots pagam como jogadores)
 				e.Stamina = math.max(0, e.Stamina - cfg.BlockDrain * dt)
 				e.StaminaSpentAt = now
 				write(e)

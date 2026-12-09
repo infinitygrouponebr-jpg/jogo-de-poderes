@@ -52,7 +52,7 @@ end
 local function catchUp(e): number
 	local sum, n = 0, 0
 	for _, o in EntityService.All() do
-		if o.Player and o.Alive then
+		if (o.Player or o.IsBot) and o.Alive then
 			sum += totalLevels(o)
 			n += 1
 		end

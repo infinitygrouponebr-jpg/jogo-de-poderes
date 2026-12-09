@@ -88,7 +88,13 @@ function Tests.RunAll()
 	check("Seleção: personagem não é soltável", me.Root ~= nil and not MapInteraction.IsDisplaceable(me.Root, 100))
 
 	-- 2. Soltar e restaurar
-	local p = got[1]
+	-- (a ordem de Gather varia entre execuções: peças sem colisão, como o caule de uma flor, atravessam o chão e voltam pelo
+	-- "cair no vazio"; para testar o assentamento escolhemos peças sólidas e de tamanho razoável)
+	local solid = {}
+	for _, g in got do
+		if g.CanCollide and math.min(g.Size.X, g.Size.Y, g.Size.Z) >= 0.9 then table.insert(solid, g) end
+	end
+	local p = solid[1] or got[1]
 	local cf0, anch0, grp0, col0 = p.CFrame, p.Anchored, p.CollisionGroup, p.CanCollide
 	local before = MapInteraction.ActiveCount()
 	check("Soltar: aceita", MapInteraction.Release(p, 30) == true)
@@ -132,7 +138,7 @@ function Tests.RunAll()
 		p.Parent ~= nil and p.Anchored and (p.CFrame.Position - cf0.Position).Magnitude < 0.05 and not MapInteraction.IsDisplaced(p))
 
 	-- 5. Não prende jogador: peça parada dentro de um personagem não congela até ele sair
-	local q = got[2]
+	local q = solid[2] or got[2]
 	MapInteraction.Release(q, 0.1)
 	q.CFrame = me.Root.CFrame
 	q.AssemblyLinearVelocity = Vector3.zero
@@ -203,7 +209,8 @@ function Tests.RunAll()
 	for _, id in { "Fireball", "ElectricFist", "Singularity" } do PowerService.Equip(me, id) end
 	local slot
 	for i, sl in me.Slots do if sl.Id == "Singularity" then slot = i end end
-	me.Model:PivotTo(CFrame.new(spot + Vector3.new(0, 6, 34)))
+	-- o vórtice abre no fim do alcance (se nada atrapalha no caminho): fica a (alcance - 3) studs do ponto para abrir em cima da casa
+	me.Model:PivotTo(CFrame.new(spot + Vector3.new(0, 6, (SingStats.Range or 55) - 3)))
 	task.wait(1.5) -- cai no chão e assenta
 	me.Energy = me.EnergyMax
 	local dir = (spot + Vector3.new(0, 3, 0) - me.Root.Position).Unit

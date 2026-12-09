@@ -46,7 +46,7 @@ function MeleeService.SetBlocking(e, on: boolean)
 	if on and not canAct(e) then on = false end
 	if m.Blocking == on then return end
 	-- levantar a guarda custa stamina (bonecos de treino não pagam)
-	if on and e.Player and not StaminaService.Spend(e, Balance.Stamina.BlockStart) then return end
+	if on and (e.Player or e.IsBot) and not StaminaService.Spend(e, Balance.Stamina.BlockStart) then return end
 	m.Blocking = on
 	e.Model:SetAttribute("Blocking", on or nil) -- apresentação (VFX/animação nos clientes)
 	StatusService.Refresh(e)

@@ -20,6 +20,13 @@ local RunService = game:GetService("RunService")
 local MatchService = {}
 MatchService.StateChanged = Signal.new() -- (novoEstado)
 
+-- Jogadores falsos (bots): o BotService liga este gancho (o MatchService não depende dele, evita ciclo de require).
+--   Count(reais) -> quantos bots entram com `reais` jogadores de verdade
+--   Fill(reais) -> lista de entidades de bots já registradas e prontas para a queda (bloqueia até terminar)
+--   Clear() -> remove os bots da partida
+-- Para a partida, um bot é um participante comum (roster com Player = nil).
+MatchService.BotHook = nil
+
 Players.CharacterAutoLoads = false
 EntityService.AllyCheck = MatchRules.AreAllies
 
@@ -54,6 +61,13 @@ local function minPlayers(): number
 	return devAttr("DevMinPlayers") or Balance.Match.MinPlayers
 end
 
+-- Quantos participantes a partida deve ter (jogadores de verdade + bots que vão entrar): o loot é dimensionado por isso.
+function MatchService.GetExpectedParticipants(): number
+	local real = #Players:GetPlayers()
+	local hook = MatchService.BotHook
+	return real + (hook and hook.Count(real) or 0)
+end
+
 local function rosterEntities()
 	local list = {}
 	for _, r in roster do table.insert(list, r.Entity) end
@@ -63,7 +77,7 @@ end
 local function aliveCount(): number
 	local n = 0
 	for _, r in roster do
-		if r.Entity.Alive and r.Player.Parent then n += 1 end
+		if r.Entity.Alive and (r.Player == nil or r.Player.Parent) then n += 1 end
 	end
 	return n
 end
@@ -159,7 +173,7 @@ local function buildResult()
 	local total = #roster
 	local winners, winnerNames = {}, {}
 	for _, r in roster do
-		if r.Entity.Alive and r.Player.Parent then
+		if r.Entity.Alive and (r.Player == nil or r.Player.Parent) then
 			winners[r.Entity] = true
 			table.insert(winnerNames, r.Name)
 		end
@@ -194,7 +208,7 @@ local function buildResult()
 
 	for _, r in roster do
 		for _, entry in players do
-			if entry.Name == r.Name and r.Player.Parent and not r.Recorded then
+			if entry.Name == r.Name and r.Player and r.Player.Parent and not r.Recorded then
 				PlayerData.RecordMatch(r.Player, {
 					Placement = entry.Placement, Kills = entry.Kills, Damage = entry.Damage,
 					Winner = entry.Winner, Reward = entry.Reward, Mode = MatchConfig.Mode,
@@ -236,9 +250,26 @@ local function prepareRoster()
 			rosterByEntity[e] = entry
 		end
 	end
+	-- completa com bots (jogadores falsos) até o tamanho da partida
+	local hook = MatchService.BotHook
+	if hook and #roster > 0 then
+		local ok, bots = pcall(hook.Fill, #roster)
+		if ok and bots then
+			for _, e in bots do
+				PowerService.ResetEntity(e)
+				local entry = { Player = nil, Entity = e, Name = e.Model.Name, Bot = true }
+				table.insert(roster, entry)
+				rosterByEntity[e] = entry
+			end
+		elseif not ok then
+			warn("[Bots] falha ao criar os bots: " .. tostring(bots))
+		end
+	end
 end
 
 local function clearMatch(entities)
+	local hook = MatchService.BotHook
+	if hook then pcall(hook.Clear) end
 	for _, e in entities do e.TeamId = nil end
 	table.clear(roster)
 	table.clear(rosterByEntity)

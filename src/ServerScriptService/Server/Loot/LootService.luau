@@ -212,6 +212,13 @@ end
 
 LootService.CreateItem = createItem
 
+-- Aceita um Player (remotes/prompts) ou direto uma entidade (bots, que coletam pelas mesmas regras e validações).
+local function resolveEntity(who)
+	if who == nil then return nil end
+	if typeof(who) == "Instance" then return EntityService.GetFromPlayer(who :: Player) end
+	return who
+end
+
 -- Coleta de orbe com tempo (segurar F) ----------------------------------------------------------------------------
 -- BeginHold/EndHold/CompleteHold ligam ao ProximityPrompt. O servidor mede o tempo desde o início da segurada e cancela
 -- se o jogador sofrer dano ou morrer; quem foi cancelado tem de soltar e segurar F de novo. O cliente só desenha
@@ -236,8 +243,8 @@ local function endChannel(e, reason: string)
 	Feedback.Broadcast("OrbChannel", { Model = e.Model, Orb = ch.Item.Model, Active = false, Reason = reason })
 end
 
-function LootService.BeginHold(item, player: Player)
-	local e = player and EntityService.GetFromPlayer(player)
+function LootService.BeginHold(item, player: any)
+	local e = resolveEntity(player)
 	if not e or not e.Alive or not item or item.Taken or item.Claimed or not item.Model.Parent then return false end
 	if not MatchService.IsCombatAllowed() then return false end
 	if (e.Root.Position - item.Base.Position).Magnitude > Config.PickupDistance then return false end
@@ -258,8 +265,8 @@ function LootService.BeginHold(item, player: Player)
 	return true
 end
 
-function LootService.EndHold(item, player: Player)
-	local e = player and EntityService.GetFromPlayer(player)
+function LootService.EndHold(item, player: any)
+	local e = resolveEntity(player)
 	local ch = e and channels[e]
 	if not (ch and ch.Item == item) then return end
 	if Clock.Now() - ch.Start >= Config.Orb.CollectSeconds * 0.8 then
@@ -274,8 +281,8 @@ function LootService.EndHold(item, player: Player)
 end
 
 -- o prompt completou a segurada: só vale se o servidor viu o início há tempo suficiente e nada cancelou
-function LootService.CompleteHold(item, player: Player)
-	local e = player and EntityService.GetFromPlayer(player)
+function LootService.CompleteHold(item, player: any)
+	local e = resolveEntity(player)
 	if not e then return false, "NoEntity" end
 	local ch = channels[e]
 	local valid = ch ~= nil and ch.Item == item and Clock.Now() - ch.Start >= Config.Orb.CollectSeconds * 0.8
@@ -445,10 +452,10 @@ function handlers.Crystal(item, e)
 end
 
 -- Coleta validada. Retorna ok, motivo.
-function LootService.Collect(item, player: Player)
+function LootService.Collect(item, player: any)
 	if not item or item.Taken or item.Claimed or not item.Model.Parent then return false, "Unavailable" end
 	if not MatchService.IsCombatAllowed() then return false, "NotAllowed" end
-	local e = player and EntityService.GetFromPlayer(player)
+	local e = resolveEntity(player)
 	if not e or not e.Alive then return false, "NoEntity" end
 	if (e.Root.Position - item.Base.Position).Magnitude > Config.PickupDistance then return false, "TooFar" end
 	local handler = handlers[item.Kind]
@@ -616,7 +623,7 @@ function LootService.Resupply(): number
 	if not running then return 0 end
 	local alive = 0
 	for _, e in EntityService.All() do
-		if e.Player and e.Alive then alive += 1 end
+		if (e.Player or e.IsBot) and e.Alive then alive += 1 end
 	end
 	local center, radius = zoneNow()
 	local orbs, inside = {}, 0
@@ -738,7 +745,7 @@ MatchService.StateChanged:Connect(function(state)
 	if state == "Drop" then
 		-- os orbes já estão no mapa durante a queda: dá para escolher o pouso vendo onde está o loot
 		-- (pegar continua só em InMatch, ver IsCombatAllowed); os eventos começam quando a luta começa
-		LootService.StartMatch(nil, false)
+		LootService.StartMatch(nil, false, MatchService.GetExpectedParticipants())
 	elseif state == "InMatch" then
 		if running then scheduleEvents(token) else LootService.StartMatch() end
 	elseif running then

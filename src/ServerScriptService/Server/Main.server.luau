@@ -20,6 +20,7 @@ local MatchService = require(script.Parent.Match.MatchService)
 require(script.Parent.Dev.DevTools)
 require(script.Parent.Dev.TrainingDummies)
 require(script.Parent.Core.BlockyAvatar)
+require(script.Parent.Bots.BotService)
 
 PowerService.CombatGate = MatchService.IsCombatAllowed
 MeleeService.CombatGate = MatchService.IsCombatAllowed

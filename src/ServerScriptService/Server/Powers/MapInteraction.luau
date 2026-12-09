@@ -270,6 +270,9 @@ function MapInteraction.Release(p: BasePart, seconds: number): boolean
 	rec.ReleaseAt = math.max(rec.ReleaseAt, os.clock() + seconds)
 	live[p] = rec
 	p.CollisionGroup = Config.CollisionGroup
+	-- solta sempre sólida (o grupo Debris não colide com personagens): peça de enfeite sem colisão (caule de flor, etc.) atravessaria o
+	-- chão e "voltaria ao lugar" na hora; ao congelar volta ao CanCollide original (rec.Collide)
+	p.CanCollide = true
 	p.Anchored = false
 	pcall(function() p:SetNetworkOwner(nil) end)
 	return true

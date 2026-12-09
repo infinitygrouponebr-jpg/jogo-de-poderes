@@ -1,5 +1,19 @@
 # Histórico de mudanças
 
+## 2026-12-09 (3) (bots: jogadores falsos nas partidas)
+- **Sistema de bots** (`Server/Bots/*`, `Shared/Config/Bots`, ver `docs/BOTS.md`): a partida é preenchida com bots até 20 participantes
+  (`Target − jogadores reais`). São jogadores falsos, sem nenhuma marca de bot; somem sozinhos quando há jogadores reais suficientes.
+  Usam as mesmas regras (EntityService, golpe, bloqueio, esquiva, poderes, estamina, orbes por F, evolução, zona, queda).
+- **Integração:** `MatchService` (`BotHook`, `GetExpectedParticipants`, roster com entradas sem `Player`), `DropService.BotDrive`,
+  `LootService` (BeginHold/EndHold/CompleteHold/Collect aceitam jogador ou entidade), `Feedback.Observe`, `MeleeService`/`StaminaService`/
+  `EvolutionService` tratam bots como jogadores. Bots não gravam dados nem recompensas (`PlayerData`).
+- **Conserto de passagem (`MapInteraction.Release`):** peças soltas sem colisão (decoração) atravessavam o chão e "voltavam" na hora; agora
+  recuperam `CanCollide` ao assentar. `MapInteractionTests` ficou determinístico (peças sólidas; Singularidade abre sobre a casa) → 42/42.
+- **Testes executados:** BotTests 19/19, LootTests 67/67, CardTests 25/25, EvolutionTests 22/22, MatchTests 29/29, CombatTests 59/59
+  (rodado sozinho; uma falha intermitente conhecida em "Reflexão" quando roda logo após outras suítes), MapInteractionTests 42/42.
+  Partida completa 1 jogador + 19 bots jogada até o resultado, sem erros no console; ~16,7 ms/quadro.
+- **Não verificado:** visual dos bots em tela, sons, vários jogadores reais, Duplas/Esquadrões.
+
 ## 2026-12-09 (2) (vidro: a troca agora vale a partida inteira)
 - **O conserto anterior não bastava:** a troca de vidro só ligava com a câmera DENTRO do gás. Quem está na área segura e olha pela janela para a
   parede de gás continuava vendo o céu e a cidade normais pelo vidro (e a parede pela porta aberta). Reproduzido na tela (câmera na área segura,
