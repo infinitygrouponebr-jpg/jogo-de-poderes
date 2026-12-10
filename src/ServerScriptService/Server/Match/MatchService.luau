@@ -15,6 +15,7 @@ local Remotes = require(script.Parent.Parent.Core.Remotes)
 local MatchRules = require(script.Parent.MatchRules)
 local DropService = require(script.Parent.DropService)
 local PlayerData = require(script.Parent.Parent.PlayerData.PlayerData)
+local MatchLog = require(script.Parent.Parent.Core.MatchLog)
 local RunService = game:GetService("RunService")
 
 local MatchService = {}
@@ -104,6 +105,14 @@ end
 
 function MatchService.IsCombatAllowed(): boolean
 	return state == "InMatch" or devAttr("DevCombatAlways") == true
+end
+
+-- Pegar itens: libera para cada um assim que POUSA (e.Dropping = false), sem esperar os outros (bots e jogadores) terminarem a
+-- queda. Antes, o estado Drop só acabava quando o último pousava e quem caía primeiro ficava parado sem poder coletar.
+-- Combate continua só em InMatch (ninguém é atacado enquanto outros ainda caem).
+function MatchService.CanLoot(e: any): boolean
+	if state == "InMatch" or devAttr("DevCombatAlways") == true then return true end
+	return state == "Drop" and e ~= nil and e.Dropping ~= true
 end
 
 local function lobbyOpen(): boolean
@@ -270,6 +279,7 @@ end
 local function clearMatch(entities)
 	local hook = MatchService.BotHook
 	if hook then pcall(hook.Clear) end
+	MatchLog.Abort() -- (no fim normal o relatório já foi gerado; aqui só descarta uma partida interrompida)
 	for _, e in entities do e.TeamId = nil end
 	table.clear(roster)
 	table.clear(rosterByEntity)
@@ -285,10 +295,13 @@ local function runMatch()
 	local mode = devAttr("DevMode") or MatchConfig.Mode
 	local teamSize = devAttr("DevTeamSize") or MatchRules.TeamSizeForMode(mode)
 	MatchRules.AssignTeams(entities, teamSize)
+	MatchLog.Begin(roster, { Mode = mode, TeamSize = teamSize })
+	MatchLog.Phase("Drop")
 	DropService.Run(entities, nil, { MaxSeconds = dropSeconds() })
 	if #Players:GetPlayers() == 0 then clearMatch(entities) return end -- todos saíram durante a descida
 
 	matchStart = Clock.Now()
+	MatchLog.Phase("InMatch")
 	setState("InMatch")
 	local total = #roster
 	while true do
@@ -299,6 +312,7 @@ local function runMatch()
 	end
 
 	lastResult = buildResult()
+	MatchLog.End(lastResult)
 	setState("Result", resultSeconds())
 	task.wait(resultSeconds())
 

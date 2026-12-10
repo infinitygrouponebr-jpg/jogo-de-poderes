@@ -18,6 +18,7 @@ local PowerService = require(script.Parent.Parent.Powers.PowerService)
 local EvolutionService = require(script.Parent.Parent.Evolution.EvolutionService)
 local MatchService = require(script.Parent.Parent.Match.MatchService)
 local Feedback = require(script.Parent.Parent.Core.Feedback)
+local MatchLog = require(script.Parent.Parent.Core.MatchLog)
 local Remotes = require(script.Parent.Parent.Core.Remotes)
 local MapInteraction = require(script.Parent.Parent.Powers.MapInteraction)
 local RateLimiter = require(script.Parent.Parent.AntiExploit.RateLimiter)
@@ -246,7 +247,7 @@ end
 function LootService.BeginHold(item, player: any)
 	local e = resolveEntity(player)
 	if not e or not e.Alive or not item or item.Taken or item.Claimed or not item.Model.Parent then return false end
-	if not MatchService.IsCombatAllowed() then return false end
+	if not MatchService.CanLoot(e) then return false end
 	if (e.Root.Position - item.Base.Position).Magnitude > Config.PickupDistance then return false end
 	endChannel(e, "Restart")
 	local alert = Instance.new("Vector3Value")
@@ -454,13 +455,17 @@ end
 -- Coleta validada. Retorna ok, motivo.
 function LootService.Collect(item, player: any)
 	if not item or item.Taken or item.Claimed or not item.Model.Parent then return false, "Unavailable" end
-	if not MatchService.IsCombatAllowed() then return false, "NotAllowed" end
 	local e = resolveEntity(player)
 	if not e or not e.Alive then return false, "NoEntity" end
+	if not MatchService.CanLoot(e) then return false, "NotAllowed" end
 	if (e.Root.Position - item.Base.Position).Magnitude > Config.PickupDistance then return false, "TooFar" end
 	local handler = handlers[item.Kind]
 	if not handler then return false, "UnknownKind" end
-	return handler(item, e)
+	local powerId = item.Data and item.Data.PowerId
+	local kind = item.Kind
+	local ok, why = handler(item, e)
+	if ok then MatchLog.Loot(e, kind, powerId) end
+	return ok, why
 end
 
 -- Distribuição inicial ---------------------------------------------------------------------------------

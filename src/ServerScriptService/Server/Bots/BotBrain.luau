@@ -12,6 +12,7 @@ local PowerRegistry = require(RS.Shared.Config.PowerRegistry)
 local Clock = require(RS.Shared.Utilities.Clock)
 local ZoneMath = require(RS.Shared.Utilities.ZoneMath)
 
+local MatchLog = require(script.Parent.Parent.Core.MatchLog)
 local EntityService = require(script.Parent.Parent.Combat.EntityService)
 local SprintService = require(script.Parent.Parent.Combat.SprintService)
 local StatusService = require(script.Parent.Parent.Combat.StatusService)
@@ -242,6 +243,7 @@ local function setGoal(bot, goal: string, now: number)
 			bot.Hold = nil
 		end
 		bot.Goal = goal
+		MatchLog.BotGoal(bot.Entity, goal)
 		bot.GoalSince = now
 		bot.GoalUntil = now + bot.Rng:NextNumber(2.2, 3.5)
 		BotNav.Stop(bot)
@@ -408,10 +410,10 @@ function BotBrain.Tick(bot, now: number, dt: number)
 		bot.LootItem = item
 		local base = item.Base
 		local d3 = (e.Root.Position - base.Position).Magnitude
-		local combatOn = MatchService.IsCombatAllowed()
+		local lootOn = MatchService.CanLoot(e)
 		if d3 <= 9 then
-			if not combatOn then
-				bot.MoveDir = Vector3.zero -- esperando a luta liberar (queda): como um jogador, fica ao lado do orbe
+			if not lootOn then
+				bot.MoveDir = Vector3.zero -- ainda caindo: espera pousar (como um jogador, fica ao lado do orbe)
 				return
 			end
 			if item.Kind == "Orb" then

@@ -13,6 +13,7 @@ local EntityService = require(script.Parent.Parent.Combat.EntityService)
 local StatusService = require(script.Parent.Parent.Combat.StatusService)
 local Remotes = require(script.Parent.Parent.Core.Remotes)
 local Feedback = require(script.Parent.Parent.Core.Feedback)
+local MatchLog = require(script.Parent.Parent.Core.MatchLog)
 local RateLimiter = require(script.Parent.Parent.AntiExploit.RateLimiter)
 
 local Behaviors = {}
@@ -166,13 +167,14 @@ end
 local function cancelCast(entity, token, refund: boolean)
 	if entity.Casting ~= token then return end
 	entity.Casting = nil
+	MatchLog.CastCancelled(entity, token.PowerId)
 	if refund and token.Refund then token.Refund() end
 	Feedback.Broadcast("CastInterrupted", { Model = entity.Model, PowerId = token.PowerId })
 	PowerService.Sync(entity)
 end
 
 -- Valida e executa. Retorna ok, motivo. Toda a decisão é do servidor.
-function PowerService.TryCast(entity, slotIndex: number, aimDir: Vector3, declaredOrigin: Vector3?)
+local function tryCast(entity, slotIndex: number, aimDir: Vector3, declaredOrigin: Vector3?)
 	local now = Clock.Now()
 	if not entity.Alive then return false, "Dead" end
 	if entity.Dropping then return false, "Dropping" end
@@ -214,6 +216,7 @@ function PowerService.TryCast(entity, slotIndex: number, aimDir: Vector3, declar
 	slot.ReadyAt = now + (s.Cooldown or 0)
 	entity.LastCastAt = now
 	entity.MatchStats.PowersUsed[def.Id] = true
+	MatchLog.Cast(entity, def.Id, slotIndex, slot.Level, s.EnergyCost)
 	local mobilityRecord = nil
 	if def.Category == "Mobility" then
 		mobilityRecord = { t = now, d = s.Range or 0 }
@@ -263,6 +266,13 @@ function PowerService.TryCast(entity, slotIndex: number, aimDir: Vector3, declar
 	end
 	PowerService.Sync(entity)
 	return true
+end
+
+-- Valida e executa. Retorna ok, motivo. Toda a decisão é do servidor. (O MatchLog conta as tentativas recusadas por motivo.)
+function PowerService.TryCast(entity, slotIndex: number, aimDir: Vector3, declaredOrigin: Vector3?)
+	local ok, why = tryCast(entity, slotIndex, aimDir, declaredOrigin)
+	if not ok then MatchLog.CastRejected(entity, tostring(why)) end
+	return ok, why
 end
 
 function PowerService.ResetEntity(entity)

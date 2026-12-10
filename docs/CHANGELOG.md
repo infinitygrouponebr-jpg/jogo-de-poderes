@@ -1,5 +1,23 @@
 # Histórico de mudanças
 
+## 2026-12-10 (log de partida, coleta na queda, análise do mapa)
+- **Bug: quem pousava primeiro não conseguia coletar nada.** O estado `Drop` só termina quando o ÚLTIMO participante (inclusive bots)
+  pousa ou o tempo acaba, e coletar só valia em `InMatch`. Agora `MatchService.CanLoot(e)` libera a coleta (orbes, cristais, cartas) para
+  cada um **assim que pousa** (`e.Dropping == false`), sem esperar os outros. O combate continua só em `InMatch` (ninguém apanha enquanto
+  outros ainda caem). `LootService.BeginHold/Collect` e os bots usam `CanLoot`. Conferido numa partida com bots: primeiro pouso em
+  12 s, primeira coleta em 33 s, `InMatch` só aos 41 s. **O caminho do jogador usa a mesma função, mas o Studio não faz o jogador cair**
+  (o `DropController` não move o personagem aqui), então a coleta do jogador na queda precisa ser conferida jogando.
+- **Log de partida completo** (`Server/Core/MatchLog`, ver `docs/LOGS.md`): dano (quem, em quem, causa, vida restante, distância), poderes,
+  golpes básicos, defesas, dashes, coletas, evoluções, pouso, zona, abates e objetivos dos bots; relatório no fim com **jogador x bot**,
+  matriz de dano, tabela por poder, corpo a corpo, classificação e linha do tempo; exporta JSON e NDJSON; `ServerStorage/MatchLogs` no
+  Studio. `CombatService.ApplyDamage` agora recebe `Tag` nos golpes (`Light`/`Heavy`/`Blocked`). Testes: `MatchLogTests` 21/21.
+- **Mapa (análise):** 1.798 pontos de loot sem nenhum na água, coberto ou sem chão; 45/45 rotas a pé do centro até pontos de chão sorteados;
+  nenhum script solto na cidade; sem peças soltas fora o entulho da Singularidade; paredes invisíveis a ±1.500 (fora da zona de 1.200).
+  **Atenção:** os 313 pontos de telhado (23-39 studs de altura) **não são alcançáveis a pé** (0/24 na rota; pulo de 7,2 studs): dependem
+  do parkour (`LXSTRZG_Movement`: parede, mantle, dash no ar). Os bots só andam, então ignoram os orbes de telhado.
+- **Testes:** BotTests 19/19, LootTests 67/67, MatchTests 29/29, CardTests 25/25, EvolutionTests 22/22, CombatTests 59/59 (sozinho; falha
+  intermitente conhecida em "Projétil/Reflexão" quando roda logo depois de outras suítes), MatchLogTests 21/21.
+
 ## 2026-12-09 (3) (bots: jogadores falsos nas partidas)
 - **Sistema de bots** (`Server/Bots/*`, `Shared/Config/Bots`, ver `docs/BOTS.md`): a partida é preenchida com bots até 20 participantes
   (`Target − jogadores reais`). São jogadores falsos, sem nenhuma marca de bot; somem sozinhos quando há jogadores reais suficientes.

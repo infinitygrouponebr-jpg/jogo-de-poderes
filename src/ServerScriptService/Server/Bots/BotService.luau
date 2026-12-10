@@ -196,6 +196,7 @@ local function makeBot(rng: Random): any?
 
 	local tierName, tier = weighted(rng, Config.Tiers)
 	local persName, pers = weighted(rng, Config.Personalities)
+	e.BotInfo = { Tier = tierName, Personality = persName } -- só para o MatchLog (servidor)
 	local bot = {
 		Entity = e, Model = model, Humanoid = e.Humanoid, Root = e.Root, Name = name,
 		TierName = tierName, Tier = tier, PersonalityName = persName, Personality = pers,

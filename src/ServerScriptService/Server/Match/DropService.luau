@@ -10,6 +10,7 @@ local LootConfig = require(RS.Shared.Config.Loot)
 local Clock = require(RS.Shared.Utilities.Clock)
 local EntityService = require(script.Parent.Parent.Combat.EntityService)
 local Remotes = require(script.Parent.Parent.Core.Remotes)
+local MatchLog = require(script.Parent.Parent.Core.MatchLog)
 local MovementValidator = require(script.Parent.Parent.AntiExploit.MovementValidator)
 
 local DropService = {}
@@ -40,6 +41,7 @@ end
 
 local function endDrop(e)
 	e.Dropping = false
+	MatchLog.Landed(e)
 	setPhase(e, nil)
 	MovementValidator.Grant(e, 2.5)
 	if e.Player then Remotes.DropControl:FireClient(e.Player, false)

@@ -8,6 +8,7 @@ local Melee = require(RS.Shared.Config.Melee)
 local Clock = require(RS.Shared.Utilities.Clock)
 local Remotes = require(script.Parent.Parent.Core.Remotes)
 local Feedback = require(script.Parent.Parent.Core.Feedback)
+local MatchLog = require(script.Parent.Parent.Core.MatchLog)
 local RateLimiter = require(script.Parent.Parent.AntiExploit.RateLimiter)
 local EntityService = require(script.Parent.EntityService)
 local StatusService = require(script.Parent.StatusService)
@@ -48,6 +49,7 @@ function MeleeService.SetBlocking(e, on: boolean)
 	-- levantar a guarda custa stamina (bonecos de treino não pagam)
 	if on and (e.Player or e.IsBot) and not StaminaService.Spend(e, Balance.Stamina.BlockStart) then return end
 	m.Blocking = on
+	MatchLog.Block(e, on)
 	e.Model:SetAttribute("Blocking", on or nil) -- apresentação (VFX/animação nos clientes)
 	StatusService.Refresh(e)
 end
@@ -98,6 +100,7 @@ local function resolveHit(e, hit, index: number, heavy: boolean, last: boolean)
 
 	local seen = {}
 	local pressed = false
+	local nHit, nBlocked, nBroke = 0, 0, 0
 	for _, part in parts do
 		local t = EntityService.GetFromInstance(part)
 		if t and not seen[t] and t ~= e and t.Alive and not EntityService.AreAllies(e, t) then
@@ -106,7 +109,8 @@ local function resolveHit(e, hit, index: number, heavy: boolean, last: boolean)
 			local knock = last and hit.Knockback or nil
 			local guard = guardResult(t, e, hit)
 			if guard == "block" then
-				CombatService.ApplyDamage(t, hit.Damage * Melee.Block.DamageFraction, { Source = e })
+				nBlocked += 1
+				CombatService.ApplyDamage(t, hit.Damage * Melee.Block.DamageFraction, { Source = e, Tag = "Blocked" })
 				MotionService.Move(t, look * 8, 0.1) -- pequeno recuo de quem defendeu
 				if not pressed then
 					-- quem ataca acompanha o recuo (pressão): mantém a distância e o combo no alcance
@@ -116,11 +120,13 @@ local function resolveHit(e, hit, index: number, heavy: boolean, last: boolean)
 				Feedback.Broadcast("MeleeHit", { Model = t.Model, Position = pos, Index = index, Heavy = heavy or nil, Blocked = true })
 			else
 				local broke = guard == "break"
+				nHit += 1
+				if broke then nBroke += 1 end
 				if broke then
 					MeleeService.SetBlocking(t, false)
 					StatusService.ApplyControl(t, "Stun", Melee.Block.GuardBreakStun)
 				end
-				CombatService.ApplyDamage(t, hit.Damage, { Source = e })
+				CombatService.ApplyDamage(t, hit.Damage, { Source = e, Tag = heavy and "Heavy" or "Light" })
 				ElectricFistService.OnHit(e, t, (heavy or index >= #Melee.Hits) and true or false) -- forte: golpe pesado ou 5º golpe
 				if t.Alive then
 					if hit.Stun then
@@ -141,6 +147,7 @@ local function resolveHit(e, hit, index: number, heavy: boolean, last: boolean)
 			end
 		end
 	end
+	MatchLog.SwingResolved(e, heavy, index, nHit, nBlocked, nBroke)
 end
 
 -- heavy = golpe pesado. Leve: avança o combo (1..5). Pesado: escolhe Heavies[leves feitos + 1] e encerra a sequência.
@@ -171,6 +178,7 @@ function MeleeService.Attack(e, heavy: boolean?): boolean
 	StatusService.Refresh(e)
 	task.delay(hit.Recovery + 0.02, StatusService.Refresh, e)
 
+	MatchLog.Swing(e, heavy == true, index)
 	Feedback.Broadcast("MeleeSwing", { Model = e.Model, Index = index, Heavy = heavy or nil })
 	for i, t in times do
 		task.delay(t, resolveHit, e, hit, index, heavy == true, i == #times)
@@ -189,6 +197,7 @@ function MeleeService.Dash(e, dir: Vector3): boolean
 	m.DashReadyAt = now + Melee.Dash.Cooldown
 	MeleeService.SetBlocking(e, false)
 	MotionService.Move(e, d * Melee.Dash.Speed, Melee.Dash.Duration)
+	MatchLog.Dash(e)
 	Feedback.Broadcast("BasicDash", { Model = e.Model, Direction = d, Duration = Melee.Dash.Duration })
 	return true
 end

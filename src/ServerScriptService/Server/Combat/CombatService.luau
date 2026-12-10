@@ -5,6 +5,7 @@ local Clock = require(RS.Shared.Utilities.Clock)
 local Signal = require(RS.Shared.Utilities.Signal)
 local EntityService = require(script.Parent.EntityService)
 local Feedback = require(script.Parent.Parent.Core.Feedback)
+local MatchLog = require(script.Parent.Parent.Core.MatchLog)
 
 local CombatService = {}
 CombatService.Eliminated = Signal.new()  -- (victim, killer?, powerId?)
@@ -26,6 +27,8 @@ function CombatService.ApplyDamage(target, amount: number, info): number
 	local now = Clock.Now()
 	target.LastDamagedAt = now
 
+	local rawAmount = amount -- (para o MatchLog: dano pedido antes de teto/resistência/escudo)
+	local absorbedTotal = 0
 	amount = math.min(amount, cfg.MaxSingleHit)
 	local resist = info.True and 0 or math.clamp(target.Resist, 0, cfg.MaxResistance)
 	amount = math.max(amount * (1 - resist), amount * cfg.MinFractionAfterResist)
@@ -35,6 +38,7 @@ function CombatService.ApplyDamage(target, amount: number, info): number
 		local absorbed = math.min(shield.Amount, amount)
 		shield.Amount -= absorbed
 		amount -= absorbed
+		absorbedTotal = absorbed
 		if shield.Amount <= 0 then
 			target.Shield = nil
 			Feedback.Broadcast("ShieldBreak", { Model = target.Model })
@@ -56,6 +60,7 @@ function CombatService.ApplyDamage(target, amount: number, info): number
 	if target.Player then
 		Feedback.To(target.Player, "DamageTaken", { Amount = dealt, From = source and source.Root.Position or nil, PowerId = info.PowerId })
 	end
+	MatchLog.Damage(target, source, dealt, info, { Raw = rawAmount, Absorbed = absorbedTotal })
 	CombatService.DamageDealt:Fire(target, source, dealt, info.PowerId)
 	return dealt
 end
@@ -65,6 +70,7 @@ function CombatService.Heal(target, amount: number): number
 	local hum = target.Humanoid
 	local healed = math.min(hum.MaxHealth - hum.Health, amount)
 	hum.Health += healed
+	MatchLog.Heal(target, healed)
 	return healed
 end
 
@@ -80,6 +86,7 @@ EntityService.Died:Connect(function(victim)
 			killer.MatchStats.Kills += 1
 		end
 	end
+	MatchLog.Kill(victim, killer, powerId)
 	Feedback.Broadcast("Elimination", {
 		Victim = victim.Model.Name,
 		Position = victim.Root.Position,

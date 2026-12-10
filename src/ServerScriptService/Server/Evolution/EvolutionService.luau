@@ -14,6 +14,7 @@ local CombatService = require(script.Parent.Parent.Combat.CombatService)
 local PowerService = require(script.Parent.Parent.Powers.PowerService)
 local Remotes = require(script.Parent.Parent.Core.Remotes)
 local Feedback = require(script.Parent.Parent.Core.Feedback)
+local MatchLog = require(script.Parent.Parent.Core.MatchLog)
 local RateLimiter = require(script.Parent.Parent.AntiExploit.RateLimiter)
 
 local EvolutionService = {}
@@ -75,6 +76,7 @@ local function applyLevel(e, slotIndex: number, level: number, choiceId: string?
 	local nextCost = Config.Thresholds[level + 1]
 	slot.XP = nextCost and math.min(slot.XP, nextCost) or 0
 	e.NextLevelUpAt = Clock.Now() + Config.LevelUpCooldown
+	MatchLog.Evolution(e, slot.Id, level, choiceId)
 	Feedback.Broadcast("Evolve", { Model = e.Model, PowerId = slot.Id, Level = level })
 	PowerService.Sync(e)
 	task.defer(tryLevelUp, e)

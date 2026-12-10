@@ -10,6 +10,7 @@ local EntityService = require(script.Parent.Parent.Combat.EntityService)
 local CombatService = require(script.Parent.Parent.Combat.CombatService)
 local MatchService = require(script.Parent.Parent.Match.MatchService)
 local Feedback = require(script.Parent.Parent.Core.Feedback)
+local MatchLog = require(script.Parent.Parent.Core.MatchLog)
 
 local ZoneService = {}
 
@@ -88,6 +89,7 @@ function ZoneService.Start(opts)
 				Phase = i, Stage = "Hold", Damage = prevDamage,
 			}
 			publish()
+			MatchLog.Zone({ Phase = i, Stage = "Hold", Radius = radius, Damage = prevDamage })
 			announce(("Nova área segura marcada! O gás avança em %ds"):format(ph.Hold))
 			task.wait(ph.Hold)
 			if token ~= myToken then return end
@@ -96,6 +98,7 @@ function ZoneService.Start(opts)
 			state.Damage = ph.Damage -- a nova zona começou a fechar: agora vale o dano dela
 			stateFolder:SetAttribute("Stage", "Shrink")
 			stateFolder:SetAttribute("Damage", ph.Damage)
+			MatchLog.Zone({ Phase = i, Stage = "Shrink", Radius = target.Radius, Damage = ph.Damage })
 			announce("O gás está avançando!")
 			task.wait(ph.Shrink)
 			if token ~= myToken then return end
