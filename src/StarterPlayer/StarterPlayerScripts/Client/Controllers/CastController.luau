@@ -9,12 +9,17 @@ local StateController = require(script.Parent.StateController)
 
 local player = Players.LocalPlayer
 
-local KEYS = { [Enum.KeyCode.Q] = 1, [Enum.KeyCode.E] = 2, [Enum.KeyCode.R] = 3 }
+local Keybinds = require(script.Parent.Parent.Keybinds)
 
 local CastController = {}
 local Balance = require(RS.Shared.Config.Balance)
 local lastCastAt = 0 -- intervalo mínimo entre poderes (o servidor confere o mesmo)
-CastController.KeyLabels = { "Q", "E", "R" }
+CastController.KeyLabels = { "Q", "E", "R" } -- (o HUD lê a tecla atual por Keybinds.Label; isto acompanha a troca)
+local function refreshLabels()
+	for i = 1, 3 do CastController.KeyLabels[i] = Keybinds.Label("Cast" .. i) end
+end
+Keybinds.Changed:Connect(refreshLabels)
+refreshLabels()
 
 local function getAim()
 	local char = player.Character
@@ -69,9 +74,13 @@ function CastController.Cast(slot: number, dir: Vector3?)
 end
 
 UserInputService.InputBegan:Connect(function(input, processed)
-	if processed then return end
-	local slot = KEYS[input.KeyCode]
-	if slot then CastController.Cast(slot) end
+	if processed or input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+	for slot = 1, 3 do
+		if input.KeyCode == Keybinds.Get("Cast" .. slot) then
+			CastController.Cast(slot)
+			return
+		end
+	end
 end)
 
 return CastController

@@ -10,6 +10,7 @@ local Icons = require(RS.Shared.Config.Icons)
 local StateController = require(script.Parent.Parent.Controllers.StateController)
 local CastController = require(script.Parent.Parent.Controllers.CastController)
 local Settings = require(script.Parent.Parent.Settings)
+local Keybinds = require(script.Parent.Parent.Keybinds)
 local LayoutManager = require(script.Parent.LayoutManager)
 local TouchStyle = require(script.Parent.TouchStyle)
 local Remotes = RS:WaitForChild("Remotes")
@@ -98,7 +99,7 @@ for i = 1, 3 do
 		BackgroundColor3 = SLOT_BG, Text = "", AutoButtonColor = false, BorderSizePixel = 0, ClipsDescendants = true,
 	}, gui)
 	make("UICorner", { CornerRadius = IS_TOUCH and UDim.new(0.5, 0) or UDim.new(0, 10) }, btn)
-	LayoutManager.Register("Slot" .. i, btn, "Poder " .. CastController.KeyLabels[i], function(vp, s)
+	LayoutManager.Register("Slot" .. i, btn, "Poder " .. i, function(vp, s)
 		if IS_TOUCH then return TouchStyle.Frac("Slot" .. i, vp) end
 		return Vector2.new(0.5 + (i - 2) * 0.075, 0.83)
 	end)
@@ -120,8 +121,10 @@ for i = 1, 3 do
 	-- tecla (canto superior esquerdo)
 	local keycap = make("Frame", { Name = "Keycap", Position = UDim2.fromOffset(5, 5), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Color3.fromRGB(10, 10, 16), BorderSizePixel = 0, ZIndex = 3, Visible = not IS_TOUCH }, btn)
 	make("UICorner", { CornerRadius = UDim.new(0, 5) }, keycap)
-	make("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13,
-		TextColor3 = Color3.fromRGB(220, 220, 230), Text = CastController.KeyLabels[i], ZIndex = 4 }, keycap)
+	local keyText = make("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13,
+		TextColor3 = Color3.fromRGB(220, 220, 230), Text = Keybinds.Label("Cast" .. i), ZIndex = 4, TextScaled = true }, keycap)
+	make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 7 }, keyText)
+	Keybinds.Changed:Connect(function() keyText.Text = Keybinds.Label("Cast" .. i) end) -- (troca de tecla nas configurações)
 
 	-- nível (canto superior direito, com estrela)
 	local levelBadge = make("Frame", { Name = "LevelBadge", AnchorPoint = IS_TOUCH and Vector2.new(0.5, 1) or Vector2.new(1, 0), Position = IS_TOUCH and UDim2.new(0.5, 0, 1, -7) or UDim2.new(1, -5, 0, 5), Size = UDim2.fromOffset(44, 18),

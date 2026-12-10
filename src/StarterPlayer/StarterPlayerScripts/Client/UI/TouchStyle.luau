@@ -203,7 +203,10 @@ local PRESS = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Ou
 local RELEASE = TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 function TouchStyle.Press(b: GuiObject, down: boolean)
 	local s = b:FindFirstChild("PressScale")
-	if s then TweenService:Create(s, down and PRESS or RELEASE, { Scale = down and 0.88 or 1 }):Play() end
+	if s then
+		local user = b:GetAttribute("UserScale") -- tamanho escolhido no editor de layout (LayoutManager)
+		TweenService:Create(s, down and PRESS or RELEASE, { Scale = (down and 0.88 or 1) * (type(user) == "number" and user or 1) }):Play()
+	end
 	local glow = b:FindFirstChild("Glow")
 	if glow then TweenService:Create(glow, PRESS, { BackgroundTransparency = down and 0.45 or 0.82 }):Play() end
 end

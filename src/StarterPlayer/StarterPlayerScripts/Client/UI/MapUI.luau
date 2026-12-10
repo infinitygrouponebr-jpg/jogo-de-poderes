@@ -17,6 +17,8 @@ local RS = game:GetService("ReplicatedStorage")
 
 local MapGrid = require(RS.Shared.Config.MapGrid)
 local LootConfig = require(RS.Shared.Config.Loot)
+local Keybinds = require(script.Parent.Parent.Keybinds)
+local LayoutManager = require(script.Parent.LayoutManager)
 local ZoneMath = require(RS.Shared.Utilities.ZoneMath)
 local Clock = require(RS.Shared.Utilities.Clock)
 
@@ -38,7 +40,13 @@ local GAS_COLOR = Color3.fromRGB(112, 70, 210)
 local ACCENT = Color3.fromRGB(120, 200, 255)
 
 local TOUCH = UserInputService.TouchEnabled
-local MINI, BIG = (TOUCH and 168 or 230), 600
+local BIG = 600
+-- tamanho do mapa pequeno: no PC 230 px; no celular/tablet ~30% do lado menor da tela (110 a 170 px), para não tapar a visão
+local function miniSize(view: Vector2): number
+	if TOUCH then return math.clamp(math.min(view.X, view.Y) * 0.3, 110, 170) end
+	return math.clamp(math.min(view.X, view.Y) * 0.42, 150, 230)
+end
+local MINI = TOUCH and 130 or 230 -- (só o piso do mapa grande)
 local PAD_L, PAD_T, SIDE = 0.06, 0.10, 0.88 -- o chão (quadrado) dentro do painel; o espaço de cima é para os prédios "subirem"
 local HEIGHT_EXAG = 2.4                      -- quanto a altura é exagerada para o volume aparecer
 
@@ -49,6 +57,7 @@ gui.Name = "MapUI"
 gui.ResetOnSpawn = false
 gui.DisplayOrder = 5
 gui.Enabled = false
+gui.IgnoreGuiInset = true -- (mesmo espaço do HUD e da engrenagem: o editor de layout e o posicionamento ao lado da engrenagem contam com isso)
 gui.Parent = player:WaitForChild("PlayerGui")
 
 local function corner(parent: Instance, r: number)
@@ -84,7 +93,16 @@ panel.Name = "MapPanel"
 panel.BackgroundColor3 = Color3.fromRGB(12, 14, 26)
 panel.BorderSizePixel = 0
 panel.ClipsDescendants = true
-panel.Parent = gui
+
+-- O mapa pequeno fica dentro de um suporte transparente: é o suporte que o editor de layout move e redimensiona (LayoutManager).
+-- Ao ampliar (M), o painel sai do suporte e vai para o centro da tela.
+local holder = Instance.new("Frame")
+holder.Name = "MapHolder"
+holder.BackgroundTransparency = 1
+holder.BorderSizePixel = 0
+holder.Size = UDim2.fromOffset(230, 230)
+holder.Parent = gui
+panel.Parent = holder
 corner(panel, 0.04)
 stroke(panel, ACCENT, 2, 0.3)
 
@@ -181,7 +199,7 @@ local gasStroke = stroke(gasRing, GAS_COLOR, 1, 0.5)
 
 local dots = {} :: { [Instance]: Frame }
 local pulse = 0
-local dotPx = 9 -- tamanho do ponto (o mapa grande usa maior)
+local dotPx = 6 -- tamanho do ponto (o mapa grande usa maior); pequeno de propósito: o mapa fica limpo
 
 local function addMarker(m: Instance)
 	if not m:IsA("Vector3Value") or dots[m] then return end
@@ -197,17 +215,18 @@ local function addMarker(m: Instance)
 	d.ZIndex = 400
 	d.Parent = root
 	corner(d, 0.5)
-	stroke(d, Color3.new(1, 1, 1), 1.5, 0.05)
+	stroke(d, Color3.new(1, 1, 1), 1, 0.15)
 	local halo = Instance.new("Frame") -- anel que pulsa em volta: chama o olho para o ponto
 	halo.Name = "Halo"
 	halo.AnchorPoint = Vector2.new(0.5, 0.5)
 	halo.Position = UDim2.fromScale(0.5, 0.5)
 	halo.Size = UDim2.fromScale(2, 2)
 	halo.BackgroundTransparency = 1
+	halo.Visible = false -- só no mapa grande (layout/update ligam); no pequeno os anéis poluem
 	halo.ZIndex = 399
 	halo.Parent = d
 	corner(halo, 0.5)
-	stroke(halo, color, 1.5, 0.3)
+	stroke(halo, color, 1, 0.5)
 	dots[m] = d
 end
 
@@ -235,13 +254,13 @@ local function addAlert(a: Instance)
 	d.Name = "Alert"
 	d.AnchorPoint = Vector2.new(0.5, 0.5)
 	d.Position = toScale(a.Value)
-	d.Size = UDim2.fromOffset(dotPx * 2, dotPx * 2)
+	d.Size = UDim2.fromOffset(dotPx * 1.7, dotPx * 1.7)
 	d.BackgroundColor3 = ALERT_RED
 	d.BorderSizePixel = 0
 	d.ZIndex = 450
 	d.Parent = root
 	corner(d, 0.5)
-	stroke(d, Color3.new(1, 1, 1), 2.5, 0)
+	stroke(d, Color3.new(1, 1, 1), 1.5, 0)
 	local ring = Instance.new("Frame") -- anel que se abre a cada piscada
 	ring.Name = "Ring"
 	ring.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -251,8 +270,8 @@ local function addAlert(a: Instance)
 	ring.ZIndex = 449
 	ring.Parent = d
 	corner(ring, 0.5)
-	stroke(ring, ALERT_RED, 3, 0.2)
-	local mark = label(d, { Size = UDim2.fromScale(1, 1), Text = "!", TextSize = 12, ZIndex = 451, TextScaled = true, TextColor3 = Color3.new(1, 1, 1) })
+	stroke(ring, ALERT_RED, 2, 0.3)
+	local mark = label(d, { Size = UDim2.fromScale(1, 1), Text = "!", TextSize = 10, ZIndex = 451, TextScaled = true, TextColor3 = Color3.new(1, 1, 1) })
 	alerts[a] = { Dot = d, Ring = ring, Mark = mark }
 end
 
@@ -269,7 +288,7 @@ alertsFolder.ChildAdded:Connect(addAlert)
 alertsFolder.ChildRemoved:Connect(removeAlert)
 
 local function updateAlerts(now: number)
-	local px = dotPx * 2
+	local px = dotPx * 1.7
 	for a, x in alerts do
 		local state = a:GetAttribute("State")
 		local color, dotT, ringT, ringScale
@@ -341,13 +360,13 @@ local meDot = Instance.new("Frame")
 meDot.Name = "Dot"
 meDot.AnchorPoint = Vector2.new(0.5, 0.5)
 meDot.Position = UDim2.fromScale(0.5, 0.5)
-meDot.Size = UDim2.fromOffset(14, 14)
+meDot.Size = UDim2.fromOffset(12, 12)
 meDot.BackgroundColor3 = Color3.fromRGB(70, 215, 255)
 meDot.BorderSizePixel = 0
 meDot.ZIndex = 502
 meDot.Parent = me
 corner(meDot, 0.5)
-stroke(meDot, Color3.new(1, 1, 1), 2, 0)
+stroke(meDot, Color3.new(1, 1, 1), 1.5, 0)
 
 local pathLine = Instance.new("Frame")
 pathLine.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -377,16 +396,16 @@ landDot.ZIndex = 461
 landDot.Parent = landMark
 corner(landDot, 0.5)
 
-local title = label(panel, { Position = UDim2.fromOffset(8, 5), Size = UDim2.fromOffset(200, 16), TextSize = 11, ZIndex = 600,
-	TextXAlignment = Enum.TextXAlignment.Left, Text = "MAPA  •  [M] ampliar", TextStrokeTransparency = 0.2 })
-local north = label(panel, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 5), Size = UDim2.fromOffset(20, 16), TextSize = 12,
+local title = label(panel, { Position = UDim2.fromOffset(6, 3), Size = UDim2.fromOffset(120, 14), TextSize = 10, ZIndex = 600,
+	TextXAlignment = Enum.TextXAlignment.Left, Text = "", TextStrokeTransparency = 0.2 })
+local north = label(panel, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 3), Size = UDim2.fromOffset(16, 14), TextSize = 10,
 	ZIndex = 600, Text = "N", TextColor3 = Color3.fromRGB(255, 220, 140), TextStrokeTransparency = 0.2 })
 
 -- legenda (só no mapa grande)
 local legend = Instance.new("Frame")
 legend.Name = "Legend"
 legend.AnchorPoint = Vector2.new(0, 0)
-legend.Size = UDim2.fromOffset(190, 106)
+legend.Size = UDim2.fromOffset(176, 100)
 legend.BackgroundColor3 = Color3.fromRGB(10, 12, 22)
 legend.BackgroundTransparency = 0.25
 legend.BorderSizePixel = 0
@@ -432,32 +451,77 @@ end
 -- tamanho / posição ----------------------------------------------------------------------------------------------------------------------
 
 local bigMap = false
-local function layout()
-	local view = gui.AbsoluteSize
-	local s = bigMap and math.clamp(math.min(view.X, view.Y) * 0.82, MINI, BIG) or MINI
-	if bigMap then
-		panel.AnchorPoint = Vector2.new(0.5, 0.5)
-		panel.Position = UDim2.fromScale(0.5, 0.46)
-	elseif TOUCH then
-		panel.AnchorPoint = Vector2.new(1, 0)
-		panel.Position = UDim2.new(1, -12, 0, 64) -- toque: embaixo ficam os polegares
-	else
-		panel.AnchorPoint = Vector2.new(1, 1)
-		panel.Position = UDim2.new(1, -18, 1, -18)
-	end
-	panel.Size = UDim2.fromOffset(s, s)
-	title.Text = bigMap and "MAPA  •  [M] reduzir" or "MAPA  •  [M] ampliar"
-	-- legenda ao lado do mapa grande (some se a tela for estreita demais)
-	local rightEdge = view.X * 0.5 + s * 0.5
-	legend.Visible = bigMap and (view.X - rightEdge) > 220
-	legend.Position = UDim2.fromOffset(rightEdge + 12, view.Y * 0.46 - s * 0.5)
-	meScale.Scale = bigMap and 1.3 or 0.9
-	panel.ZIndex = bigMap and 2 or 1
-	dotPx = bigMap and 13 or 9
-	for _, d in dots do d.Size = UDim2.fromOffset(dotPx, dotPx) end
+
+-- retângulo da engrenagem (fixa, canto superior direito): no toque o mapa fica logo ao lado dela
+local function gearRect(): (Vector2?, Vector2?)
+	local sg = player.PlayerGui:FindFirstChild("SettingsButton")
+	local g = sg and sg:FindFirstChild("Gear")
+	if g and g:IsA("GuiObject") and g.AbsoluteSize.X > 0 then return g.AbsolutePosition, g.AbsoluteSize end
+	return nil, nil
 end
 
+-- posição padrão do mapa pequeno (centro, em fração da tela). PC: canto inferior direito. Toque: no topo, à esquerda da
+-- engrenagem (alinhado ao topo dela, com folga), em vez de embaixo (polegares) ou em cima dela.
+local function defaultMapFrac(vp: Vector2): Vector2
+	local w = miniSize(vp)
+	if TOUCH then
+		local gp, gs = gearRect()
+		local right, top
+		if gp and gs then
+			right, top = gp.X - 10, gp.Y
+		else
+			right, top = vp.X * 0.965 - 40, vp.Y * 0.15 - 26
+		end
+		return Vector2.new((right - w / 2) / vp.X, (top + w / 2) / vp.Y)
+	end
+	return Vector2.new((vp.X - 18 - w / 2) / vp.X, (vp.Y - 18 - w / 2) / vp.Y)
+end
+
+local function updateTitle()
+	local hint = TOUCH and "" or ("  [" .. Keybinds.Label("Map") .. "]")
+	title.Text = bigMap and ("MAPA" .. hint .. " reduzir") or (TOUCH and "" or ("MAPA" .. hint))
+	title.Visible = bigMap or not TOUCH
+end
+
+local function layout()
+	local view = gui.AbsoluteSize
+	if bigMap then
+		local s = math.clamp(math.min(view.X, view.Y) * 0.82, MINI, BIG)
+		panel.Parent = gui
+		panel.AnchorPoint = Vector2.new(0.5, 0.5)
+		panel.Position = UDim2.fromScale(0.5, 0.46)
+		panel.Size = UDim2.fromOffset(s, s)
+		-- legenda ao lado do mapa grande (some se a tela for estreita demais)
+		local rightEdge = view.X * 0.5 + s * 0.5
+		legend.Visible = (view.X - rightEdge) > 200
+		legend.Position = UDim2.fromOffset(rightEdge + 12, view.Y * 0.46 - s * 0.5)
+	else
+		local w = miniSize(view)
+		holder.Size = UDim2.fromOffset(w, w)
+		panel.Parent = holder
+		panel.AnchorPoint = Vector2.new(0.5, 0.5)
+		panel.Position = UDim2.fromScale(0.5, 0.5)
+		panel.Size = UDim2.fromScale(1, 1)
+		legend.Visible = false
+	end
+	holder.Visible = not bigMap
+	updateTitle()
+	meScale.Scale = bigMap and 1.1 or 0.7
+	panel.ZIndex = bigMap and 2 or 1
+	dotPx = bigMap and 8 or 6
+	for _, d in dots do
+		d.Size = UDim2.fromOffset(dotPx, dotPx)
+		local halo = d:FindFirstChild("Halo")
+		if halo then halo.Visible = bigMap end
+	end
+end
+
+LayoutManager.Register("Map", holder, "Mapa", function(vp)
+	return defaultMapFrac(vp)
+end)
+
 function MapUI.SetBig(on: boolean)
+	if on and LayoutManager.Editing then return end
 	bigMap = on
 	layout()
 end
@@ -487,6 +551,7 @@ local function matchShowsMap(): boolean
 end
 
 local forced = false -- testes
+local editing = false -- no editor de layout o mapa aparece (mesmo fora da partida) para poder ser movido/redimensionado
 function MapUI.ForceShow(on: boolean)
 	forced = on
 end
@@ -511,7 +576,7 @@ local function setCircle(f: Frame, center: Vector3, radius: number)
 end
 
 local function update(dt: number)
-	local shown = forced or matchShowsMap()
+	local shown = forced or editing or matchShowsMap()
 	if gui.Enabled ~= shown then
 		gui.Enabled = shown
 		if shown then
@@ -576,6 +641,7 @@ local function update(dt: number)
 	for _, d in dots do
 		local halo = d:FindFirstChild("Halo") :: Frame?
 		if halo then
+			halo.Visible = bigMap
 			halo.Size = UDim2.fromScale(grow, grow)
 			local st = halo:FindFirstChildOfClass("UIStroke")
 			if st then st.Transparency = fade end
@@ -587,13 +653,38 @@ RunService.RenderStepped:Connect(update)
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or not gui.Enabled then return end
-	if input.KeyCode == Enum.KeyCode.M then MapUI.SetBig(not bigMap) end
+	if Keybinds.Matches("Map", input) then MapUI.SetBig(not bigMap) end
 end)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 	if gui.Enabled then layout() end
 end)
 
+Keybinds.Changed:Connect(function(id)
+	if id == nil or id == "Map" then updateTitle() end
+end)
+LayoutManager.EditingChanged:Connect(function(on)
+	editing = on
+	if on then MapUI.SetBig(false) end
+	-- (o mapa só aparece na partida: no editor ele é mostrado para poder ser movido e redimensionado)
+	gui.Enabled = on or forced or matchShowsMap()
+	if gui.Enabled then
+		buildTerrain()
+		layout()
+	end
+end)
+
+-- a engrenagem nasce depois deste módulo e muda de lugar com a tela: o mapa (toque) acompanha
+task.spawn(function()
+	local sg = player:WaitForChild("PlayerGui"):WaitForChild("SettingsButton", 30)
+	local g = sg and sg:WaitForChild("Gear", 10)
+	if not g then return end
+	task.defer(LayoutManager.Reapply)
+	g:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() task.defer(LayoutManager.Reapply) end)
+	g:GetPropertyChangedSignal("AbsolutePosition"):Connect(function() task.defer(LayoutManager.Reapply) end)
+end)
+
 -- toque: tocar no mapa amplia/reduz (não há tecla M)
+
 if TOUCH then
 	local hit = Instance.new("TextButton")
 	hit.BackgroundTransparency = 1

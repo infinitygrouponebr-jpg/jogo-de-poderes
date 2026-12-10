@@ -115,8 +115,14 @@ Toggle.Name = "CrouchToggle"
 Toggle.Parent = script
 Toggle.Event:Connect(toggle)
 
+-- a tecla é a da ação "Agachar" (configurável em Configurações > Controles); sem o módulo, cai no X padrão
+local okKeys, Keybinds = pcall(function()
+	return require(plr:WaitForChild("PlayerScripts"):WaitForChild("Client", 10):WaitForChild("Keybinds", 10))
+end)
 UIS.InputBegan:Connect(function(input, typing)
-	if typing or input.KeyCode ~= CONFIG.CrouchKey then return end
+	if typing or input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+	local want = okKeys and Keybinds.Get("Crouch") or CONFIG.CrouchKey
+	if input.KeyCode ~= want then return end
 	local rift = RootPart:GetAttribute("RiftState")
 	if rift == "Sprinting" or rift == "Sliding" then return end -- (C/slide do movimento)
 	toggle()

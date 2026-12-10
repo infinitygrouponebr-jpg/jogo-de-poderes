@@ -115,6 +115,19 @@ function MatchService.CanLoot(e: any): boolean
 	return state == "Drop" and e ~= nil and e.Dropping ~= true
 end
 
+-- Participantes da partida atual (roster): o espectador (Match/EliminationService) escolhe quem acompanhar entre os vivos.
+function MatchService.IsParticipant(e: any): boolean
+	return e ~= nil and rosterByEntity[e] ~= nil
+end
+
+function MatchService.AliveParticipants(): { any }
+	local out = {}
+	for _, r in roster do
+		if r.Entity.Alive and (r.Player == nil or r.Player.Parent) then table.insert(out, r.Entity) end
+	end
+	return out
+end
+
 local function lobbyOpen(): boolean
 	return state ~= "Drop" and state ~= "InMatch"
 end

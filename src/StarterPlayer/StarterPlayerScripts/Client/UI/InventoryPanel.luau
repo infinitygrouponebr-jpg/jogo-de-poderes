@@ -14,6 +14,7 @@ local LootConfig = require(RS.Shared.Config.Loot)
 local UIKit = require(script.Parent.UIKit)
 local StateController = require(script.Parent.Parent.Controllers.StateController)
 local Settings = require(script.Parent.Parent.Settings)
+local Keybinds = require(script.Parent.Parent.Keybinds)
 local CastController = require(script.Parent.Parent.Controllers.CastController)
 local LayoutManager = require(script.Parent.LayoutManager)
 local Remotes = RS:WaitForChild("Remotes")
@@ -39,10 +40,8 @@ local openButton = make("TextButton", { Name = "OpenInventory", Size = UDim2.fro
 make("UICorner", { CornerRadius = UDim.new(0, 12) }, openButton)
 make("UIStroke", { Color = Colors.Accent, Thickness = 2 }, openButton)
 icon(openButton, "Backpack", 32, Colors.Accent, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.44) })
-if not Settings.IsTouch then
-	make("TextLabel", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2), Size = UDim2.fromOffset(20, 12), BackgroundTransparency = 1,
-		Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Colors.Muted, Text = "[B]" }, openButton)
-end
+local bagKeyLabel = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2), Size = UDim2.fromOffset(34, 12), BackgroundTransparency = 1,
+	Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Colors.Muted, Text = "[" .. Keybinds.Label("Bag") .. "]", Visible = not Settings.IsTouch }, openButton)
 -- Padrão: abaixo da barra de vida/energia (móvel pelo editor de layout)
 LayoutManager.Register("Bag", openButton, "Mochila", function(vp, s, inset)
 	if Settings.IsTouch then -- toque: logo abaixo da barra de vida (topo esquerdo)
@@ -182,7 +181,7 @@ end
 
 local function emptyTip(i: number)
 	return { Title = "Slot vazio", TitleColor = Colors.Muted, Chips = {}, Lines = {
-		{ Text = ("Tecla %s. Encontre um orbe de poder no mapa e segure F perto dele para coletar."):format(CastController.KeyLabels[i]) },
+		{ Text = ("Tecla %s. Encontre um orbe de poder no mapa e segure %s perto dele para coletar."):format(CastController.KeyLabels[i], Keybinds.Label("Loot")) },
 		{ Text = "Arraste um poder para cá para mover a tecla dele.", Color = Colors.Muted, Size = 11 },
 	} }
 end
@@ -453,12 +452,21 @@ openButton.Activated:Connect(function() InventoryPanel.Toggle() end)
 closeButton.Activated:Connect(function() InventoryPanel.Toggle(false) end)
 
 -- Tecla B: ContextActionService com prioridade alta (não depende de gameProcessed); ignora quando digitando ou editando layout
-ContextActionService:BindActionAtPriority("ToggleInventory", function(_, state)
-	if state ~= Enum.UserInputState.Begin then return Enum.ContextActionResult.Pass end
-	if UserInputService:GetFocusedTextBox() or LayoutManager.Editing then return Enum.ContextActionResult.Pass end
-	InventoryPanel.Toggle()
-	return Enum.ContextActionResult.Sink
-end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.B)
+local function bindBagKey()
+	ContextActionService:BindActionAtPriority("ToggleInventory", function(_, state)
+		if state ~= Enum.UserInputState.Begin then return Enum.ContextActionResult.Pass end
+		if UserInputService:GetFocusedTextBox() or LayoutManager.Editing then return Enum.ContextActionResult.Pass end
+		InventoryPanel.Toggle()
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.ContextActionPriority.High.Value, Keybinds.Get("Bag"))
+end
+bindBagKey()
+Keybinds.Changed:Connect(function(id)
+	if id == nil or id == "Bag" then
+		bindBagKey()
+		bagKeyLabel.Text = "[" .. Keybinds.Label("Bag") .. "]"
+	end
+end)
 
 StateController.Changed:Connect(function()
 	if gui.Enabled then InventoryPanel.Refresh() end

@@ -1,6 +1,8 @@
 -- Posição de todos os elementos móveis do HUD + modo de edição (arrastar). Posições são frações da tela (centro do
 -- elemento), então funcionam em qualquer resolução. O botão de engrenagem NÃO é registrado (fixo).
 -- Também move o botão de pulo do Roblox (TouchGui) quando existir.
+-- Tamanho: cada elemento (menos o pulo do Roblox) pode ser aumentado/diminuído no editor arrastando o canto ◢ (Settings.LayoutScale,
+-- multiplicador de 0,5 a 2). Vale por um UIScale no próprio elemento (o "PressScale" dos botões de toque, quando existe).
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
@@ -15,6 +17,7 @@ local make, Colors = UIKit.make, UIKit.Colors
 
 local player = Players.LocalPlayer
 local MIN_F, MAX_F = 0.04, 0.96
+local MIN_SCALE, MAX_SCALE = 0.5, 2
 
 local LayoutManager = { Editing = false, EditingChanged = Signal.new() }
 local items: { [string]: any } = {}
@@ -60,6 +63,16 @@ local function apply(item)
 	obj.AnchorPoint = Vector2.new(0.5, 0.5)
 	local f = currentFrac(item)
 	obj.Position = UDim2.fromScale(f.X, f.Y)
+	-- tamanho escolhido pelo jogador
+	local us = Settings.LayoutScale[item.id] or 1
+	obj:SetAttribute("UserScale", us) -- (TouchStyle.Press encolhe a partir deste valor)
+	local sc = obj:FindFirstChild("PressScale") or obj:FindFirstChild("LayoutScale")
+	if not sc and us ~= 1 then
+		sc = Instance.new("UIScale")
+		sc.Name = "LayoutScale"
+		sc.Parent = obj
+	end
+	if sc then (sc :: UIScale).Scale = us end
 end
 
 -- id, objeto, rótulo, padrão: function(tamanhoDaTela, escalaDaGui, inset) -> Vector2 (frações)
@@ -71,6 +84,19 @@ function LayoutManager.Register(id: string, obj: GuiObject, label: string, defau
 	if g then
 		g:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() apply(item) end)
 	end
+end
+
+function LayoutManager.GetScale(id: string): number
+	return Settings.LayoutScale[id] or 1
+end
+
+function LayoutManager.SetScale(id: string, scale: number)
+	local item = items[id]
+	if not item or item.external then return end
+	scale = math.clamp(scale, MIN_SCALE, MAX_SCALE)
+	Settings.LayoutScale[id] = if math.abs(scale - 1) < 0.02 then nil else scale
+	apply(item)
+	Settings.LayoutChanged:Fire()
 end
 
 function LayoutManager.Set(id: string, frac: Vector2)
@@ -91,6 +117,7 @@ end
 
 function LayoutManager.Reset()
 	table.clear(Settings.Layout)
+	table.clear(Settings.LayoutScale)
 	for _, item in items do apply(item) end
 	Settings.LayoutChanged:Fire()
 end
@@ -134,6 +161,8 @@ end)
 local editorGui: ScreenGui? = nil
 local syncConn: RBXScriptConnection? = nil
 local dragging: any = nil
+local resizing: any = nil
+local grips: { [string]: GuiObject } = {}
 
 local function buildEditor()
 	local g = make("ScreenGui", { Name = "LayoutEditor", ResetOnSpawn = false, DisplayOrder = 60, IgnoreGuiInset = true }, player.PlayerGui)
@@ -145,7 +174,7 @@ local function buildEditor()
 	make("UIScale", { Scale = 0.85 }, bar)
 	make("ImageLabel", { BackgroundTransparency = 1, Image = Icons.Get("Wheel"), ImageColor3 = Colors.Accent, Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(30, 30), ZIndex = 101 }, bar)
 	make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(44, 0), Size = UDim2.fromOffset(190, 46), Font = Enum.Font.GothamBold, TextSize = 14,
-		TextColor3 = Colors.Text, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Text = "Arraste os botões para onde quiser", ZIndex = 101 }, bar)
+		TextColor3 = Colors.Text, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Text = "Arraste para mover  •  arraste o canto ◢ para mudar o tamanho", ZIndex = 101 }, bar)
 
 	local function barButton(text: string, iconKey: string, x: number, color: Color3)
 		local b = make("TextButton", { Position = UDim2.fromOffset(x, 5), Size = UDim2.fromOffset(100, 36), BackgroundColor3 = color, Font = Enum.Font.GothamBold, TextSize = 13,
@@ -173,6 +202,22 @@ function makeHandle(item)
 			dragging = { id = item.id, input = input, start = input.Position, startFrac = currentFrac(item) }
 		end
 	end)
+	-- canto ◢ para mudar o tamanho (fica ao lado do quadro, não dentro dele, para o arrasto de mover não disputar o toque)
+	if not item.external then
+		local g = make("TextButton", { Name = "Grip_" .. item.id, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = Colors.Accent,
+			BorderSizePixel = 0, Text = "◢", TextSize = 16, Font = Enum.Font.GothamBold, TextColor3 = Color3.fromRGB(20, 20, 28), AutoButtonColor = false, Active = true, ZIndex = 80 }, editorGui)
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, g)
+		make("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1.5, Transparency = 0.3 }, g)
+		g.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = nil
+				local sz = h.AbsoluteSize
+				resizing = { id = item.id, input = input, start = input.Position, startScale = LayoutManager.GetScale(item.id),
+					diag = math.max(math.sqrt(sz.X * sz.X + sz.Y * sz.Y), 24) }
+			end
+		end)
+		grips[item.id] = g
+	end
 	return h
 end
 
@@ -204,13 +249,21 @@ function LayoutManager.SetEditing(on: boolean)
 					h.Size = UDim2.fromOffset(s.X, s.Y)
 					h.ZIndex = 50 + math.clamp(math.floor(300000 / math.max(s.X * s.Y, 1)), 0, 40) -- menores ficam por cima
 					h.Visible = true
+					local g = grips[id]
+					if g then
+						g.Position = UDim2.fromOffset(p.X + inset.X + s.X, p.Y + inset.Y + s.Y)
+						g.ZIndex = h.ZIndex + 10
+						g.Visible = true
+					end
 				else
 					h.Visible = false
+					if grips[id] then grips[id].Visible = false end
 				end
 			end
 		end)
 	else
-		dragging = nil
+		dragging, resizing = nil, nil
+		table.clear(grips)
 		if syncConn then syncConn:Disconnect() syncConn = nil end
 		table.clear(handles)
 		if editorGui then editorGui:Destroy() editorGui = nil end
@@ -219,6 +272,16 @@ function LayoutManager.SetEditing(on: boolean)
 end
 
 UserInputService.InputChanged:Connect(function(input)
+	if resizing and editorGui then
+		local isMove = input == resizing.input
+			or (input.UserInputType == Enum.UserInputType.MouseMovement and resizing.input.UserInputType == Enum.UserInputType.MouseButton1)
+		if isMove then
+			local d = input.Position - resizing.start
+			local along = (d.X + d.Y) / math.sqrt(2) -- quanto o canto andou na diagonal
+			LayoutManager.SetScale(resizing.id, resizing.startScale * (1 + 2 * along / resizing.diag))
+		end
+		return
+	end
 	if not dragging or not editorGui then return end
 	local isMove = input == dragging.input
 		or (input.UserInputType == Enum.UserInputType.MouseMovement and dragging.input.UserInputType == Enum.UserInputType.MouseButton1)
@@ -229,6 +292,9 @@ UserInputService.InputChanged:Connect(function(input)
 end)
 
 UserInputService.InputEnded:Connect(function(input)
+	if resizing and (input == resizing.input or input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+		resizing = nil
+	end
 	if dragging and (input == dragging.input or input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
 		dragging = nil
 	end

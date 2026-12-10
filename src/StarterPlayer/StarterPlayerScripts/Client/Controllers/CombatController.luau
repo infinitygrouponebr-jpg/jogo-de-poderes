@@ -8,6 +8,7 @@ local RS = game:GetService("ReplicatedStorage")
 
 local Melee = require(RS.Shared.Config.Melee)
 local Settings = require(script.Parent.Parent.Settings)
+local Keybinds = require(script.Parent.Parent.Keybinds)
 local Remotes = RS:WaitForChild("Remotes")
 local MeleeRemote = Remotes:WaitForChild("Melee")
 local BlockRemote = Remotes:WaitForChild("Block")
@@ -204,7 +205,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 				CombatController.Heavy()
 			end
 		end)
-	elseif input.UserInputType == Enum.UserInputType.MouseButton2 or input.KeyCode == Enum.KeyCode.F then
+	elseif input.UserInputType == Enum.UserInputType.MouseButton2 or Keybinds.Matches("Block", input) then
 		blockKeys += 1
 		CombatController.SetBlocking(true)
 	end
@@ -215,7 +216,9 @@ UserInputService.InputEnded:Connect(function(input)
 			mouseHeld = false
 			CombatController.Attack()
 		end
-	elseif input.UserInputType == Enum.UserInputType.MouseButton2 or input.KeyCode == Enum.KeyCode.F then
+	elseif input.UserInputType == Enum.UserInputType.MouseButton2 or input.UserInputType == Enum.UserInputType.Keyboard then
+		-- (a tecla pode ter sido trocada com a defesa segurada: soltar qualquer tecla que não seja a de defesa não conta)
+		if input.UserInputType == Enum.UserInputType.Keyboard and not Keybinds.Matches("Block", input) then return end
 		blockKeys = math.max(0, blockKeys - 1)
 		if blockKeys == 0 then CombatController.SetBlocking(false) end
 	end

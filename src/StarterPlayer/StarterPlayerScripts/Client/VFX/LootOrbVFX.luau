@@ -19,6 +19,7 @@ local RS = game:GetService("ReplicatedStorage")
 local K = require(script.Parent.VFXKit)
 local P = K.preset
 local PowerRegistry = require(RS.Shared.Config.PowerRegistry)
+local Icons = require(RS.Shared.Config.Icons)
 local Settings = require(script.Parent.Parent.Settings)
 
 local LootOrbVFX = {}
@@ -28,6 +29,10 @@ local NAME_FULL_DIST = 15   -- e fica 100% visível daqui para perto
 local SLEEP_DIST = 130      -- além disto o VFX da orbe dorme (sem partículas)
 local BOB_HEIGHT = 0.42
 local BOB_SPEED = 1.5
+local BODY_SCALE = 1.35        -- o corpo da orbe é maior que o desenhado nos estilos (lê melhor no chão)
+local BEACON_HEIGHT = 70       -- coluna de luz: enxerga-se a orbe por cima de prédios e de longe
+local BEACON_FAR = 420         -- além disto a coluna some (fade nos últimos 120 studs)
+local ICON_MAX_DIST = 220      -- ícone do poder flutuando acima da orbe (só os PODERES têm; o cristal de energia é outro)
 
 local VP = Enum.ParticleOrientation.VelocityPerpendicular
 local VPar = Enum.ParticleOrientation.VelocityParallel
@@ -238,6 +243,48 @@ local function build(model: Model, base: BasePart)
 	end
 	local ok, err = pcall(style.Build, v, low)
 	if not ok then warn("[LootOrbVFX] " .. tostring(powerId) .. ": " .. tostring(err)) end
+	for part, sz in v.sizes do
+		local bigger = sz * BODY_SCALE
+		part.Size = bigger
+		v.sizes[part] = bigger
+	end
+
+	-- Destaque no chão (para a orbe de poder não se confundir com cristais, brilhos e decoração do mapa): coluna de luz na cor do
+	-- poder, disco pulsando no chão e o ícone do poder flutuando. Só apresentação; some junto com a orbe.
+	local groundY = base.Position.Y - 3 -- (o servidor põe o ponto de coleta 3 studs acima do chão)
+	local col = style.Color
+	local function beaconPart(shape: Enum.PartType, size: Vector3, transparency: number, color: Color3): Part
+		local b = newPart(folder, shape, 1, color, Enum.Material.Neon, transparency)
+		b.Size = size
+		b.Shape = shape
+		return b
+	end
+	local core = beaconPart(Enum.PartType.Cylinder, Vector3.new(BEACON_HEIGHT, 0.45, 0.45), 0.35, col:Lerp(Color3.new(1, 1, 1), 0.45))
+	local sleeve = beaconPart(Enum.PartType.Cylinder, Vector3.new(BEACON_HEIGHT, 2.1, 2.1), 0.8, col)
+	local disc = beaconPart(Enum.PartType.Cylinder, Vector3.new(0.15, 9, 9), 0.55, col)
+	local up = CFrame.new(base.Position.X, groundY + BEACON_HEIGHT / 2, base.Position.Z) * CFrame.Angles(0, 0, math.pi / 2)
+	core.CFrame, sleeve.CFrame = up, up
+	disc.CFrame = CFrame.new(base.Position.X, groundY + 0.12, base.Position.Z) * CFrame.Angles(0, 0, math.pi / 2)
+	v.beacon = { { part = core, base = 0.35 }, { part = sleeve, base = 0.8 }, { part = disc, base = 0.55 } }
+	v.disc = disc
+	v.groundY = groundY
+	if type(powerId) == "string" then
+		local iconGui = Instance.new("BillboardGui")
+		iconGui.Name = "PowerIcon"
+		iconGui.Size = UDim2.fromOffset(42, 42)
+		iconGui.StudsOffset = Vector3.new(0, 4.6, 0)
+		iconGui.AlwaysOnTop = false
+		iconGui.LightInfluence = 0
+		iconGui.MaxDistance = ICON_MAX_DIST
+		iconGui.Adornee = root
+		local img = Instance.new("ImageLabel")
+		img.Size = UDim2.fromScale(1, 1)
+		img.BackgroundTransparency = 1
+		img.Image = Icons.ForPower(powerId)
+		img.ImageColor3 = col:Lerp(Color3.new(1, 1, 1), 0.25)
+		img.Parent = iconGui
+		iconGui.Parent = root
+	end
 
 	-- nome do poder acima da orbe: invisível ao longe, aparece (fade) ao chegar perto
 	local gui = Instance.new("BillboardGui")
@@ -335,6 +382,18 @@ local function update(dt: number)
 		local d = ref and (center - ref).Magnitude or math.huge
 		local awake = d < SLEEP_DIST
 		if awake ~= v.awake then setAwake(v, awake) end
+
+		-- coluna de luz e disco no chão: valem de longe (fade perto do limite) e pulsam devagar
+		if v.beacon then
+			local a = math.clamp((BEACON_FAR - d) / 120, 0, 1)
+			for _, b in v.beacon do
+				b.part.Transparency = a > 0.01 and (b.base + (1 - b.base) * (1 - a)) or 1
+			end
+			if a > 0.01 and v.disc then
+				local r = 9 * (1 + 0.12 * math.sin(t * 2.2 + v.phase))
+				v.disc.Size = Vector3.new(0.15, r, r)
+			end
+		end
 		if not awake then continue end
 
 		local bob = math.sin(t * BOB_SPEED + v.phase) * BOB_HEIGHT

@@ -1,5 +1,6 @@
 -- Engrenagem fixa (canto superior direito) + painel de configurações com abas: Áudio, Gráficos, Controles.
--- Controles: editor de layout (mover os botões do HUD, inclusive o de pulo do Roblox) e restaurar padrão.
+-- Controles: editor de layout (mover e redimensionar os botões do HUD, inclusive o mapa; mover o pulo do Roblox), restaurar padrão
+-- e, no PC, a troca das teclas (dash, agachar, poderes, defender, coletar, mapa, mochila...: Client.Keybinds).
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local RS = game:GetService("ReplicatedStorage")
@@ -8,6 +9,8 @@ local Icons = require(RS.Shared.Config.Icons)
 local UIKit = require(script.Parent.UIKit)
 local Settings = require(script.Parent.Parent.Settings)
 local LayoutManager = require(script.Parent.LayoutManager)
+local Keybinds = require(script.Parent.Parent.Keybinds)
+local ContextActionService = game:GetService("ContextActionService")
 local make, Colors = UIKit.make, UIKit.Colors
 
 local player = Players.LocalPlayer
@@ -27,7 +30,7 @@ make("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromS
 local gui = UIKit.screenGui(player, "SettingsPanel", 13, 600, 480, 0.5, 1.2)
 gui.Enabled = false
 
-local panel = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(520, 380),
+local panel = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(520, 420),
 	BackgroundColor3 = Colors.PanelDark, BorderSizePixel = 0 }, gui)
 make("UICorner", { CornerRadius = UDim.new(0, 14) }, panel)
 make("UIStroke", { Color = Colors.Accent, Thickness = 2 }, panel)
@@ -204,7 +207,82 @@ do
 
 	make("TextLabel", { LayoutOrder = 3, Size = UDim2.new(1, -8, 0, 64), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = Colors.Muted,
 		TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
-		Text = "No modo de edição, arraste qualquer botão (poderes, vida, mochila, botão de pulo do Roblox, etc.) para onde preferir. Só a engrenagem é fixa. As posições valem enquanto você estiver no jogo." }, ctrlPage)
+		Text = "No modo de edição, arraste qualquer botão (poderes, vida, mochila, mapa, botão de pulo do Roblox, etc.) para onde preferir e arraste o canto ◢ para mudar o tamanho. Só a engrenagem é fixa. As posições e tamanhos valem enquanto você estiver no jogo." }, ctrlPage)
+
+	-- Teclas (só no PC) -------------------------------------------------------------------------------------------------
+	if Keybinds.Available() then
+		make("TextLabel", { LayoutOrder = 10, Size = UDim2.new(1, -8, 0, 40), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = Colors.Accent,
+			TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
+			Text = "TECLAS  —  clique na tecla de uma ação e aperte a nova (Esc cancela). Se a tecla já era de outra ação, as duas trocam de lugar." }, ctrlPage)
+		local status = make("TextLabel", { LayoutOrder = 11, Size = UDim2.new(1, -8, 0, 18), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 12,
+			TextColor3 = Colors.Muted, TextXAlignment = Enum.TextXAlignment.Left, Text = "" }, ctrlPage)
+		local keyButtons: { [string]: TextButton } = {}
+		local listening: string? = nil
+
+		local function showKeys()
+			for id, b in keyButtons do
+				b.Text = id == listening and "Aperte uma tecla…" or Keybinds.Label(id)
+				b.BackgroundColor3 = id == listening and Color3.fromRGB(110, 90, 30) or Color3.fromRGB(50, 50, 70)
+			end
+		end
+
+		local function stopListening()
+			listening = nil
+			ContextActionService:UnbindAction("KeybindCapture")
+			showKeys()
+		end
+
+		local function startListening(id: string)
+			if listening == id then stopListening() return end
+			listening = id
+			status.Text = ""
+			-- prioridade acima de tudo e Sink: a tecla apertada aqui não dispara poder, golpe, etc.
+			ContextActionService:BindActionAtPriority("KeybindCapture", function(_, state, input)
+				if state ~= Enum.UserInputState.Begin then return Enum.ContextActionResult.Sink end
+				local target = listening
+				if not target then return Enum.ContextActionResult.Pass end
+				if input.KeyCode == Enum.KeyCode.Escape then
+					stopListening()
+					return Enum.ContextActionResult.Sink
+				end
+				local ok, msg = Keybinds.Set(target, input.KeyCode)
+				if ok then
+					status.Text = msg or ""
+					stopListening()
+				else
+					status.Text = ("Não dá para usar %s: %s."):format(Keybinds.KeyName(input.KeyCode), msg or "tecla inválida")
+				end
+				return Enum.ContextActionResult.Sink
+			end, false, Enum.ContextActionPriority.High.Value + 1000, Enum.UserInputType.Keyboard)
+			showKeys()
+		end
+
+		for i, a in Keybinds.Actions do
+			local kr = row(ctrlPage, 11 + i, 40)
+			make("TextLabel", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0), Size = UDim2.fromOffset(200, 24), BackgroundTransparency = 1,
+				Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = Colors.Text, TextXAlignment = Enum.TextXAlignment.Left, Text = a.Label }, kr)
+			local b = pill(kr, "", -8, 140)
+			keyButtons[a.Id] = b
+			b.Activated:Connect(function() startListening(a.Id) end)
+		end
+
+		local rk = row(ctrlPage, 40, 52)
+		rowLabel(rk, "Teclas padrão", "Rebirth")
+		local resetKeys = pill(rk, "Restaurar", -8, 130)
+		resetKeys.BackgroundColor3 = Color3.fromRGB(100, 70, 40)
+		resetKeys.Activated:Connect(function()
+			stopListening()
+			Keybinds.Reset()
+			status.Text = "Teclas restauradas."
+		end)
+
+		table.insert(refreshers, showKeys)
+		Keybinds.Changed:Connect(showKeys)
+		-- fechar o painel cancela a captura
+		gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+			if not gui.Enabled and listening then stopListening() end
+		end)
+	end
 end
 
 local function refresh()
@@ -240,6 +318,35 @@ end)
 player:GetAttributeChangedSignal("UIEditLayout"):Connect(function()
 	SettingsPanel.Toggle(false)
 	LayoutManager.SetEditing(player:GetAttribute("UIEditLayout") == true)
+end)
+
+-- (mais ganchos de teste local: "Poder1=V" / "reset" para teclas; "Slot1=1.5" / "reset" para o tamanho no layout)
+player:GetAttributeChangedSignal("UIKeys"):Connect(function()
+	local v = player:GetAttribute("UIKeys")
+	if type(v) ~= "string" then return end
+	if v == "reset" then
+		Keybinds.Reset()
+		player:SetAttribute("UIKeysResult", "reset")
+		return
+	end
+	local id, key = v:match("^(%w+)=(%w+)$")
+	local code = key and (Enum.KeyCode :: any)[key]
+	if not id or not code then
+		player:SetAttribute("UIKeysResult", "fail:formato")
+		return
+	end
+	local ok, msg = Keybinds.Set(id, code)
+	player:SetAttribute("UIKeysResult", (ok and "ok:" or "fail:") .. (msg or ""))
+end)
+player:GetAttributeChangedSignal("UIScale"):Connect(function()
+	local v = player:GetAttribute("UIScale")
+	if type(v) ~= "string" then return end
+	if v == "reset" then
+		LayoutManager.Reset()
+		return
+	end
+	local id, n = v:match("^(%w+)=([%d%.]+)$")
+	if id and n then LayoutManager.SetScale(id, tonumber(n) :: number) end
 end)
 
 selectTab("Audio")

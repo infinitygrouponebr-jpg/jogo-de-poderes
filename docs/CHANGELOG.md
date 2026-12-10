@@ -1,5 +1,30 @@
 # Histórico de mudanças
 
+## 2026-12-11 (orbes visíveis, eliminação/espectador, mapa, teclas, layout)
+- **Orbes de poder mais fáceis de achar** (`VFX/LootOrbVFX`): corpo 1,35x maior, coluna de luz (núcleo + manga neon) e disco pulsante
+  na cor do poder, ícone do poder (`Icons.ForPower`) flutuando sobre o orbe e fade da coluna por distância. Conferido em Play: 32 orbes
+  com 96 cilindros e 32 ícones. **Não vi o resultado na tela** (a captura do Studio sai preta aqui).
+- **Eliminação** (`Server/Match/EliminationService`, `Client/Controllers/SpectateController`): o corpo agora cai (ragdoll: `NumberValue
+  "Ragdoll"` no personagem; antes ficava duro em pé por `BreakJointsOnDeath=false`; vale para bots). Quem morre vê "Eliminado por X com
+  <poder>" (ou "pelo gás/queda/meteoro") e escolhe **Assistir** ou **Sair da partida**. Espectador com ◀ ▶ (ou setas), "Voltar a X";
+  se o alvo morre, passa para quem o eliminou ou o próximo vivo. Servidor move `Player.ReplicationFocus` (StreamingEnabled). Bots entram
+  na lista como qualquer jogador. Remotes novos: `Spectate`, `LeaveMatch`, `SpectateState`.
+- **Sair da partida / lobby:** `Shared/Config/Lobby` (`PlaceId = nil`, `TeleportCooldown`). Com `PlaceId` definido o botão teleporta
+  para o lugar do lobby; **sem lobby (hoje)** o jogador só sai do espectador e espera a próxima partida (banner "Assistir de novo").
+- **Mapa (M):** menos poluído (pontos de orbe 6/8 px, halo só no mapa grande, alertas e indicador do jogador menores, título menor).
+  Celular/tablet: mapa no canto superior, à esquerda da engrenagem (alinhado ao topo dela, 10 px de folga), 110–170 px; PC: canto
+  inferior direito, 150–230 px.
+- **Controles > Teclas (só PC):** trocar Poder 1-3, Esquiva, Agachar, Correr, Gancho, Bloquear, Coletar, Mapa e Mochila
+  (`Client/Keybinds`; troca de lugar se a tecla já é de outra ação; reservadas: Esc, WASD, Espaço, Tab, Enter, setas...). `LootKey`
+  ajusta a tecla dos prompts de coleta no cliente; `LXSTRZG_Movement/Input` religa Correr/Esquiva/Agachar/Gancho; HUD mostra as teclas.
+  Não persiste entre sessões (como as posições do layout).
+- **Editor de layout:** o mapa agora também se move, e cada item tem uma alça ◢ para mudar o tamanho (0,5x–2x).
+- **Testes:** `EliminationTests` 25/25 (via Script temporário no jogo real, ver cabeçalho do arquivo); verificação do cliente por
+  atributos-gancho 15/15 (esquiva C→V, agachar troca com Poder 1, W recusado, mochila, gancho, reset, escala 1,5x/2x do slot e do
+  mapa); troca da tecla de coleta: 66/66 prompts F→T e de volta. Console sem erros. **Não testado:** aparência na tela (orbes,
+  mapa, cartões), posição padrão do mapa em celular (só pela fórmula), arrastar a alça com o mouse, captura de tecla por clique real,
+  teleporte real do lobby, suítes antigas (Combat/Bots/Loot/Match) não foram rodadas de novo.
+
 ## 2026-12-10 (log de partida, coleta na queda, análise do mapa)
 - **Bug: quem pousava primeiro não conseguia coletar nada.** O estado `Drop` só termina quando o ÚLTIMO participante (inclusive bots)
   pousa ou o tempo acaba, e coletar só valia em `InMatch`. Agora `MatchService.CanLoot(e)` libera a coleta (orbes, cristais, cartas) para

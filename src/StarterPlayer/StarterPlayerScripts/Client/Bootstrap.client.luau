@@ -32,6 +32,7 @@ local Controllers = script.Parent.Controllers
 require(Controllers.StateController)
 require(Controllers.MotionController)
 require(Controllers.CastController)
+require(Controllers.LootKey)
 require(Controllers.CombatController)
 require(Controllers.HitReactions)
 require(Controllers.LaunchAnimation)

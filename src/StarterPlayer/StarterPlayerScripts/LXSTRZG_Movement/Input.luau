@@ -29,6 +29,21 @@ local UserInputService = game:GetService("UserInputService")
 
 local Signal = require(ReplicatedStorage:WaitForChild("LXSTRZG_Movement"):WaitForChild("Signal"))
 
+-- teclas trocáveis do jogo (Client.Keybinds, Configurações > Controles). Sem o módulo (testes isolados) valem os padrões.
+local function loadKeybinds()
+	local ok, mod = pcall(function()
+		local ps = game:GetService("Players").LocalPlayer:WaitForChild("PlayerScripts", 10)
+		local client = ps and ps:WaitForChild("Client", 10)
+		local m = client and client:WaitForChild("Keybinds", 10)
+		return m and require(m) or nil
+	end)
+	return ok and mod or nil
+end
+local Keybinds = loadKeybinds()
+local function keyOf(id: string, default: Enum.KeyCode): Enum.KeyCode
+	return Keybinds and Keybinds.Get(id) or default
+end
+
 local TOUCH_HYSTERESIS = 0.1 -- a touch run stops below touchRunStick minus this, so a stick held at the edge doesn't flicker
 local JUMP_GAP = 0.12 -- JumpRequests closer together than this are one held press
 
@@ -55,6 +70,21 @@ function Input.new(config)
 	self.counts = { jump = 0, dodge = 0, crouch = 0, hook = 0 }
 	self.lastJumpRequest = -math.huge
 	self.locked = false
+	self:_bindKeys()
+	if Keybinds then
+		self.keybindsConnection = Keybinds.Changed:Connect(function() self:_bindKeys() end)
+	end
+	self.jumpConnection = UserInputService.JumpRequest:Connect(function()
+		self:_onJumpRequest()
+	end)
+	self.focusConnection = UserInputService.WindowFocusReleased:Connect(function()
+		self:focusLost()
+	end)
+	return self
+end
+
+-- liga (ou religa, quando o jogador troca uma tecla) as ações do teclado e do controle
+function Input:_bindKeys()
 	ContextActionService:BindAction("MovementRun", function(_, inputState, inputObject)
 		if inputObject.KeyCode == Enum.KeyCode.ButtonL3 then
 			if inputState == Enum.UserInputState.Begin and not self.locked then
@@ -66,13 +96,13 @@ function Input.new(config)
 			self.runHeld = false
 		end
 		return Enum.ContextActionResult.Pass
-	end, false, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3)
+	end, false, keyOf("Run", Enum.KeyCode.LeftShift), Enum.KeyCode.ButtonL3)
 	ContextActionService:BindAction("MovementDodge", function(_, inputState)
 		if inputState == Enum.UserInputState.Begin and not self.locked then
 			self:press("dodge")
 		end
 		return Enum.ContextActionResult.Pass
-	end, false, Enum.KeyCode.C, Enum.KeyCode.ButtonB) -- jogo: Q/E/R são poderes
+	end, false, keyOf("Dodge", Enum.KeyCode.C), Enum.KeyCode.ButtonB) -- jogo: Q/E/R são poderes
 	ContextActionService:BindAction("MovementCrouch", function(_, inputState)
 		if inputState == Enum.UserInputState.Begin and not self.locked then
 			self:crouchButton(true)
@@ -80,7 +110,7 @@ function Input.new(config)
 			self:crouchButton(false)
 		end
 		return Enum.ContextActionResult.Pass
-	end, false, Enum.KeyCode.X, Enum.KeyCode.ButtonR3)
+	end, false, keyOf("Crouch", Enum.KeyCode.X), Enum.KeyCode.ButtonR3)
 	ContextActionService:BindAction("MovementHook", function(_, inputState, inputObject)
 		local mouse = inputObject ~= nil and inputObject.UserInputType == Enum.UserInputType.MouseButton2
 		if inputState == Enum.UserInputState.Begin and not self.locked then
@@ -97,14 +127,7 @@ function Input.new(config)
 			end
 		end
 		return Enum.ContextActionResult.Pass
-	end, false, Enum.KeyCode.G, Enum.KeyCode.ButtonL1) -- jogo: M2 = golpe pesado, R = poder
-	self.jumpConnection = UserInputService.JumpRequest:Connect(function()
-		self:_onJumpRequest()
-	end)
-	self.focusConnection = UserInputService.WindowFocusReleased:Connect(function()
-		self:focusLost()
-	end)
-	return self
+	end, false, keyOf("Hook", Enum.KeyCode.G), Enum.KeyCode.ButtonL1) -- jogo: M2 = golpe pesado, R = poder
 end
 
 -- the hook held (true: a line fires and holds) or let go (false: the release, once); `touch`: from the touch Hook
@@ -287,6 +310,7 @@ function Input:destroy()
 	ContextActionService:UnbindAction("MovementDodge")
 	ContextActionService:UnbindAction("MovementCrouch")
 	ContextActionService:UnbindAction("MovementHook")
+	if self.keybindsConnection then self.keybindsConnection.Disconnect() end
 	self.jumpConnection:Disconnect()
 	self.focusConnection:Disconnect()
 	self.Jumped:DisconnectAll()

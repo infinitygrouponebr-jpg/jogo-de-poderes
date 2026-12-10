@@ -21,6 +21,9 @@ local NAMES = {
 	"ApplyMotion",    -- S→C (dash / knockback do próprio jogador)
 	"MatchState",     -- S→C (estado da partida)
 	"DropControl",    -- S→C (inicia/termina o planeio da queda)
+	"Spectate",       -- C→S (ação: "Killer" | "Next" | "Prev" | "Stop"): quem foi eliminado escolhe quem assistir
+	"LeaveMatch",     -- C→S (sem argumentos): eliminado sai da partida (lobby, quando existir)
+	"SpectateState",  -- S→C (tabela: fase, quem eliminou, quem está sendo assistido...)
 }
 
 local Remotes = {}

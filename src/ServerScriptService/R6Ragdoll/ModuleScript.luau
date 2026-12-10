@@ -66,6 +66,7 @@ function module:Setup(char: Model)
 end
 
 function module:Ragdoll(char: Model,Force)
+	Force = Force or 0 -- (o caminho dos jogadores chama sem força: sem isto o impulso final dava erro)
 	char.Humanoid:ChangeState(Enum.HumanoidStateType.Physics)
 	char.Humanoid.AutoRotate = false
 	for _, v in ipairs(char.RagdollConstraints.Motors:GetChildren()) do
@@ -82,6 +83,8 @@ function module:Ragdoll(char: Model,Force)
 end
 
 function module:Unragdoll(char: Model)
+	-- (o corpo pode estar sendo destruído: o "Ragdoll" sai junto e o Humanoid já não existe)
+	if not char.Parent or not char:FindFirstChild("Humanoid") or not char:FindFirstChild("RagdollConstraints") then return end
 	for i = 1,4 do
 		char.Humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
 		task.wait()

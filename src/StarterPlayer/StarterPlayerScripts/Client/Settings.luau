@@ -14,6 +14,7 @@ local Settings = {
 	MusicVolume = 0.5,
 	MusicTrackId = "", -- coloque aqui o id da música de fundo (rbxassetid://...)
 	Layout = {}, -- posições personalizadas do HUD: id -> Vector2 (fração da tela, centro do elemento)
+	LayoutScale = {}, -- tamanhos personalizados do HUD: id -> multiplicador (0,5 a 2; ausente = 1)
 	Changed = Signal.new(),
 	LayoutChanged = Signal.new(),
 }
