@@ -1,9 +1,11 @@
 # Histórico de mudanças
 
-## 2026-12-17 (arte da carta de Vitalidade)
-- **Só a carta de Vitalidade tem arte**: a imagem enviada pelo usuário (`assets/card-art/art/Vitality.png`, id em `Icons.cardArt`). Na carta do chão a arte
-  aparece inteira num quadrado no topo, com o nome e a raridade embaixo. As outras 6 cartas seguem com o ícone do atributo e o nome (provisório) até
-  chegarem as artes. Conferido no Play: a carta monta o `ImageLabel` 228x228 e o asset carrega (`PreloadAsync` = Success). Não visto na tela.
+## 2026-12-17 (artes das 7 cartas)
+- **As 7 cartas de atributo têm arte** (imagens enviadas pelo usuário em `assets/card-art/art/`) e agora saem como **carta de verdade**: `tools/make_card_frames.py`
+  monta moldura com cantos cortados, plaquinha "ATRIBUTO", arte, faixa com o nome e plaquinha do atributo (`assets/card-art/cards/*.png`, 768x1052).
+  A raridade continua só na cor da aura (a imagem não a mostra). A carta no chão mostra a imagem inteira, sem fundo nem contorno (`CardDropVFX`);
+  ids em `Icons.cardArt`. Conferido no Play: as 7 cartas montam a imagem 260x360 e os 7 assets carregam (`PreloadAsync` = Success).
+  Não visto na tela.
 
 ## 2026-12-16 (cartas físicas)
 - **As cartas saem da caixa e caem no chão** (`docs/CAIXAS.md`, "Cartas no chão"): ao abrir a caixa, cada carta sorteada salta em arco e cai em

@@ -63,7 +63,7 @@ local function label(parent: Instance, text: string, size: UDim2, pos: UDim2, an
 	return t
 end
 
--- uma face da carta (SurfaceGui 260 x 360). Frente: a arte (ou o provisório com ícone + nome); verso: moldura lisa com o ícone do atributo.
+-- uma face da carta (SurfaceGui 260 x 360). Frente: a carta pronta (ou o provisório com ícone + nome); verso: moldura lisa com o ícone do atributo.
 local function buildFace(part: Part, face: Enum.NormalId, front: boolean, cardId: string, rarity: string)
 	local def = CardsConfig.Cards[cardId]
 	local color = colorOf(rarity)
@@ -74,6 +74,17 @@ local function buildFace(part: Part, face: Enum.NormalId, front: boolean, cardId
 	sg.LightInfluence = 0
 	sg.Brightness = 1.3
 	sg.Parent = part
+	-- carta com imagem própria: ela já traz moldura, nome e atributo (cantos cortados transparentes), então sem fundo nem contorno
+	local art = front and Icons.CardArt(cardId) or ""
+	if art ~= "" then
+		local img = Instance.new("ImageLabel")
+		img.Size = UDim2.fromScale(1, 1)
+		img.BackgroundTransparency = 1
+		img.Image = art
+		img.ScaleType = Enum.ScaleType.Stretch
+		img.Parent = sg
+		return
+	end
 	local bg = Instance.new("Frame")
 	bg.Size = UDim2.fromScale(1, 1)
 	bg.BackgroundColor3 = Color3.fromRGB(24, 26, 38)
@@ -83,25 +94,6 @@ local function buildFace(part: Part, face: Enum.NormalId, front: boolean, cardId
 	local stroke = Instance.new("UIStroke")
 	stroke.Color, stroke.Thickness = color, 9
 	stroke.Parent = bg
-	local art = front and Icons.CardArt(cardId) or ""
-	if art ~= "" then
-		-- arte quadrada inteira no topo; nome e raridade embaixo
-		local img = Instance.new("ImageLabel")
-		img.AnchorPoint = Vector2.new(0.5, 0)
-		img.Position = UDim2.new(0.5, 0, 0, 16)
-		img.Size = UDim2.fromOffset(228, 228)
-		img.BackgroundTransparency = 1
-		img.Image = art
-		img.ScaleType = Enum.ScaleType.Fit
-		img.Parent = bg
-		corner(img, 14)
-		if def then
-			label(bg, def.Name, UDim2.fromOffset(220, 44), UDim2.fromScale(0.5, 0.78), Vector2.new(0.5, 0.5))
-			local r = label(bg, CardsConfig.RarityNames[rarity] or rarity, UDim2.fromOffset(150, 28), UDim2.fromScale(0.5, 0.91), Vector2.new(0.5, 0.5))
-			r.TextColor3 = color
-		end
-		return
-	end
 	local icon = Instance.new("ImageLabel")
 	icon.AnchorPoint = Vector2.new(0.5, 0.5)
 	icon.Position = UDim2.fromScale(0.5, front and 0.38 or 0.5)

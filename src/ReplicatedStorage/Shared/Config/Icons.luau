@@ -24,10 +24,13 @@ local ids = {
 	PowerFireball = "rbxassetid://129872037762519", PowerElectricFist = "rbxassetid://111867381453860", PowerSingularity = "rbxassetid://131786675162901",
 }
 
--- Arte de cada carta de atributo (assets/card-art/art/*.png; a raridade aparece na cor da aura, não na imagem). Id = "rbxassetid://..." devolvido por upload_image.
--- Carta sem arte aqui é desenhada com o nome e o ícone do atributo (provisório). Por enquanto só a Vitalidade tem arte.
+-- Carta completa de cada atributo (assets/card-art/cards/*.png, 768x1052, montada por tools/make_card_frames.py a partir das artes em
+-- assets/card-art/art): moldura + arte + nome + atributo. A raridade NÃO está na imagem: aparece na cor da aura. Carta sem id aqui é
+-- desenhada com o nome e o ícone do atributo (provisório). Id = "rbxassetid://..." devolvido por upload_image.
 local cardArt = {
-	Vitality = "rbxassetid://111185213495897",
+	Vitality = "rbxassetid://80888510934646", Resistance = "rbxassetid://135513761088825", Agility = "rbxassetid://83172674451524",
+	Energy = "rbxassetid://109972095335321", Recovery = "rbxassetid://76361664275376", Precision = "rbxassetid://134902506770937",
+	Vampirism = "rbxassetid://126041643848714",
 }
 
 local powerIcons = {
