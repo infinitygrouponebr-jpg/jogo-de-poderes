@@ -1,5 +1,15 @@
 # Histórico de mudanças
 
+## 2026-12-16 (deslizar = correr + agachar)
+- **Deslizar agora é correr + agachar** (PC: Shift/correndo + X; celular: botão AGACHAR). Antes só deslizava no sprint (depois de 1 s
+  correndo, velocidade 29+) e, no celular, quem deslizava era o botão de esquiva. Agora `Moves/Slide` aceita a partir da velocidade
+  de corrida (run, 21+) e exige o corpo realmente em movimento (parado + agachar só agacha). `Crouching.client` não agacha mais quando
+  a tecla desliza. `TouchControls`: ESQUIVA volta a só esquivar (ou dash no ar); AGACHAR vira DESLIZAR (anel verde) correndo, segurando
+  mantém (jato/slide-hop como antes), e agacha/levanta quando não está correndo.
+  Testado em Play (teclado injetado): parado + X agacha; correndo + X desliza (RiftState Sliding, sem agachar). Não testado: andando
+  sem correr + X (o Shift injetado ficou preso) e o botão de toque. Um slide que começa na velocidade de corrida, sem o boost (dentro de 1 s
+  do slide anterior), dura bem pouco.
+
 ## 2026-12-15 (bots sobem nos telhados)
 - **Bots pegam as orbes de telhado** (`Server/Bots/BotParkour`, ver `docs/BOTS.md`): antes ignoravam as 313 orbes de telhado (o
   Pathfinding não liga chão a telhado). Agora planejam a subida pela fachada (79% dos pontos, 247/313), andam até a base, escalam com

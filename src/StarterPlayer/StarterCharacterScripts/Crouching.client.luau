@@ -54,6 +54,15 @@ local CrouchIdle, CrouchWalk = load("Crouching"), load("CrouchWalk")
 
 local isCrouching, debounce, freefall, current = false, true, 0, nil
 
+-- velocidade do corpo, no chão e correndo, a partir da qual agachar vira deslizar (o mínimo do Slide: run / 2)
+local SLIDE_SPEED = 11
+do
+	local okCfg, cfg = pcall(function()
+		return require(game:GetService("ReplicatedStorage"):WaitForChild("LXSTRZG_Movement"):WaitForChild("MovementConfig"))
+	end)
+	if okCfg and type(cfg) == "table" and type(cfg.run) == "number" then SLIDE_SPEED = cfg.run * 0.5 end
+end
+
 local function tweenCam(y: number, t: number)
 	TweenService:Create(Humanoid, TweenInfo.new(t, Enum.EasingStyle.Quad), { CameraOffset = Vector3.new(0, y, 0) }):Play()
 end
@@ -124,7 +133,12 @@ UIS.InputBegan:Connect(function(input, typing)
 	local want = okKeys and Keybinds.Get("Crouch") or CONFIG.CrouchKey
 	if input.KeyCode ~= want then return end
 	local rift = RootPart:GetAttribute("RiftState")
-	if rift == "Sprinting" or rift == "Sliding" then return end -- (C/slide do movimento)
+	-- correndo (run/sprint, em velocidade de deslize) + agachar = DESLIZAR (Moves/Slide, pelo MoveSet): não agacha
+	if rift == "Sliding" then return end
+	if (rift == "Running" or rift == "Sprinting") and Humanoid.FloorMaterial ~= Enum.Material.Air then
+		local v = RootPart.AssemblyLinearVelocity
+		if Vector3.new(v.X, 0, v.Z).Magnitude >= SLIDE_SPEED then return end
+	end
 	toggle()
 end)
 

@@ -2,9 +2,9 @@
 TouchControls (adaptado ao jogo): os botões de movimento no toque, no mesmo estilo e arco dos botões de combate
 (Client.UI.TouchStyle) e móveis pelo editor de layout (LayoutManager).
 
-- ESQUIVA (contextual, um botão só no lugar de DODGE + SLIDE):
-    no chão parado/andando = esquiva; no chão correndo (analógico todo) = DESLIZAR (segurar mantém);
-    no ar = dash no ar; no ar sem dash disponível = ground pound (MoveSet).
+- ESQUIVA (contextual): no chão = esquiva; no ar = dash no ar; no ar sem dash disponível = ground pound (MoveSet).
+- AGACHAR (contextual): parado/andando = agacha/levanta; CORRENDO (velocidade de deslize) = DESLIZAR (segurar mantém,
+  como o X do PC: correr + agachar).
   O anel muda de cor e a legenda mostra o que vai acontecer.
 ]]
 local Players = game:GetService("Players")
@@ -18,7 +18,7 @@ local LayoutManager = require(UI:WaitForChild("LayoutManager"))
 local Icons = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Icons"))
 
 local Settings = require(player.PlayerScripts.Client:WaitForChild("Settings"))
-local SLIDE_SPEED = 21 -- velocidade no chão a partir da qual a esquiva vira deslizar
+local SLIDE_SPEED = 21 -- velocidade no chão a partir da qual AGACHAR vira deslizar (run - 1, como o Slide)
 
 local TouchControls = {}
 TouchControls.__index = TouchControls
@@ -69,12 +69,12 @@ function TouchControls.new(input, _hookButton)
 		end)
 		return b
 	end
-	self.dodge = make("Dodge", "Dodge", TouchStyle.Colors.Dodge, Icons.Get("TouchDodge"), "Esquiva / deslizar")
+	self.dodge = make("Dodge", "Dodge", TouchStyle.Colors.Dodge, Icons.Get("TouchDodge"), "Esquiva")
 	self.dodgeCaption = caption(self.dodge)
 	-- (sem botão de gancho no toque: o deslizar/dash correndo já cobre esse deslocamento)
 	self.mode = "Dodge"
 	-- AGACHAR (acima da esquiva) e MIRA (o Ctrl do PC: trava a câmera no ombro e o poder vai para o centro da tela)
-	self.crouch = make("Crouch", "Crouch", TouchStyle.Colors.Crouch, nil, "Agachar")
+	self.crouch = make("Crouch", "Crouch", TouchStyle.Colors.Crouch, nil, "Agachar / deslizar")
 	self.crouchCaption = caption(self.crouch)
 	self.crouchCaption.Text = "AGACHAR"
 	local glyph = Instance.new("TextLabel")
@@ -131,17 +131,26 @@ end
 function TouchControls:_mode(): string
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not hum or not root then return "Dodge" end
+	if not hum then return "Dodge" end
 	if hum.FloorMaterial == Enum.Material.Air then return "Air" end
-	local v = root.AssemblyLinearVelocity
-	if Vector3.new(v.X, 0, v.Z).Magnitude >= SLIDE_SPEED then return "Slide" end
 	return "Dodge"
+end
+
+-- correndo em velocidade de deslize, no chão, sem estar agachado: AGACHAR desliza
+function TouchControls:_canSlide(): boolean
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not hum or not root or hum.FloorMaterial == Enum.Material.Air then return false end
+	if root:GetAttribute("IsCrouching") == true or root:GetAttribute("IsCrawling") == true then return false end
+	local rift = root:GetAttribute("RiftState")
+	if rift ~= "Running" and rift ~= "Sprinting" then return false end
+	local v = root.AssemblyLinearVelocity
+	return Vector3.new(v.X, 0, v.Z).Magnitude >= SLIDE_SPEED
 end
 
 local MODE_LOOK = {
 	Dodge = { TouchStyle.Colors.Dodge, "ESQUIVA" },
-	Slide = { TouchStyle.Colors.Slide, "DESLIZAR" },
 	Air = { TouchStyle.Colors.Pound, "DASH AR" },
 }
 
@@ -153,21 +162,23 @@ function TouchControls:press(name: string, down: boolean)
 		input:hook(down, true)
 	elseif name == "Dodge" then
 		if down then
-			if self.mode == "Slide" then
+			input:press("dodge")
+		end
+	elseif name == "Crouch" then
+		if down then
+			if self:_canSlide() then -- correr + agachar = deslizar (segurar mantém: o jato/slide-hop do Slide)
 				self.sliding = true
 				input:crouchButton(true)
 			else
-				input:press("dodge")
+				local char = player.Character
+				local cs = char and char:FindFirstChild("Crouching")
+				local ev = cs and cs:FindFirstChild("CrouchToggle")
+				if ev then ev:Fire() end
 			end
 		elseif self.sliding then
 			self.sliding = false
 			input:crouchButton(false)
 		end
-	elseif name == "Crouch" then
-		local char = player.Character
-		local cs = char and char:FindFirstChild("Crouching")
-		local ev = cs and cs:FindFirstChild("CrouchToggle")
-		if down and ev then ev:Fire() end
 	elseif name == "Lock" then
 		local char = player.Character
 		local sl = char and char:FindFirstChild("CustomShiftLock")
@@ -191,10 +202,11 @@ function TouchControls:_step()
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
 		local crouched = root ~= nil and root:GetAttribute("IsCrouching") == true
-		if crouched ~= self.crouched then
-			self.crouched = crouched
-			TouchStyle.Tint(self.crouch, crouched and TouchStyle.Colors.CrouchOn or TouchStyle.Colors.Crouch)
-			self.crouchCaption.Text = crouched and "LEVANTAR" or "AGACHAR"
+		local slide = not crouched and (self.sliding == true or self:_canSlide())
+		if crouched ~= self.crouched or slide ~= self.slideReady then
+			self.crouched, self.slideReady = crouched, slide
+			TouchStyle.Tint(self.crouch, if crouched then TouchStyle.Colors.CrouchOn elseif slide then TouchStyle.Colors.Slide else TouchStyle.Colors.Crouch)
+			self.crouchCaption.Text = if crouched then "LEVANTAR" elseif slide then "DESLIZAR" else "AGACHAR"
 		end
 		local locked = player:GetAttribute("ShiftLocked") == true
 		if locked ~= self.locked then
@@ -204,14 +216,12 @@ function TouchControls:_step()
 			if g then g.BackgroundTransparency = locked and 0.5 or 0.82 end
 		end
 	end
-	if not self.sliding then
-		local mode = self:_mode()
-		if mode ~= self.mode or not self.shown then
-			self.mode, self.shown = mode, true
-			local look = MODE_LOOK[mode]
-			TouchStyle.Tint(self.dodge, look[1])
-			self.dodgeCaption.Text = look[2]
-		end
+	local mode = self:_mode()
+	if mode ~= self.mode or not self.shown then
+		self.mode, self.shown = mode, true
+		local look = MODE_LOOK[mode]
+		TouchStyle.Tint(self.dodge, look[1])
+		self.dodgeCaption.Text = look[2]
 	end
 end
 

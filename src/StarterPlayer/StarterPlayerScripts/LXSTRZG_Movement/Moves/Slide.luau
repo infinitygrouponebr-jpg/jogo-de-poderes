@@ -1,5 +1,6 @@
 --[[
-Slide: C while sprinting (spec section 5: +16 speed since 14 Oct; a slide-hop keeps 90%), lasting while the speed
+Slide: crouch (X / the touch AGACHAR button) while running or sprinting (jogo: from run speed up; spec section 5: +16
+speed since 14 Oct; a slide-hop keeps 90%), lasting while the speed
 does (15 Oct, Flynn: "make it so sliding slides as long as u have the momentum for it so people can do insane like
 grapple slide into the ground going super fast then grapple again gain more monetum"; "make slides gain speed when
 going down hill stuff like that like apex legends"; spec 2026-10-15-momentum-design s5).
@@ -8,7 +9,7 @@ going down hill stuff like that like apex legends"; spec 2026-10-15-momentum-des
 	s:try(from?, on?) -> boolean   s:step(dt)   s:hop()   s:stop()
 	s:slopeAt(at) -> (pull, normal?)   -- gravity's pull along the floor under `at` x slide.slope (RiftLines' too)
 
-On the ground, not crouched, with no other move running, at sprint speed or faster by the body's real level speed (the
+On the ground, not crouched, with no other move running, at run speed or faster by the body's real level speed (the
 largest of the Motor's, the body's and a carry's: ctx.momentum, which hands its speed over); `from` (a landing's level
 velocity: MoveSet's landing slide; the line's, as Rift Lines' line slide hands over, `on`: its clips already playing,
 no new start, no boost: it carries on) waives the sprint floor. It starts at that speed, no cap, plus slide.boost if
@@ -74,7 +75,11 @@ function Slide:try(from: Vector3?, on: boolean?): boolean
 	local carried = ctx.momentum and ctx.momentum.v
 	local v = level(from or carried or root.AssemblyLinearVelocity)
 	local speed = if from then v.Magnitude else math.max(v.Magnitude, ctx.motor.speed)
-	if not from and speed < cfg.sprint - 1 then
+	if not from and speed < cfg.run - 1 then -- correndo (run ou sprint) + agachar: desliza (antes só no sprint)
+		return false
+	end
+	-- o Motor guarda a velocidade um tempo depois de parar: o corpo tem de estar mesmo se movendo (parado + agachar agacha)
+	if not from and v.Magnitude < cfg.run * 0.5 then
 		return false
 	end
 	local dir = if v.Magnitude > 1 then v.Unit else level(root.CFrame.LookVector).Unit
