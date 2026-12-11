@@ -8,6 +8,7 @@ local RS = game:GetService("ReplicatedStorage")
 local Config = require(RS.Shared.Config.Bots)
 local Balance = require(RS.Shared.Config.Balance)
 local LootConfig = require(RS.Shared.Config.Loot)
+local CardsConfig = require(RS.Shared.Config.Cards)
 local PowerRegistry = require(RS.Shared.Config.PowerRegistry)
 local Clock = require(RS.Shared.Utilities.Clock)
 local ZoneMath = require(RS.Shared.Utilities.ZoneMath)
@@ -223,10 +224,13 @@ local function pickLoot(bot, pos: Vector3, now: number)
 				want = not full and not owned[item.Data.PowerId]
 			elseif item.Kind == "Crystal" then
 				want = EntityService.GetEnergy(e) < e.EnergyMax * 0.7 or slotCount(e) > 0
+			elseif item.Kind == "Crate" then
+				want = #e.Cards < CardsConfig.MaxCards -- caixa: carta, fragmento, energia ou vida (cartas cheias não compensa)
 			end
 			if want and not BotNav.WasUnreachable(bot, item.Position) then
 				local d = flatDist(item.Position, pos)
-				local score = d + (item.Kind == "Crystal" and 120 or 0) + bot.Rng:NextNumber(0, 25)
+				-- caixa: vale depois dos poderes (sem poder nenhum o bot prefere a orbe); com os slots cheios ela passa a ser o loot dele
+				local score = d + (item.Kind == "Crystal" and 120 or 0) + (item.Kind == "Crate" and (full and 0 or 60) or 0) + bot.Rng:NextNumber(0, 25)
 				-- telhado: dá trabalho (andar até a fachada e escalar), então só compensa um pouco mais
 				if item.Position.Y > BotParkour.ROOF_Y then score += 45 end
 				if bot.LootItem == item then score -= 40 end
@@ -407,7 +411,7 @@ function BotBrain.Tick(bot, now: number, dt: number)
 				bot.Hold = nil
 			elseif not LootService.IsChanneling(e) then
 				bot.Hold = nil -- cancelado (dano)
-			elseif now - h.Start >= LootConfig.Orb.CollectSeconds * 0.97 then
+			elseif now - h.Start >= LootService.HoldSeconds(h.Item) * 0.97 then
 				LootService.CompleteHold(h.Item, e)
 				bot.Hold = nil
 				BotNav.Stop(bot)
@@ -424,7 +428,7 @@ function BotBrain.Tick(bot, now: number, dt: number)
 				bot.MoveDir = Vector3.zero -- ainda caindo: espera pousar (como um jogador, fica ao lado do orbe)
 				return
 			end
-			if item.Kind == "Orb" then
+			if item.Kind == "Orb" or item.Kind == "Crate" then
 				if LootService.BeginHold(item, e) then
 					bot.Hold = { Item = item, Start = now }
 					bot.MoveDir = Vector3.zero

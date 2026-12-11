@@ -40,6 +40,35 @@ return {
 		TierRarityWeights = { [1] = { Common = 80, Rare = 20 }, [2] = { Common = 40, Rare = 60 } },
 	},
 
+	-- Caixas de suprimentos (modelo "Crate_Weapon_Rig", asset 96704554545475, guardado no lugar em ServerStorage.LootCrate).
+	-- Loot a mais, além das orbes: abre segurando F como a orbe (expõe quem abre no mapa) e dá CARTAS de atributo e outras coisas.
+	-- Todos os números abaixo são parâmetros iniciais de teste (a taxa de cada coisa é o peso dentro de Contents.Weights).
+	Crate = {
+		Asset = 96704554545475,
+		Scale = 1.6,                           -- o modelo vem com ~2 x 1,8 x 5,4 studs; x1,6 = ~3,5 x 2,9 x 8,6 (lê bem de longe)
+		CollectSeconds = 1.2,                  -- tempo segurando F para abrir (cancela se sofrer dano)
+		Spawn = {
+			PerPlayer = 1.0,                   -- caixas iniciais por jogador (poucas e disputadas: ~20 com 20 jogadores)
+			Min = 6, Max = 24,
+			MinSpacing = 150,                  -- studs entre caixas (relaxa 30% por rodada se não couber)
+			MinOrbDistance = 45,               -- studs até a orbe de poder mais próxima (caixa e orbe não nascem coladas)
+			RoofShare = 0.25,                  -- fração das caixas em telhados (pontos Roof = true)
+			MaxActive = 24,
+		},
+		Rolls = { Min = 1, Max = 2 },          -- quantas coisas saem de uma caixa (sorteio uniforme entre Min e Max)
+		Contents = {
+			-- taxa de cada coisa (peso): 50% carta, 20% fragmento de evolução, 20% energia, 10% vida
+			Weights = { Card = 50, Fragment = 20, Energy = 20, Heal = 10 },
+			Fallback = "Energy",               -- cartas cheias (Cards.MaxCards): a carta sorteada vira isto
+		},
+		CardRarityWeights = { Common = 55, Rare = 33, Epic = 12 },   -- raridade da carta (as caixas dão mais raras que o padrão 70/25/5)
+		CardWeights = {},                      -- peso por carta, ex.: { Vampirism = 0.5 } (padrão 1 para cada carta)
+		Energy = 50,                           -- energia recarregada (cristal dá 35)
+		Heal = 35,                             -- vida curada (a regeneração automática está desligada)
+		OpenedSeconds = 6,                     -- a caixa aberta fica no chão (tampa levantada) antes de sumir
+		IconMaxDistance = 90,                  -- ícone flutuando acima da caixa
+	},
+
 	Pending = { Seconds = 15 },                -- tempo para escolher qual poder substituir
 
 	Events = {

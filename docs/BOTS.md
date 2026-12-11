@@ -31,7 +31,7 @@ Bots por partida = `clamp(Target − jogadores reais, MinBots, MaxBots)`. 1 joga
   `LinearVelocity` (17 studs/s, clipe "Base/Climbing" que o jogador também usa), passa da beirada e dá um passo para dentro.
   Sem orbe para pegar lá em cima (ou com outro objetivo), o bot **desce sozinho**: anda até a borda mais próxima e sai por ela.
   Subidas que dão errado (tempo, deriva, atordoamento) são abortadas e o cérebro tenta outra fachada; sem nenhuma, marca a orbe
-  como inalcançável. Orbes de telhado custam +45 no score do cérebro. `Workspace.DevBotDebug = true` avisa subidas abortadas.
+  como inalcançável. Orbes de telhado custam +45 no score do cérebro. Caixas de suprimentos (`docs/CAIXAS.md`) também entram no loot do cérebro (+60 no score com poderes faltando). `Workspace.DevBotDebug = true` avisa subidas abortadas.
 
 ## Níveis e personalidades (`Config/Bots`)
 Níveis: Fácil (40 %) / Normal (45 %) / Difícil (15 %). Personalidades: Brawler (luta), Looter (coleta), Careful (cautelosa).

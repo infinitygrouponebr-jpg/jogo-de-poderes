@@ -36,6 +36,7 @@ local POWER_COLORS = {
 	Singularity = Color3.fromRGB(184, 104, 255),
 }
 local FALLBACK_COLOR = Color3.fromRGB(255, 255, 255)
+local CRATE_COLOR = Color3.fromRGB(255, 205, 90) -- caixas de suprimentos
 local GAS_COLOR = Color3.fromRGB(112, 70, 210)
 local ACCENT = Color3.fromRGB(120, 200, 255)
 
@@ -204,9 +205,10 @@ local dotPx = 6 -- tamanho do ponto (o mapa grande usa maior); pequeno de propó
 local function addMarker(m: Instance)
 	if not m:IsA("Vector3Value") or dots[m] then return end
 	local id = m:GetAttribute("PowerId")
-	local color = POWER_COLORS[id] or FALLBACK_COLOR
+	local crate = m:GetAttribute("Kind") == "Crate" -- caixa de suprimentos: ponto dourado quadrado, não confunde com orbe de poder
+	local color = crate and CRATE_COLOR or (POWER_COLORS[id] or FALLBACK_COLOR)
 	local d = Instance.new("Frame")
-	d.Name = "Orb"
+	d.Name = crate and "Crate" or "Orb"
 	d.AnchorPoint = Vector2.new(0.5, 0.5)
 	d.Position = toScale(m.Value)
 	d.Size = UDim2.fromOffset(dotPx, dotPx)
@@ -214,7 +216,7 @@ local function addMarker(m: Instance)
 	d.BorderSizePixel = 0
 	d.ZIndex = 400
 	d.Parent = root
-	corner(d, 0.5)
+	corner(d, crate and 0.2 or 0.5)
 	stroke(d, Color3.new(1, 1, 1), 1, 0.15)
 	local halo = Instance.new("Frame") -- anel que pulsa em volta: chama o olho para o ponto
 	halo.Name = "Halo"

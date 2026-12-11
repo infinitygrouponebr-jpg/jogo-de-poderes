@@ -1,13 +1,17 @@
--- Loot do mapa: orbes de poder e cristais de energia, mais eventos temporários (meteoros, cristais).
+-- Loot do mapa: orbes de poder, caixas de suprimentos (cartas e mais) e cristais de energia, mais eventos temporários
+-- (meteoros, cristais).
 -- O servidor decide tudo: o ProximityPrompt só avisa que alguém tentou coletar; distância, estado e
 -- disponibilidade são revalidados em Collect(). O orbe no servidor é só o ponto de coleta (invisível, com os
 -- atributos Kind e PowerId); a arte, a flutuação, o VFX e o nome ficam no cliente (Client/VFX/LootOrbVFX).
 local Workspace = game:GetService("Workspace")
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local TweenService = game:GetService("TweenService")
 
 local Config = require(RS.Shared.Config.Loot)
 local Balance = require(RS.Shared.Config.Balance)
+local CardsConfig = require(RS.Shared.Config.Cards)
 local PowerRegistry = require(RS.Shared.Config.PowerRegistry)
 local Clock = require(RS.Shared.Utilities.Clock)
 local Icons = require(RS.Shared.Config.Icons)
@@ -16,6 +20,7 @@ local EntityService = require(script.Parent.Parent.Combat.EntityService)
 local CombatService = require(script.Parent.Parent.Combat.CombatService)
 local PowerService = require(script.Parent.Parent.Powers.PowerService)
 local EvolutionService = require(script.Parent.Parent.Evolution.EvolutionService)
+local CardService = require(script.Parent.Parent.Cards.CardService)
 local MatchService = require(script.Parent.Parent.Match.MatchService)
 local Feedback = require(script.Parent.Parent.Core.Feedback)
 local MatchLog = require(script.Parent.Parent.Core.MatchLog)
@@ -31,7 +36,7 @@ itemsFolder.Name = "LootItems"
 itemsFolder.Parent = Workspace
 
 local items = {}          -- [Model] = item
-local active = { Orb = 0 }
+local active = { Orb = 0, Crate = 0 }
 local nextId = 0
 local token = 0
 local running = false
@@ -54,13 +59,14 @@ alertsFolder.Parent = RS
 
 -- Utilidades ---------------------------------------------------------------------------
 
-local function pickWeighted(weights: { [string]: number }, allowed: { [string]: boolean }?): string?
+local function pickWeighted(weights: { [string]: number }, allowed: { [string]: boolean }?, random: Random?): string?
+	local r0 = random or rng
 	local total = 0
 	for k, w in weights do
 		if not allowed or allowed[k] then total += w end
 	end
 	if total <= 0 then return nil end
-	local r = rng:NextNumber(0, total)
+	local r = r0:NextNumber(0, total)
 	local last
 	for k, w in weights do
 		if not allowed or allowed[k] then
@@ -147,10 +153,59 @@ local function worldIcon(adornee: Part, assetId: string, tint: Color3?)
 	bb.Parent = adornee
 end
 
+-- Caixa de suprimentos: clone de ServerStorage.LootCrate (Body + Lid + Body_Part2), aumentado por Config.Crate.Scale, no chão
+-- (ou telhado) em `position`, girado em `yaw`. Sem o modelo no lugar, cai numa caixa simples (e avisa uma vez).
+local crateWarned = false
+local function buildCrate(position: Vector3, yaw: number?): (Model, BasePart)
+	local template = ServerStorage:FindFirstChild("LootCrate")
+	local model: Model
+	if template and template:IsA("Model") and template:FindFirstChild("Body") then
+		model = template:Clone()
+	else
+		if not crateWarned then
+			crateWarned = true
+			warn("[LootService] ServerStorage.LootCrate não existe: usando uma caixa simples no lugar")
+		end
+		model = Instance.new("Model")
+		local body = part(model, { Name = "Body", Size = Vector3.new(2.2, 1.4, 5.1), Material = Enum.Material.Wood,
+			Color = Color3.fromRGB(150, 105, 60), CFrame = CFrame.new(0, 0.7, 0) })
+		part(model, { Name = "Lid", Size = Vector3.new(2.2, 0.5, 4.9), Material = Enum.Material.Wood,
+			Color = Color3.fromRGB(125, 85, 48), CFrame = CFrame.new(0, 1.65, 0) })
+		model.PrimaryPart = body
+	end
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false -- projéteis e corpos atravessam (como a orbe)
+		end
+	end
+	model:ScaleTo(Config.Crate.Scale)
+	model:PivotTo(CFrame.new(position) * CFrame.Angles(0, yaw or 0, 0))
+	local cf, size = model:GetBoundingBox()
+	model:PivotTo(model:GetPivot() + Vector3.new(position.X - cf.Position.X, position.Y - (cf.Position.Y - size.Y / 2), position.Z - cf.Position.Z))
+	local base = model:FindFirstChild("Body") :: BasePart
+	model.PrimaryPart = base
+	return model, base
+end
+
+local function crateIcon(adornee: BasePart)
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "Icon"
+	bb.Size = UDim2.fromOffset(40, 40)
+	bb.StudsOffset = Vector3.new(0, 3.4, 0)
+	bb.MaxDistance = Config.Crate.IconMaxDistance
+	bb.AlwaysOnTop = true
+	bb.Adornee = adornee
+	local img = Instance.new("ImageLabel")
+	img.Size = UDim2.fromScale(1, 1)
+	img.BackgroundTransparency = 1
+	img.Image = Icons.Get("Chest")
+	img.Parent = bb
+	bb.Parent = adornee
+end
+
 local function createItem(kind: string, position: Vector3, data, counted: boolean?)
 	nextId += 1
-	local model = Instance.new("Model")
-	model.Name = kind .. nextId
+	local model = if kind == "Crate" then nil else Instance.new("Model")
 	local base
 	local object = kind
 
@@ -162,6 +217,11 @@ local function createItem(kind: string, position: Vector3, data, counted: boolea
 		model:SetAttribute("Kind", "Orb")
 		model:SetAttribute("PowerId", data.PowerId)
 		object = "" -- o nome fica sobre o orbe, não no prompt
+	elseif kind == "Crate" then
+		model, base = buildCrate(position, data and data.Yaw)
+		model:SetAttribute("Kind", "Crate")
+		crateIcon(base)
+		object = "Caixa de suprimentos"
 	elseif kind == "Crystal" then
 		base = part(model, { Name = "Base", Size = Vector3.new(1.4, 3, 1.4), Material = Enum.Material.Neon,
 			Color = Color3.fromRGB(90, 220, 255), CFrame = CFrame.new(position + Vector3.new(0, 2, 0)) * CFrame.Angles(0.3, 0, 0.3) })
@@ -169,11 +229,12 @@ local function createItem(kind: string, position: Vector3, data, counted: boolea
 		object = "Cristal de energia"
 	end
 
+	model.Name = kind .. nextId
 	model.PrimaryPart = base
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Coletar"
+	prompt.ActionText = kind == "Crate" and "Abrir" or "Coletar"
 	prompt.ObjectText = object
-	prompt.HoldDuration = kind == "Orb" and Config.Orb.CollectSeconds or 0
+	prompt.HoldDuration = kind == "Orb" and Config.Orb.CollectSeconds or (kind == "Crate" and Config.Crate.CollectSeconds or 0)
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
 	prompt.KeyboardKeyCode = Enum.KeyCode.F   -- E/Q/R são dos poderes
@@ -183,16 +244,17 @@ local function createItem(kind: string, position: Vector3, data, counted: boolea
 		Taken = false, Claimed = false, Counted = counted == true, Token = token }
 	items[model] = item
 	if item.Counted then active[kind] += 1 end
-	if kind == "Orb" then
+	if kind == "Orb" or kind == "Crate" then
 		local marker = Instance.new("Vector3Value")
 		marker.Name = model.Name
 		marker.Value = position
+		marker:SetAttribute("Kind", kind)
 		marker:SetAttribute("PowerId", data.PowerId)
 		marker.Parent = markersFolder
 		item.Marker = marker
 	end
 	model.Parent = itemsFolder
-	if kind == "Orb" then
+	if kind == "Orb" or kind == "Crate" then
 		prompt.PromptButtonHoldBegan:Connect(function(player) LootService.BeginHold(item, player) end)
 		prompt.PromptButtonHoldEnded:Connect(function(player) LootService.EndHold(item, player) end)
 		prompt.Triggered:Connect(function(player) LootService.CompleteHold(item, player) end)
@@ -224,6 +286,11 @@ end
 -- BeginHold/EndHold/CompleteHold ligam ao ProximityPrompt. O servidor mede o tempo desde o início da segurada e cancela
 -- se o jogador sofrer dano ou morrer; quem foi cancelado tem de soltar e segurar F de novo. O cliente só desenha
 -- (braço esticado, fluxo de energia, barra e brilho final: Client/VFX/LootOrbVFX) a partir dos eventos OrbChannel.
+local function holdSeconds(item): number
+	return item.Kind == "Crate" and Config.Crate.CollectSeconds or Config.Orb.CollectSeconds
+end
+LootService.HoldSeconds = holdSeconds
+
 local function endChannel(e, reason: string)
 	local ch = channels[e]
 	if not ch then return end
@@ -241,7 +308,11 @@ local function endChannel(e, reason: string)
 			end)
 		end
 	end
-	Feedback.Broadcast("OrbChannel", { Model = e.Model, Orb = ch.Item.Model, Active = false, Reason = reason })
+	if ch.Item.Kind == "Crate" then
+		Feedback.Broadcast("CrateChannel", { Model = e.Model, Crate = ch.Item.Model, Active = false, Reason = reason })
+	else
+		Feedback.Broadcast("OrbChannel", { Model = e.Model, Orb = ch.Item.Model, Active = false, Reason = reason })
+	end
 end
 
 function LootService.BeginHold(item, player: any)
@@ -258,11 +329,15 @@ function LootService.BeginHold(item, player: any)
 	local mine = { Item = item, Start = Clock.Now(), Alert = alert }
 	channels[e] = mine
 	-- rede de segurança: se o jogador sair/sumir no meio, o canal e o alerta não ficam presos
-	task.delay(Config.Orb.CollectSeconds + 3, function()
+	task.delay(holdSeconds(item) + 3, function()
 		if channels[e] == mine then endChannel(e, "Timeout") end
 	end)
-	Feedback.Broadcast("OrbChannel", { Model = e.Model, Orb = item.Model, PowerId = item.Data.PowerId, Active = true,
-		Seconds = Config.Orb.CollectSeconds })
+	if item.Kind == "Crate" then
+		Feedback.Broadcast("CrateChannel", { Model = e.Model, Crate = item.Model, Active = true, Seconds = holdSeconds(item) })
+	else
+		Feedback.Broadcast("OrbChannel", { Model = e.Model, Orb = item.Model, PowerId = item.Data.PowerId, Active = true,
+			Seconds = Config.Orb.CollectSeconds })
+	end
 	return true
 end
 
@@ -270,7 +345,7 @@ function LootService.EndHold(item, player: any)
 	local e = resolveEntity(player)
 	local ch = e and channels[e]
 	if not (ch and ch.Item == item) then return end
-	if Clock.Now() - ch.Start >= Config.Orb.CollectSeconds * 0.8 then
+	if Clock.Now() - ch.Start >= holdSeconds(item) * 0.8 then
 		-- o motor dispara HoldEnded no MESMO instante do Triggered, e ANTES dele (medido no Studio): se já segurou o tempo,
 		-- mantém o canal por um instante para o Triggered chegar; se ele não vier, fecha.
 		task.delay(0.5, function()
@@ -286,7 +361,7 @@ function LootService.CompleteHold(item, player: any)
 	local e = resolveEntity(player)
 	if not e then return false, "NoEntity" end
 	local ch = channels[e]
-	local valid = ch ~= nil and ch.Item == item and Clock.Now() - ch.Start >= Config.Orb.CollectSeconds * 0.8
+	local valid = ch ~= nil and ch.Item == item and Clock.Now() - ch.Start >= holdSeconds(item) * 0.8
 	endChannel(e, valid and "Done" or "Rejected")
 	if not valid then return false, "NotHeld" end
 	return LootService.Collect(item, player)
@@ -452,6 +527,85 @@ function handlers.Crystal(item, e)
 	return true
 end
 
+-- Caixa de suprimentos ---------------------------------------------------------------------------------------------
+-- Sorteia o que sai de uma caixa: de Rolls.Min a Rolls.Max coisas, cada uma pelo peso de Contents.Weights (Card / Fragment /
+-- Energy / Heal); carta tem raridade (CardRarityWeights) e id (CardWeights, padrão 1 cada). Retorna a lista de entradas
+-- { Type, CardId?, Rarity? }. `random` só para testes (mesma semente, mesmo resultado).
+function LootService.RollCrate(random: Random?)
+	local cfg = Config.Crate
+	local r = random or rng
+	local out = {}
+	for _ = 1, r:NextInteger(cfg.Rolls.Min, cfg.Rolls.Max) do
+		local kind = pickWeighted(cfg.Contents.Weights, nil, r) or cfg.Contents.Fallback
+		if kind == "Card" then
+			local weights = {}
+			for id in CardsConfig.Cards do weights[id] = cfg.CardWeights[id] or 1 end
+			table.insert(out, { Type = "Card", CardId = pickWeighted(weights, nil, r), Rarity = pickWeighted(cfg.CardRarityWeights, nil, r) })
+		else
+			table.insert(out, { Type = kind })
+		end
+	end
+	return out
+end
+
+-- Aplica uma entrada à entidade e devolve o texto para o jogador. Carta que não cabe (Cards.MaxCards) vira o Contents.Fallback.
+local function applyCrateEntry(e, entry, noFallback: boolean?): string
+	local cfg = Config.Crate
+	if entry.Type == "Card" then
+		local def = CardsConfig.Cards[entry.CardId]
+		if def and CardService.Grant(e, entry.CardId, entry.Rarity) then
+			return ("Carta: %s (%s)"):format(def.Name, CardsConfig.RarityNames[entry.Rarity] or entry.Rarity)
+		end
+		local fb = cfg.Contents.Fallback
+		return applyCrateEntry(e, { Type = (fb == "Card" or fb == "Fragment" or noFallback) and "Energy" or fb }, true)
+	elseif entry.Type == "Fragment" then
+		-- sem poder para evoluir (ou todos no nível máximo) o fragmento não rende nada: vira o Fallback
+		if EvolutionService.GrantFragment(e) > 0 then return "Fragmento de evolução" end
+		local fb = cfg.Contents.Fallback
+		return applyCrateEntry(e, { Type = (fb == "Card" or fb == "Fragment" or noFallback) and "Energy" or fb }, true)
+	elseif entry.Type == "Heal" then
+		CombatService.Heal(e, cfg.Heal)
+		return ("+%d de vida"):format(cfg.Heal)
+	end
+	e.Energy = math.min(e.EnergyMax, EntityService.GetEnergy(e) + cfg.Energy)
+	e.EnergyStamp = Clock.Now()
+	return ("+%d de energia"):format(cfg.Energy)
+end
+
+-- A caixa aberta fica no chão (tampa levantada) por Crate.OpenedSeconds; não vale mais como loot.
+local function openCrate(item)
+	if item.Taken then return end
+	item.Taken = true
+	if item.Counted then active.Crate -= 1 end
+	items[item.Model] = nil
+	if item.Marker then item.Marker:Destroy() item.Marker = nil end
+	item.Prompt.Enabled = false
+	local icon = item.Base:FindFirstChild("Icon")
+	if icon then icon:Destroy() end
+	local model = item.Model
+	local lid = model:FindFirstChild("Lid")
+	if lid and lid:IsA("BasePart") then
+		-- a tampa gira em torno da borda do lado -X (ao longo do comprimento) e levanta o lado +X
+		local hx, hy = lid.Size.X / 2, -lid.Size.Y / 2
+		local open = lid.CFrame * CFrame.new(-hx, hy, 0) * CFrame.Angles(0, 0, math.rad(105)) * CFrame.new(hx, -hy, 0)
+		TweenService:Create(lid, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { CFrame = open }):Play()
+	end
+	task.delay(Config.Crate.OpenedSeconds, function()
+		if model.Parent then model:Destroy() end
+	end)
+end
+
+function handlers.Crate(item, e)
+	local entries = (item.Data and item.Data.Contents) or LootService.RollCrate()
+	local got = {}
+	for _, entry in entries do table.insert(got, applyCrateEntry(e, entry)) end
+	PowerService.Sync(e)
+	openCrate(item)
+	Feedback.Broadcast("CrateOpened", { Crate = item.Model, Position = item.Position, Model = e.Model })
+	lines(e.Player, got)
+	return true
+end
+
 -- Coleta validada. Retorna ok, motivo.
 function LootService.Collect(item, player: any)
 	if not item or item.Taken or item.Claimed or not item.Model.Parent then return false, "Unavailable" end
@@ -527,6 +681,52 @@ local function selectPoints(points: { BasePart }, want: number): { BasePart }
 	local total = gotR + got2 + got1
 	-- o chão tier 1 não deu: completa com o que sobrou do tier 2 e dos telhados
 	if total < want then total += fill(tier2, want - total) end
+	if total < want then fill(roofs, want - total) end
+	return chosen
+end
+
+-- Caixas: mesmo pool de pontos das orbes (chão e telhados), com afastamento entre caixas (MinSpacing) e das orbes
+-- (MinOrbDistance). RoofShare delas vai para telhados. Se não couber, o afastamento relaxa 30% por rodada.
+local function spawnCrateAt(point: BasePart): boolean
+	if active.Crate >= Config.Crate.Spawn.MaxActive then return false end
+	local pos = point:GetAttribute("Roof") and point.Position or groundAt(point.Position)
+	createItem("Crate", pos, { Yaw = rng:NextNumber(0, math.pi * 2) }, true)
+	return true
+end
+
+local function selectCratePoints(points: { BasePart }, want: number, orbs: { Vector3 }): { BasePart }
+	local cfg = Config.Crate.Spawn
+	local ground, roofs = {}, {}
+	for _, p in points do
+		if p:GetAttribute("LootType") ~= "Altar" then
+			table.insert(p:GetAttribute("Roof") and roofs or ground, p)
+		end
+	end
+	local chosen, used = {}, {}
+	local function fill(list: { BasePart }, quota: number): number
+		local got, spacing = 0, cfg.MinSpacing
+		for _ = 1, 5 do
+			for _, p in list do
+				if got >= quota then return got end
+				if not used[p] then
+					local ok = true
+					for _, o in orbs do
+						if flatDistance(p.Position, o) < cfg.MinOrbDistance then ok = false break end
+					end
+					if ok then
+						for _, q in chosen do
+							if flatDistance(p.Position, q.Position) < spacing then ok = false break end
+						end
+					end
+					if ok then used[p] = true table.insert(chosen, p) got += 1 end
+				end
+			end
+			spacing *= 0.7
+		end
+		return got
+	end
+	local gotR = fill(roofs, math.min(#roofs, math.floor(want * cfg.RoofShare + 0.5)))
+	local total = gotR + fill(ground, want - gotR)
 	if total < want then fill(roofs, want - total) end
 	return chosen
 end
@@ -722,6 +922,13 @@ function LootService.StartMatch(seed: number?, withEvents: boolean?, playerCount
 	local players = playerCount or #Players:GetPlayers()
 	local want = math.clamp(math.floor(players * cfg.PerPlayer + 0.5), cfg.Min, math.min(cfg.Max, cfg.MaxActive.Orb))
 	for _, p in selectPoints(points, want) do spawnOrbAt(p) end
+	local crates = Config.Crate.Spawn
+	local wantCrates = math.clamp(math.floor(players * crates.PerPlayer + 0.5), crates.Min, math.min(crates.Max, crates.MaxActive))
+	local orbPositions = {}
+	for _, it in items do
+		if it.Kind == "Orb" then table.insert(orbPositions, it.Position) end
+	end
+	for _, p in selectCratePoints(points, wantCrates, orbPositions) do spawnCrateAt(p) end
 	if withEvents ~= false then scheduleEvents(token) end
 	return #points
 end

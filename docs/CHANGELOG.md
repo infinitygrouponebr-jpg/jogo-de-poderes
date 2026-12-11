@@ -1,5 +1,15 @@
 # Histórico de mudanças
 
+## 2026-12-16 (caixas de suprimentos)
+- **Caixas de loot pelo mapa** (modelo `Crate_Weapon_Rig`, asset 96704554545475, em `ServerStorage.LootCrate`; ver `docs/CAIXAS.md`): ~1 por
+  jogador (6 a 24), 25% em telhados, afastadas das orbes e entre si. Abrem segurando F como a orbe (expõe no mapa, cancela com dano) e dão
+  1 ou 2 coisas pela taxa configurada em `Config/Loot.Crate.Contents.Weights`: carta de atributo (50%, raridade 55/33/12), fragmento de
+  evolução (20%), energia (20%) ou vida (10%). A tampa levanta ao abrir. Soma-se às orbes (que não mudaram); bots também abrem.
+  Cliente: barra de abertura, brilho e som (`VFX/CrateVFX`), ponto dourado quadrado no mapa (`MapUI`).
+  Testes (Play): LootTests 89/89, CrateBotTests 8/8 (bot abriu uma caixa no chão e uma em telhado), BotTests 19/19, CardTests 25/25,
+  MatchTests 29/29. **Não visto na tela** (a captura deste ambiente não desenha o 3D nem os ícones): tamanho (escala 1,6), tampa, barra,
+  brilho e som precisam de olho humano.
+
 ## 2026-12-16 (deslizar = correr + agachar)
 - **Deslizar agora é correr + agachar** (PC: Shift/correndo + X; celular: botão AGACHAR). Antes só deslizava no sprint (depois de 1 s
   correndo, velocidade 29+) e, no celular, quem deslizava era o botão de esquiva. Agora `Moves/Slide` aceita a partir da velocidade

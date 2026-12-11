@@ -83,8 +83,8 @@ function Tests.RunAll()
 			if not (m and m:IsA("Vector3Value") and m.Value == it.Position and m:GetAttribute("PowerId") == it.Data.PowerId) then allMarked = false end
 		end
 	end
-	check("Mapa: cada orbe tem um marcador replicado com posição e PowerId", allMarked and nOrbs > 0 and #markers:GetChildren() == nOrbs,
-		("orbes=%d marcadores=%d"):format(nOrbs, markers and #markers:GetChildren() or -1))
+	check("Mapa: cada orbe tem um marcador replicado com posição e PowerId", allMarked and nOrbs > 0 and #markers:GetChildren() == nOrbs + count("Crate"),
+		("orbes=%d caixas=%d marcadores=%d"):format(nOrbs, count("Crate"), markers and #markers:GetChildren() or -1))
 
 	-- 2. Orbe com slot livre, distância, duplicata
 	loadout({ "Fireball" })
@@ -329,6 +329,146 @@ function Tests.RunAll()
 	me.Casting = nil
 	local okc, whyc = LootService.DropCard(me, 1)
 	check("Soltar carta: desligado por enquanto (Config Drop.Cards)", not okc and whyc == "Disabled", whyc)
+
+	-- 5b. Caixas de suprimentos (cartas e mais)
+	local CrateCfg = Config.Crate
+	local CardService = require(Server.Cards.CardService)
+	local CardsConfig = require(RS.Shared.Config.Cards)
+	local ServerStorage = game:GetService("ServerStorage")
+	LootService.StartMatch(333, false, 20)
+	local crates = {}
+	for _, it in LootService.Items do if it.Kind == "Crate" then table.insert(crates, it) end end
+	check("Caixas: 20 jogadores geram a quantidade configurada, dentro de Min/Max",
+		#crates >= CrateCfg.Spawn.Min and #crates <= CrateCfg.Spawn.Max and #crates == math.clamp(20 * CrateCfg.Spawn.PerPlayer, CrateCfg.Spawn.Min, CrateCfg.Spawn.Max), #crates)
+	local minGap, minOrb, roofCrates, bad = math.huge, math.huge, 0, 0
+	for i, c in crates do
+		if c.Position.Y > 12 then roofCrates += 1 end
+		for j = i + 1, #crates do
+			minGap = math.min(minGap, Vector3.new(c.Position.X - crates[j].Position.X, 0, c.Position.Z - crates[j].Position.Z).Magnitude)
+		end
+		for _, it in LootService.Items do
+			if it.Kind == "Orb" then
+				minOrb = math.min(minOrb, Vector3.new(c.Position.X - it.Position.X, 0, c.Position.Z - it.Position.Z).Magnitude)
+			end
+		end
+	end
+	check("Caixas: afastadas entre si (relaxa no máximo 0,7^4 do MinSpacing) e das orbes (MinOrbDistance)",
+		minGap >= CrateCfg.Spawn.MinSpacing * 0.7 ^ 4 - 0.01 and minOrb >= CrateCfg.Spawn.MinOrbDistance - 0.01, ("gap=%.0f orb=%.0f"):format(minGap, minOrb))
+	check("Caixas: parte vai para telhados (RoofShare)", roofCrates >= 1 and roofCrates <= math.ceil(#crates * CrateCfg.Spawn.RoofShare) + 1,
+		("telhado=%d de %d"):format(roofCrates, #crates))
+	local sample = crates[1]
+	local template = ServerStorage:FindFirstChild("LootCrate")
+	check("Caixas: modelo real (Body + Lid), Kind e prompt de segurar F configurados",
+		sample.Model:FindFirstChild("Lid") ~= nil and sample.Base.Name == "Body" and sample.Model:GetAttribute("Kind") == "Crate"
+			and math.abs(sample.Prompt.HoldDuration - CrateCfg.CollectSeconds) < 1e-3 and sample.Prompt.ActionText == "Abrir" and sample.Prompt.KeyboardKeyCode == Enum.KeyCode.F,
+		template and "modelo ok" or "SEM ServerStorage.LootCrate (caixa simples)")
+	check("Caixas: o modelo do lugar existe e tem o tamanho configurado (Scale)",
+		template ~= nil and math.abs(sample.Base.Size.Z - template.Body.Size.Z * CrateCfg.Scale) < 0.05, template and sample.Base.Size.Z)
+	for _, c in crates do
+		local cf, size = c.Model:GetBoundingBox()
+		local below = workspace:Raycast(Vector3.new(c.Position.X, cf.Position.Y - size.Y / 2 + 2, c.Position.Z), Vector3.new(0, -8, 0))
+		if not below or math.abs(below.Position.Y - (cf.Position.Y - size.Y / 2)) > 1.2 then bad += 1 end
+	end
+	check("Caixas: todas apoiadas no chão ou telhado (sem flutuar nem afundar)", bad == 0, ("%d de %d fora"):format(bad, #crates))
+	local mk = RS.LootMarkers:FindFirstChild(sample.Model.Name)
+	check("Caixas: marcador no mapa com Kind = Crate", mk ~= nil and mk:GetAttribute("Kind") == "Crate" and mk.Value == sample.Position)
+
+	-- sorteio do conteúdo: taxas configuráveis e reproduzível
+	local function tally(seed, n)
+		local r, t = Random.new(seed), { Card = 0, Fragment = 0, Energy = 0, Heal = 0, total = 0, Common = 0, Rare = 0, Epic = 0, cards = 0 }
+		for _ = 1, n do
+			for _, entry in LootService.RollCrate(r) do
+				t[entry.Type] += 1
+				t.total += 1
+				if entry.Type == "Card" then
+					t[entry.Rarity] += 1
+					t.cards += 1
+					if not CardsConfig.Cards[entry.CardId] then t.badCard = true end
+				end
+			end
+		end
+		return t
+	end
+	local t1, t2 = tally(77, 20000), tally(77, 20000)
+	local wsum = 0
+	for _, w in CrateCfg.Contents.Weights do wsum += w end
+	local okRates = true
+	for kind, w in CrateCfg.Contents.Weights do
+		if math.abs(t1[kind] / t1.total - w / wsum) > 0.02 then okRates = false end
+	end
+	check("Caixas: taxa de cada conteúdo segue Contents.Weights (±2%, 20000 caixas)", okRates,
+		("carta=%.3f frag=%.3f energia=%.3f vida=%.3f"):format(t1.Card / t1.total, t1.Fragment / t1.total, t1.Energy / t1.total, t1.Heal / t1.total))
+	local rsum = 0
+	for _, w in CrateCfg.CardRarityWeights do rsum += w end
+	local okRar = true
+	for r, w in CrateCfg.CardRarityWeights do
+		if math.abs(t1[r] / t1.cards - w / rsum) > 0.02 then okRar = false end
+	end
+	check("Caixas: raridade das cartas segue CardRarityWeights e só sai carta que existe", okRar and not t1.badCard,
+		("comum=%.3f rara=%.3f épica=%.3f"):format(t1.Common / t1.cards, t1.Rare / t1.cards, t1.Epic / t1.cards))
+	check("Caixas: mesma semente, mesmo sorteio", t1.Card == t2.Card and t1.Heal == t2.Heal and t1.Epic == t2.Epic and t1.total == t2.total)
+	check("Caixas: de Rolls.Min a Rolls.Max coisas por caixa",
+		t1.total / 20000 >= CrateCfg.Rolls.Min and t1.total / 20000 <= CrateCfg.Rolls.Max, t1.total / 20000)
+
+	-- abrir: servidor valida distância, entrega o conteúdo, a tampa levanta e não abre duas vezes
+	loadout({ "Fireball" })
+	me.Humanoid.Health = 40
+	me.Energy = 10
+	me.EnergyStamp = require(RS.Shared.Utilities.Clock).Now()
+	local c1 = crates[1]
+	me.Model:PivotTo(CFrame.new(0, 6, 0))
+	task.wait(0.1)
+	local okFar, whyFar = LootService.Collect(c1, player)
+	check("Caixa: longe demais é rejeitada", not okFar and whyFar == "TooFar", whyFar)
+	goTo(c1)
+	c1.Data.Contents = { { Type = "Card", CardId = "Vitality", Rarity = "Rare" }, { Type = "Energy" }, { Type = "Heal" } }
+	local lid = c1.Model:FindFirstChild("Lid")
+	local hx = lid.Size.X / 2
+	local edgeBefore = lid.CFrame:PointToWorldSpace(Vector3.new(hx, 0, 0)).Y
+	local cardsBefore, hpBefore = #me.Cards, me.Humanoid.Health
+	local activeBefore = count("Crate")
+	local okOpen, whyOpen = LootService.Collect(c1, player)
+	local card = me.Cards[#me.Cards]
+	check("Caixa: abrir dá a carta sorteada (Vitalidade Rara) e conta nas estatísticas", okOpen and #me.Cards == cardsBefore + 1 and card and card.Id == "Vitality" and card.Rarity == "Rare", whyOpen)
+	check("Caixa: energia recarregada e vida curada", EntityService.GetEnergy(me) >= 10 + CrateCfg.Energy - 5 and me.Humanoid.Health >= hpBefore + CrateCfg.Heal - 0.5,
+		("energia=%.0f vida=%.0f"):format(EntityService.GetEnergy(me), me.Humanoid.Health))
+	check("Caixa: sai do loot (item, prompt e marcador), e a contagem cai",
+		LootService.Items[c1.Model] == nil and not c1.Prompt.Enabled and RS.LootMarkers:FindFirstChild(c1.Model.Name) == nil and count("Crate") == activeBefore - 1)
+	task.wait(0.7)
+	local edgeAfter = lid.CFrame:PointToWorldSpace(Vector3.new(hx, 0, 0)).Y
+	check("Caixa: a tampa levanta ao abrir (a borda livre sobe)", edgeAfter > edgeBefore + hx, ("%.2f -> %.2f"):format(edgeBefore, edgeAfter))
+	check("Caixa: não abre duas vezes", select(2, LootService.Collect(c1, player)) == "Unavailable")
+
+	-- cartas cheias: a carta sorteada vira o Fallback (energia) e nada passa do limite
+	loadout({ "Fireball" })
+	for i = 1, CardsConfig.MaxCards do CardService.Grant(me, "Vitality", "Common") end
+	me.Energy = 5
+	me.EnergyStamp = require(RS.Shared.Utilities.Clock).Now()
+	local c2 = crates[2]
+	goTo(c2)
+	c2.Data.Contents = { { Type = "Card", CardId = "Agility", Rarity = "Epic" } }
+	local okFull = LootService.Collect(c2, player)
+	check("Caixa: com as cartas cheias a carta vira energia e não passa de MaxCards",
+		okFull and #me.Cards == CardsConfig.MaxCards and EntityService.GetEnergy(me) >= 5 + CrateCfg.Energy - 5, #me.Cards)
+	EntityService.ResetMatchState(me)
+
+	-- segurar F (mesmo canal da orbe): cedo demais não vale, depois do tempo abre
+	loadout({ "Fireball" })
+	local c3 = crates[3]
+	goTo(c3)
+	c3.Data.Contents = { { Type = "Heal" } }
+	check("Caixa: segurar F inicia o canal (alerta no mapa)", LootService.BeginHold(c3, player) == true and LootService.IsChanneling(me))
+	local okEarly, whyEarly = LootService.CompleteHold(c3, player)
+	check("Caixa: completar antes do tempo é rejeitado", not okEarly and whyEarly == "NotHeld", whyEarly)
+	LootService.BeginHold(c3, player)
+	task.wait(CrateCfg.CollectSeconds + 0.1)
+	local okHeld = LootService.CompleteHold(c3, player)
+	check("Caixa: segurando o tempo todo abre", okHeld == true and LootService.Items[c3.Model] == nil)
+	check("Caixa: o canal termina ao abrir", not LootService.IsChanneling(me))
+
+	-- Cleanup remove as abertas também
+	LootService.Cleanup()
+	task.wait(0.1)
 
 	-- 6. Limpeza
 	LootService.Cleanup()
