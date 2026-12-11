@@ -222,6 +222,17 @@ local function createItem(kind: string, position: Vector3, data, counted: boolea
 		model:SetAttribute("Kind", "Crate")
 		crateIcon(base)
 		object = "Caixa de suprimentos"
+	elseif kind == "Card" then
+		-- só o ponto de coleta, invisível (flutua Hover acima do chão): o cliente desenha a carta, a aura e a animação (VFX/CardDropVFX)
+		local def = CardsConfig.Cards[data.CardId]
+		base = part(model, { Name = "Base", Size = Vector3.one * 1.4, Transparency = 1,
+			Position = position + Vector3.new(0, Config.Crate.CardDrop.Hover, 0) })
+		model:SetAttribute("Kind", "Card")
+		model:SetAttribute("CardId", data.CardId)
+		model:SetAttribute("Rarity", data.Rarity)
+		model:SetAttribute("From", data.From or base.Position)   -- de onde saltou (a caixa)
+		model:SetAttribute("Born", Workspace:GetServerTimeNow())
+		object = ("%s (%s)"):format(def.Name, CardsConfig.RarityNames[data.Rarity] or data.Rarity)
 	elseif kind == "Crystal" then
 		base = part(model, { Name = "Base", Size = Vector3.new(1.4, 3, 1.4), Material = Enum.Material.Neon,
 			Color = Color3.fromRGB(90, 220, 255), CFrame = CFrame.new(position + Vector3.new(0, 2, 0)) * CFrame.Angles(0.3, 0, 0.3) })
@@ -232,7 +243,7 @@ local function createItem(kind: string, position: Vector3, data, counted: boolea
 	model.Name = kind .. nextId
 	model.PrimaryPart = base
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = kind == "Crate" and "Abrir" or "Coletar"
+	prompt.ActionText = kind == "Crate" and "Abrir" or (kind == "Card" and "Pegar" or "Coletar")
 	prompt.ObjectText = object
 	prompt.HoldDuration = kind == "Orb" and Config.Orb.CollectSeconds or (kind == "Crate" and Config.Crate.CollectSeconds or 0)
 	prompt.MaxActivationDistance = 12
@@ -254,6 +265,13 @@ local function createItem(kind: string, position: Vector3, data, counted: boolea
 		item.Marker = marker
 	end
 	model.Parent = itemsFolder
+	if kind == "Card" then
+		-- durante o salto da caixa ainda não dá para pegar
+		prompt.Enabled = false
+		task.delay(Config.Crate.CardDrop.PopSeconds, function()
+			if not item.Taken and not item.Claimed and model.Parent then prompt.Enabled = true end
+		end)
+	end
 	if kind == "Orb" or kind == "Crate" then
 		prompt.PromptButtonHoldBegan:Connect(function(player) LootService.BeginHold(item, player) end)
 		prompt.PromptButtonHoldEnded:Connect(function(player) LootService.EndHold(item, player) end)
@@ -552,10 +570,7 @@ end
 local function applyCrateEntry(e, entry, noFallback: boolean?): string
 	local cfg = Config.Crate
 	if entry.Type == "Card" then
-		local def = CardsConfig.Cards[entry.CardId]
-		if def and CardService.Grant(e, entry.CardId, entry.Rarity) then
-			return ("Carta: %s (%s)"):format(def.Name, CardsConfig.RarityNames[entry.Rarity] or entry.Rarity)
-		end
+		-- (as cartas saem físicas da caixa: ver dropCards; uma entrada de carta que chega aqui é inválida e vira o Fallback)
 		local fb = cfg.Contents.Fallback
 		return applyCrateEntry(e, { Type = (fb == "Card" or fb == "Fragment" or noFallback) and "Energy" or fb }, true)
 	elseif entry.Type == "Fragment" then
@@ -595,14 +610,65 @@ local function openCrate(item)
 	end)
 end
 
+-- Onde a carta cai: a superfície (chão ou telhado) logo abaixo de `pos`, a partir de uma altura perto da caixa
+local function surfaceNear(pos: Vector3, refY: number): Vector3
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { itemsFolder }
+	local hit = Workspace:Raycast(Vector3.new(pos.X, refY + 6, pos.Z), Vector3.new(0, -14, 0), params)
+	return hit and hit.Position or Vector3.new(pos.X, refY, pos.Z)
+end
+
+-- As cartas sorteadas saltam da caixa aberta e caem em volta dela, cada uma um item físico (Kind "Card") que se pega com F.
+local function dropCards(crate, cards)
+	local cfg = Config.Crate.CardDrop
+	local myToken = token
+	local origin = crate.Base.Position + Vector3.new(0, 1.5, 0)
+	local center = crate.Position
+	task.delay(cfg.Delay, function()
+		if token ~= myToken or not running then return end
+		local a0 = rng:NextNumber(0, math.pi * 2)
+		for i, entry in cards do
+			local a = a0 + (i - 1) * math.pi * 2 / #cards + rng:NextNumber(-0.35, 0.35)
+			local r = rng:NextNumber(cfg.MinRadius, cfg.MaxRadius)
+			local at = surfaceNear(center + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r), center.Y)
+			createItem("Card", at, { CardId = entry.CardId, Rarity = entry.Rarity, From = origin }, false)
+		end
+	end)
+end
+
 function handlers.Crate(item, e)
 	local entries = (item.Data and item.Data.Contents) or LootService.RollCrate()
-	local got = {}
-	for _, entry in entries do table.insert(got, applyCrateEntry(e, entry)) end
+	local got, cards = {}, {}
+	for _, entry in entries do
+		if entry.Type == "Card" and CardsConfig.Cards[entry.CardId] and CardsConfig.Cards[entry.CardId].Values[entry.Rarity] then
+			table.insert(cards, entry)
+		else
+			table.insert(got, applyCrateEntry(e, entry))
+		end
+	end
 	PowerService.Sync(e)
 	openCrate(item)
+	if #cards > 0 then
+		dropCards(item, cards)
+		table.insert(got, #cards == 1 and "Uma carta saiu da caixa" or ("%d cartas saíram da caixa"):format(#cards))
+	end
 	Feedback.Broadcast("CrateOpened", { Crate = item.Model, Position = item.Position, Model = e.Model })
 	lines(e.Player, got)
+	return true
+end
+
+-- Carta no chão: pegar (F na hora) entrega ao jogador pelo CardService (tetos e MaxCards valem); cartas cheias: fica no chão.
+function handlers.Card(item, e)
+	local def = CardsConfig.Cards[item.Data.CardId]
+	local ok, why = CardService.Grant(e, item.Data.CardId, item.Data.Rarity)
+	if not ok then
+		if why == "Full" then notice(e.Player, ("Cartas cheias (máximo %d)"):format(CardsConfig.MaxCards)) end
+		return false, why
+	end
+	consume(item)
+	Feedback.Broadcast("CardCollected", { Model = e.Model, Position = item.Position, CardId = item.Data.CardId, Rarity = item.Data.Rarity })
+	lines(e.Player, { ("Carta: %s (%s)"):format(def.Name, CardsConfig.RarityNames[item.Data.Rarity] or item.Data.Rarity) })
 	return true
 end
 

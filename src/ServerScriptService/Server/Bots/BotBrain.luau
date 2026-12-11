@@ -224,8 +224,9 @@ local function pickLoot(bot, pos: Vector3, now: number)
 				want = not full and not owned[item.Data.PowerId]
 			elseif item.Kind == "Crystal" then
 				want = EntityService.GetEnergy(e) < e.EnergyMax * 0.7 or slotCount(e) > 0
-			elseif item.Kind == "Crate" then
-				want = #e.Cards < CardsConfig.MaxCards -- caixa: carta, fragmento, energia ou vida (cartas cheias não compensa)
+			elseif item.Kind == "Crate" or item.Kind == "Card" then
+				-- caixa (carta, fragmento, energia ou vida) e carta solta no chão: com as cartas cheias não compensa
+				want = #e.Cards < CardsConfig.MaxCards
 			end
 			if want and not BotNav.WasUnreachable(bot, item.Position) then
 				local d = flatDist(item.Position, pos)

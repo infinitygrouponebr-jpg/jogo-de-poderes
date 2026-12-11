@@ -19,7 +19,8 @@ segurando **F** como a orbe, e dá **cartas de atributo** e outras coisas. Todos
 - **Conteúdo (`LootService.RollCrate`):** de `Rolls.Min` a `Rolls.Max` (1 a 2) coisas, cada uma sorteada por `Contents.Weights`:
   `Card` 50 · `Fragment` 20 · `Energy` 20 · `Heal` 10 (a **taxa** de cada coisa é o peso, mude lá).
   - **Carta:** raridade por `CardRarityWeights` (Comum 55 / Rara 33 / Épica 12) e carta por `CardWeights` (1 cada; ex.: `{ Vampirism = 0.5 }`).
-    Entra por `CardService.Grant` (os tetos de `Config/Cards.Caps` e `MaxCards` continuam valendo).
+    **Sai física da caixa** (ver "Cartas no chão"); entra no jogador por `CardService.Grant` quando ele a pega (os tetos de
+    `Config/Cards.Caps` e `MaxCards` continuam valendo).
   - **Fragmento:** `EvolutionService.GrantFragment` (45 XP no poder mais fraco). **Energia:** +`Energy` (50). **Vida:** +`Heal` (35).
   - Carta que não cabe (cartas cheias) ou fragmento sem poder para evoluir viram `Contents.Fallback` (energia).
 - **Mapa:** marcador em `ReplicatedStorage.LootMarkers` com `Kind = "Crate"` (ponto dourado quadrado no mapa). Ícone de baú (`Icons.Chest`)
@@ -29,10 +30,27 @@ segurando **F** como a orbe, e dá **cartas de atributo** e outras coisas. Todos
 - **Bots:** `BotBrain.pickLoot` considera caixas (`want` = cartas não cheias; +60 no score se ainda faltam poderes, 0 com os slots cheios;
   telhado passa pelo BotParkour como as orbes). Seguram F pelo mesmo `BeginHold` e abrem pelo `CompleteHold`.
 
+## Cartas no chão
+- Ao abrir, `Delay` (0,3 s) depois, cada carta sorteada vira um item físico `Kind = "Card"` (`LootService.createItem`), em volta da caixa
+  (`CardDrop.MinRadius` a `MaxRadius`, apoiada no chão ou telhado). O servidor só cria o ponto de coleta (invisível, `Hover` = 2,6 studs
+  acima do chão) com os atributos `CardId`, `Rarity`, `From` (a caixa) e `Born`; o cliente desenha tudo.
+- **Pegar:** `ProximityPrompt` "Pegar", **F na hora** (sem segurar), ligado depois do salto (`PopSeconds` 0,75 s). `handlers.Card` chama
+  `CardService.Grant`; com as 8 cartas cheias avisa "Cartas cheias" e a carta **fica no chão** (vale de novo ao descartar uma).
+  Fica no mapa até o fim da partida; não aparece no mapa M.
+- **Cliente (`Client/VFX/CardDropVFX`):** a carta é uma placa fina (2,7 x 3,7 studs) com a arte na frente e verso liso. **Salta** da caixa
+  em arco (girando rápido e crescendo) e depois **gira devagar e sobe e desce de leve**. A **aura** muda com a raridade
+  (`Config/Cards.RarityColors`: Comum branca, Rara azul, Épica roxa) e quanto mais rara, maior e mais forte (`LOOK` no módulo): brilho que
+  pulsa, luz, fagulhas e um anel no chão. Nome da carta de perto e brilho na cor da raridade ao ser pega (evento `CardCollected`).
+- **Arte:** `Config/Icons.CardArt(cardId)`; os ids ficam em `cardArt` no `Icons.luau` (1 imagem por carta, 7). Sem arte, a carta é desenhada com
+  o ícone do atributo e o nome (provisório).
+- **Bots:** pegam cartas do chão enquanto não estão com as cartas cheias (`BotBrain.pickLoot`).
+
 ## Testes
-- `Tests/LootTests` (89): quantidade/afastamento/telhado, modelo e prompt, apoio no chão, marcador, taxas do sorteio (20000 caixas),
+- `Tests/LootTests` (101): quantidade/afastamento/telhado, modelo e prompt, apoio no chão, marcador, taxas do sorteio (20000 caixas),
   semente, abrir (carta, energia, vida, tampa, dupla), cartas cheias, segurar F cedo/completo, limpeza.
-- `Tests/CrateBotTests` (jogo real, Script temporário, ver o cabeçalho): com só uma caixa livre, um bot abriu a do chão (4 s) e a de um
-  telhado (36 s, com escalada).
+- `Tests/CrateBotTests` (12, jogo real, Script temporário, ver o cabeçalho): com só uma caixa livre, um bot abriu a do chão e a de um
+  telhado (com escalada), as 2 cartas saltaram e bots as pegaram.
+- Conferido no cliente por valores (não por imagem): cartas com 2,7 x 3,7 x 0,1, girando, com altura variando; cor do anel e da luz
+  branca / azul / roxa, luz e anel maiores nas mais raras, emissores ligados.
 - Não verificado: a aparência (as capturas de tela deste ambiente não desenham o mundo 3D nem os BillboardGuis), o som, a barra e o
   brilho vistos por um jogador.

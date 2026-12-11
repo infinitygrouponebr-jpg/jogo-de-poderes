@@ -23,6 +23,8 @@ return {
 	RarityWeights = { Common = 70, Rare = 25, Epic = 5 },
 	RarityOrder = { "Common", "Rare", "Epic" },
 	RarityNames = { Common = "Comum", Rare = "Rara", Epic = "Épica" },
+	-- cor da aura da carta no chão (e das bordas): Comum branca, Rara azul, Épica roxa
+	RarityColors = { Common = Color3.fromRGB(240, 240, 245), Rare = Color3.fromRGB(70, 150, 255), Epic = Color3.fromRGB(175, 85, 255) },
 
 	StatNames = {
 		Health = "Vida máxima", Resist = "Resistência", Speed = "Velocidade", Energy = "Energia máxima",

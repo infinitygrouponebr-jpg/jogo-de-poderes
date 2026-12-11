@@ -1,5 +1,14 @@
 # Histórico de mudanças
 
+## 2026-12-16 (cartas físicas)
+- **As cartas saem da caixa e caem no chão** (`docs/CAIXAS.md`, "Cartas no chão"): ao abrir a caixa, cada carta sorteada salta em arco e cai em
+  volta como item físico (F na hora para pegar; com as 8 cartas cheias ela fica no chão). A carta é uma placa que gira devagar e sobe e desce
+  de leve, com **aura na cor da raridade** (Comum branca, Rara azul, Épica roxa; mais rara = brilho, luz e anel maiores). Energia, vida e
+  fragmento continuam entrando direto. Bots também pegam as cartas. `Client/VFX/CardDropVFX`, `Config/Cards.RarityColors`, `Icons.CardArt`.
+  **A arte das 7 cartas ainda não foi aplicada** (aguardando as imagens; até lá a carta mostra o ícone do atributo e o nome).
+  Testes (Play): LootTests 101/101, CrateBotTests 12/12. Não visto na tela (a captura do ambiente não desenha o 3D): aparência, salto e aura
+  precisam de olho humano; conferi por valores no cliente que giram, flutuam e têm a cor da raridade.
+
 ## 2026-12-16 (caixas de suprimentos)
 - **Caixas de loot pelo mapa** (modelo `Crate_Weapon_Rig`, asset 96704554545475, em `ServerStorage.LootCrate`; ver `docs/CAIXAS.md`): ~1 por
   jogador (6 a 24), 25% em telhados, afastadas das orbes e entre si. Abrem segurando F como a orbe (expõe no mapa, cancela com dano) e dão

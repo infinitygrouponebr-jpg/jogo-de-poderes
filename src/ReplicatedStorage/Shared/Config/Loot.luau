@@ -65,6 +65,13 @@ return {
 		CardWeights = {},                      -- peso por carta, ex.: { Vampirism = 0.5 } (padrão 1 para cada carta)
 		Energy = 50,                           -- energia recarregada (cristal dá 35)
 		Heal = 35,                             -- vida curada (a regeneração automática está desligada)
+		-- as CARTAS saem da caixa e caem no chão em volta (itens físicos, F para pegar); o resto do conteúdo entra direto
+		CardDrop = {
+			Delay = 0.3,                       -- segundos depois de abrir até as cartas saltarem (a tampa levanta primeiro)
+			PopSeconds = 0.75,                 -- duração do salto da caixa até o chão (o prompt liga no fim)
+			MinRadius = 4.5, MaxRadius = 7.5,  -- onde caem, em volta da caixa (studs)
+			Hover = 2.6,                       -- altura em que a carta flutua acima do chão
+		},
 		OpenedSeconds = 6,                     -- a caixa aberta fica no chão (tampa levantada) antes de sumir
 		IconMaxDistance = 90,                  -- ícone flutuando acima da caixa
 	},

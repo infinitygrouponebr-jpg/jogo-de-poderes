@@ -64,6 +64,7 @@ function Tests.RunAll()
 	for _, case in { { "chão", ground }, { "telhado", roof } } do
 		local label, target = case[1], case[2]
 		if target then
+			target.Data.Contents = { { Type = "Card", CardId = "Vitality", Rarity = "Rare" }, { Type = "Card", CardId = "Agility", Rarity = "Common" } }
 			local restore = isolate(target)
 			local before = BotParkour.Stats.Ok
 			local t0 = os.clock()
@@ -75,6 +76,23 @@ function Tests.RunAll()
 				check(("Bot subiu para pegar a caixa do telhado (escaladas concluídas +%d)"):format(BotParkour.Stats.Ok - before), BotParkour.Stats.Ok > before)
 			end
 			check("A caixa aberta saiu da lista de loot e o prompt foi desligado", target.Taken and not target.Prompt.Enabled and LootService.Items[target.Model] == nil)
+			-- as 2 cartas saltam da caixa e um bot (que não está de cartas cheias) as pega do chão
+			local drops = {}
+			waitFor(function()
+				for _, it in LootService.Items do
+					if it.Kind == "Card" and not table.find(drops, it) then table.insert(drops, it) end
+				end
+				return #drops >= 2
+			end, 3)
+			check(("As cartas saíram da caixa do %s (%d itens)"):format(label, #drops), #drops == 2)
+			local t1 = os.clock()
+			local grabbed = waitFor(function()
+				for _, it in drops do
+					if not it.Taken then return false end
+				end
+				return #drops > 0
+			end, 90)
+			check(("Bots pegaram as cartas do chão (%.0f s)"):format(os.clock() - t1), grabbed and true or false)
 		end
 	end
 	return Tests._report(results)

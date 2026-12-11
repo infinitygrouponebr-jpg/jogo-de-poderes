@@ -410,7 +410,7 @@ function Tests.RunAll()
 	check("Caixas: de Rolls.Min a Rolls.Max coisas por caixa",
 		t1.total / 20000 >= CrateCfg.Rolls.Min and t1.total / 20000 <= CrateCfg.Rolls.Max, t1.total / 20000)
 
-	-- abrir: servidor valida distância, entrega o conteúdo, a tampa levanta e não abre duas vezes
+	-- abrir: servidor valida distância, entrega o que entra direto, a tampa levanta e não abre duas vezes
 	loadout({ "Fireball" })
 	me.Humanoid.Health = 40
 	me.Energy = 10
@@ -421,15 +421,15 @@ function Tests.RunAll()
 	local okFar, whyFar = LootService.Collect(c1, player)
 	check("Caixa: longe demais é rejeitada", not okFar and whyFar == "TooFar", whyFar)
 	goTo(c1)
-	c1.Data.Contents = { { Type = "Card", CardId = "Vitality", Rarity = "Rare" }, { Type = "Energy" }, { Type = "Heal" } }
+	c1.Data.Contents = { { Type = "Card", CardId = "Vitality", Rarity = "Rare" }, { Type = "Card", CardId = "Agility", Rarity = "Epic" },
+		{ Type = "Energy" }, { Type = "Heal" } }
 	local lid = c1.Model:FindFirstChild("Lid")
 	local hx = lid.Size.X / 2
 	local edgeBefore = lid.CFrame:PointToWorldSpace(Vector3.new(hx, 0, 0)).Y
 	local cardsBefore, hpBefore = #me.Cards, me.Humanoid.Health
 	local activeBefore = count("Crate")
 	local okOpen, whyOpen = LootService.Collect(c1, player)
-	local card = me.Cards[#me.Cards]
-	check("Caixa: abrir dá a carta sorteada (Vitalidade Rara) e conta nas estatísticas", okOpen and #me.Cards == cardsBefore + 1 and card and card.Id == "Vitality" and card.Rarity == "Rare", whyOpen)
+	check("Caixa: abrir NÃO entrega a carta direto (ela sai física da caixa)", okOpen and #me.Cards == cardsBefore, whyOpen)
 	check("Caixa: energia recarregada e vida curada", EntityService.GetEnergy(me) >= 10 + CrateCfg.Energy - 5 and me.Humanoid.Health >= hpBefore + CrateCfg.Heal - 0.5,
 		("energia=%.0f vida=%.0f"):format(EntityService.GetEnergy(me), me.Humanoid.Health))
 	check("Caixa: sai do loot (item, prompt e marcador), e a contagem cai",
@@ -439,17 +439,67 @@ function Tests.RunAll()
 	check("Caixa: a tampa levanta ao abrir (a borda livre sobe)", edgeAfter > edgeBefore + hx, ("%.2f -> %.2f"):format(edgeBefore, edgeAfter))
 	check("Caixa: não abre duas vezes", select(2, LootService.Collect(c1, player)) == "Unavailable")
 
-	-- cartas cheias: a carta sorteada vira o Fallback (energia) e nada passa do limite
-	loadout({ "Fireball" })
-	for i = 1, CardsConfig.MaxCards do CardService.Grant(me, "Vitality", "Common") end
+	-- cartas físicas: caem em volta da caixa, apoiadas, com os dados da carta, e só dá para pegar depois do salto
+	local cardItems = {}
+	for _, it in LootService.Items do if it.Kind == "Card" then table.insert(cardItems, it) end end
+	check("Cartas: as 2 cartas sorteadas viraram 2 itens físicos (Kind Card)", #cardItems == 2, #cardItems)
+	local vit, agi
+	for _, it in cardItems do
+		if it.Data.CardId == "Vitality" then vit = it elseif it.Data.CardId == "Agility" then agi = it end
+	end
+	check("Cartas: guardam carta e raridade sorteadas (Vitalidade Rara, Agilidade Épica)",
+		vit ~= nil and vit.Data.Rarity == "Rare" and vit.Model:GetAttribute("Rarity") == "Rare" and vit.Model:GetAttribute("CardId") == "Vitality"
+			and agi ~= nil and agi.Data.Rarity == "Epic" and agi.Model:GetAttribute("Rarity") == "Epic")
+	local dropCfg = CrateCfg.CardDrop
+	local nearOk, groundOk = true, true
+	for _, it in cardItems do
+		local d = Vector3.new(it.Position.X - c1.Position.X, 0, it.Position.Z - c1.Position.Z).Magnitude
+		if d < dropCfg.MinRadius - 0.1 or d > dropCfg.MaxRadius + 0.1 then nearOk = false end
+		local g = workspace:Raycast(it.Position + Vector3.new(0, 1, 0), Vector3.new(0, -3, 0))
+		if not g or math.abs(g.Position.Y - it.Position.Y) > 0.6 then groundOk = false end
+		if math.abs(it.Base.Position.Y - it.Position.Y - dropCfg.Hover) > 0.01 then groundOk = false end
+	end
+	check("Cartas: caem em volta da caixa (MinRadius a MaxRadius)", nearOk)
+	check("Cartas: apoiadas na superfície e flutuando Hover acima dela", groundOk)
+	check("Cartas: vêm com origem (From) e instante (Born) para o salto no cliente",
+		typeof(vit.Model:GetAttribute("From")) == "Vector3" and typeof(vit.Model:GetAttribute("Born")) == "number")
+	check("Cartas: prompt 'Pegar' com F e sem segurar; desligado durante o salto", vit.Prompt.ActionText == "Pegar"
+		and vit.Prompt.HoldDuration == 0 and vit.Prompt.KeyboardKeyCode == Enum.KeyCode.F and not vit.Prompt.Enabled)
+	task.wait(dropCfg.PopSeconds + 0.15)
+	check("Cartas: o prompt liga quando o salto termina", vit.Prompt.Enabled and agi.Prompt.Enabled)
+
+	-- pegar a carta
+	me.Model:PivotTo(CFrame.new(0, 6, 0))
+	task.wait(0.1)
+	local okF, whyF = LootService.Collect(vit, player)
+	check("Carta: longe demais é rejeitada", not okF and whyF == "TooFar", whyF)
+	goTo(vit)
+	local okC = LootService.Collect(vit, player)
+	local got = me.Cards[#me.Cards]
+	check("Carta: pegar entrega a carta certa (Vitalidade Rara) e conta nas estatísticas",
+		okC and #me.Cards == cardsBefore + 1 and got and got.Id == "Vitality" and got.Rarity == "Rare")
+	check("Carta: o item some do mapa depois de pega e não pega duas vezes",
+		LootService.Items[vit.Model] == nil and vit.Model.Parent == nil and select(2, LootService.Collect(vit, player)) == "Unavailable")
+
+	-- cartas cheias: a carta fica no chão (e vale de novo quando abre espaço)
+	for _ = #me.Cards + 1, CardsConfig.MaxCards do CardService.Grant(me, "Vitality", "Common") end
+	goTo(agi)
+	local okFull, whyFull = LootService.Collect(agi, player)
+	check("Carta: com as cartas cheias não pega, avisa e a carta fica no chão",
+		not okFull and whyFull == "Full" and LootService.Items[agi.Model] ~= nil and agi.Model.Parent ~= nil and #me.Cards == CardsConfig.MaxCards, whyFull)
+	CardService.Discard(me, me.Cards[1].Uid)
+	local okAfter = LootService.Collect(agi, player)
+	check("Carta: abrindo espaço (descartar uma), a carta do chão pode ser pega", okAfter and me.Cards[#me.Cards].Id == "Agility" and me.Cards[#me.Cards].Rarity == "Epic")
+
+	-- fragmento sem poder para evoluir vira energia (Fallback)
+	loadout({})
 	me.Energy = 5
 	me.EnergyStamp = require(RS.Shared.Utilities.Clock).Now()
 	local c2 = crates[2]
 	goTo(c2)
-	c2.Data.Contents = { { Type = "Card", CardId = "Agility", Rarity = "Epic" } }
-	local okFull = LootService.Collect(c2, player)
-	check("Caixa: com as cartas cheias a carta vira energia e não passa de MaxCards",
-		okFull and #me.Cards == CardsConfig.MaxCards and EntityService.GetEnergy(me) >= 5 + CrateCfg.Energy - 5, #me.Cards)
+	c2.Data.Contents = { { Type = "Fragment" } }
+	local okFrag = LootService.Collect(c2, player)
+	check("Caixa: fragmento sem poder para evoluir vira energia", okFrag and EntityService.GetEnergy(me) >= 5 + CrateCfg.Energy - 5, EntityService.GetEnergy(me))
 	EntityService.ResetMatchState(me)
 
 	-- segurar F (mesmo canal da orbe): cedo demais não vale, depois do tempo abre

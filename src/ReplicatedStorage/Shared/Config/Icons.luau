@@ -24,6 +24,12 @@ local ids = {
 	PowerFireball = "rbxassetid://129872037762519", PowerElectricFist = "rbxassetid://111867381453860", PowerSingularity = "rbxassetid://131786675162901",
 }
 
+-- Arte de cada carta de atributo (1 imagem por carta; a raridade aparece na cor da aura). Id = "rbxassetid://..." devolvido por upload_image.
+-- Carta sem arte aqui é desenhada com o nome e o ícone do atributo (provisório).
+local cardArt = {
+	-- Vitality = "", Resistance = "", Agility = "", Energy = "", Recovery = "", Precision = "", Vampirism = "",
+}
+
 local powerIcons = {
 	ElectricFist = "PowerElectricFist", ElectricDash = "Mobility", Fireball = "PowerFireball", Singularity = "PowerSingularity",
 }
@@ -53,6 +59,10 @@ end
 
 function Icons.ForCategory(category: string): string
 	return ids[category] or ""
+end
+
+function Icons.CardArt(cardId: string): string
+	return cardArt[cardId] or ""
 end
 
 function Icons.ForStat(stat: string): string
