@@ -37,6 +37,7 @@ function BotAnim.Attach(bot)
 		Walk = load(animator, pub("Base/walk v3"), Enum.AnimationPriority.Movement, true),
 		Run = load(animator, pub("Base/run v4"), Enum.AnimationPriority.Movement, true),
 		Fall = load(animator, pub("Base/fall"), Enum.AnimationPriority.Movement, true),
+		Climb = load(animator, pub("Base/Climbing"), Enum.AnimationPriority.Action, true),
 		Jump = load(animator, pub("Base/jump"), Enum.AnimationPriority.Movement, false),
 		Lights = {}, Heavies = {},
 		Current = nil, AirSince = nil,
@@ -84,7 +85,7 @@ end
 -- Locomoção: chamado a cada Tick com a velocidade plana e se está no ar.
 function BotAnim.Update(bot, flatSpeed: number, airborne: boolean)
 	local A = bot.Anim
-	if not A then return end
+	if not A or bot.Climb then return end
 	local now = os.clock()
 	if airborne then
 		A.AirSince = A.AirSince or now
@@ -98,6 +99,21 @@ function BotAnim.Update(bot, flatSpeed: number, airborne: boolean)
 		switch(A, "Walk", 0.2, math.clamp(flatSpeed / MovementConfig.walkRateSpeed, 0.5, 1.6))
 	else
 		switch(A, "Run", 0.18, math.clamp(flatSpeed / MovementConfig.runNatural, 0.7, 2))
+	end
+end
+
+-- Subida de parede (BotParkour): o clipe de escalada é o mesmo que o jogador usa.
+function BotAnim.SetClimb(bot, on: boolean)
+	local A = bot.Anim
+	if not A or not A.Climb then return end
+	if on then
+		local prev = A.Current and A[A.Current]
+		if prev and prev.IsPlaying then prev:Stop(0.1) end
+		A.Current = "Climb"
+		A.Climb:Play(0.15)
+	else
+		A.Climb:Stop(0.2)
+		A.Current = nil
 	end
 end
 

@@ -1,5 +1,15 @@
 # Histórico de mudanças
 
+## 2026-12-15 (bots sobem nos telhados)
+- **Bots pegam as orbes de telhado** (`Server/Bots/BotParkour`, ver `docs/BOTS.md`): antes ignoravam as 313 orbes de telhado (o
+  Pathfinding não liga chão a telhado). Agora planejam a subida pela fachada (79% dos pontos, 247/313), andam até a base, escalam com
+  a animação de escalada do jogador, e depois descem pela borda. Integração no `BotBrain` (loot de telhado, descida automática quando
+  não há mais o que fazer lá em cima, troca de fachada se a subida falhar) e `BotAnim.SetClimb`.
+  Testes (jogo real, Script temporário): `BotParkourTests` 7/7 (9 subidas+descidas de 19 a 74 studs, e um bot buscou sozinho uma orbe
+  de telhado em 13-38 s pelo cérebro); `BotTests` 19/19; console sem erros. **Não visto na tela:** a aparência da escalada (animação
+  e movimento) nem partidas longas com vários jogadores. Limites: 66 telhados sem fachada utilizável seguem ignorados; bots não levam
+  dano de queda.
+
 ## 2026-12-14 (ícones das orbes encobertos pela névoa)
 - **Ícone do poder sobre a orbe encoberto pela névoa** (`VFX/LootOrbVFX`): o BillboardGui comum não escreve profundidade, então a
   Atmosphere do jogo o "esmaecia" conforme o que está atrás (olhando para o horizonte, névoa por cima do ícone). Agora o ícone é

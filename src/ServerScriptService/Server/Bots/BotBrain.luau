@@ -22,6 +22,7 @@ local ZoneService = require(script.Parent.Parent.Zone.ZoneService)
 local MatchService = require(script.Parent.Parent.Match.MatchService)
 local BotNav = require(script.Parent.BotNav)
 local BotCombat = require(script.Parent.BotCombat)
+local BotParkour = require(script.Parent.BotParkour)
 
 local BotBrain = {}
 
@@ -226,6 +227,8 @@ local function pickLoot(bot, pos: Vector3, now: number)
 			if want and not BotNav.WasUnreachable(bot, item.Position) then
 				local d = flatDist(item.Position, pos)
 				local score = d + (item.Kind == "Crystal" and 120 or 0) + bot.Rng:NextNumber(0, 25)
+				-- telhado: dá trabalho (andar até a fachada e escalar), então só compensa um pouco mais
+				if item.Position.Y > BotParkour.ROOF_Y then score += 45 end
 				if bot.LootItem == item then score -= 40 end
 				if not bestScore or score < bestScore then best, bestScore = item, score end
 			end
@@ -340,6 +343,11 @@ function BotBrain.Tick(bot, now: number, dt: number)
 	bot.WantsNavTo = nil
 	bot.MoveDir = nil
 	bot.Sprint = false
+
+	-- parkour: escalando um telhado, ou descendo de um telhado onde não há mais o que fazer (controla o movimento sozinho)
+	if bot.Climb and not StatusService.CanMove(e) then BotParkour.Abort(bot, "sem controle (atordoado)") end
+	if BotParkour.Tick(bot, goal, bot.LootCandidate, goal == "Fight", now) then return end
+
 	if not StatusService.CanMove(e) or e.Casting then
 		bot.MoveDir = Vector3.zero
 		if goal == "Fight" and bot.Target and e.Casting then
@@ -428,6 +436,58 @@ function BotBrain.Tick(bot, now: number, dt: number)
 			end
 			return
 		end
+		-- orbe em telhado e o bot está no chão: vai até a fachada e escala (BotParkour)
+		if item.Position.Y > BotParkour.ROOF_Y and not BotParkour.OnRoof(bot) then
+			local rp = bot.RoofPlan
+			if not rp or rp.Item ~= item then
+				rp = { Item = item, Cands = BotParkour.Plan(item.Position), Used = {} }
+				rp.Cur = BotParkour.Choose(rp.Cands, pos, rp.Used)
+				bot.RoofPlan = rp
+			end
+			if bot.ClimbResult == "abort" then
+				-- a subida anterior falhou: troca de fachada
+				bot.ClimbResult = nil
+				if rp.Cur then rp.Used[rp.Cur] = true end
+				rp.Cur = BotParkour.Choose(rp.Cands, pos, rp.Used)
+				rp.NearSince = nil
+			end
+			local cand = rp.Cur
+			if not cand then
+				BotNav.MarkUnreachable(bot, item.Position)
+				bot.LootCandidate = nil
+				bot.RoofPlan = nil
+				BotNav.Stop(bot)
+				return
+			end
+			local toBase = flat(cand.Base - pos)
+			if toBase.Magnitude < 5 and math.abs(cand.Base.Y - pos.Y) < 5 then
+				-- chegou na fachada: encosta na posição de partida e escala
+				BotNav.Stop(bot)
+				rp.NearSince = rp.NearSince or now
+				if toBase.Magnitude < 0.9 then
+					BotParkour.StartClimb(bot, cand)
+					rp.NearSince = nil
+				elseif now - rp.NearSince > 3.5 then
+					rp.Used[cand] = true -- não consegue se posicionar: tenta outra fachada
+					rp.Cur = BotParkour.Choose(rp.Cands, pos, rp.Used)
+					rp.NearSince = nil
+				else
+					bot.MoveDir = toBase.Unit
+					bot.FaceDir = cand.WallDir
+				end
+				return
+			end
+			rp.NearSince = nil
+			bot.WantsNavTo = cand.Base
+			bot.Sprint = true
+			if BotNav.Status(bot) == "Failed" then
+				rp.Used[cand] = true
+				rp.Cur = BotParkour.Choose(rp.Cands, pos, rp.Used)
+				BotNav.Stop(bot)
+			end
+			return
+		end
+		bot.RoofPlan = nil
 		bot.WantsNavTo = item.Position
 		bot.Sprint = true
 		if BotNav.Status(bot) == "Failed" then

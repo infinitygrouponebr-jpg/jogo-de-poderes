@@ -350,7 +350,8 @@ local function applyMovement(bot, now: number, dt: number)
 
 	if not StatusService.CanMove(e) then moveDir = Vector3.zero end
 	hum:Move(moveDir, false)
-	if jump and hum.FloorMaterial ~= Enum.Material.Air then hum.Jump = true end
+	if (jump or bot.ForceJump) and hum.FloorMaterial ~= Enum.Material.Air then hum.Jump = true end
+	bot.ForceJump = false
 
 	local moving = moveDir.Magnitude > 0.1
 	if (e.Sprinting == true) ~= (bot.Sprint and moving) then SprintService.Set(e, bot.Sprint and moving) end

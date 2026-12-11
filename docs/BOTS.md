@@ -24,7 +24,14 @@ Bots por partida = `clamp(Target − jogadores reais, MinBots, MaxBots)`. 1 joga
   (`MeleeService.Attack/SetBlocking/Dash`, `PowerService.TryCast`). Dificuldade muda a *execução* (reação 200–320 ms, erro de mira,
   velocidade de giro, antecipação), não as decisões.
 - **BotDrop** — descida guiada pelo servidor espelhando o `DropController` (planar/mergulho/freio, fase de pouso, limite do mapa).
-- **BotAnim** — animações no Animator do servidor (parado/andar/correr/cair/pular, golpes leve/pesado, bloqueio, dash).
+- **BotAnim** — animações no Animator do servidor (parado/andar/correr/cair/pular, golpes leve/pesado, bloqueio, dash, escalada).
+- **BotParkour** — telhados. O Pathfinding não liga chão a telhado (os jogadores sobem pelo parkour do LXSTRZG), então o bot faz o
+  equivalente: `Plan` acha, por ponto de telhado, as bordas do telhado e a base da fachada no chão (parede reta, nada de beiral em
+  cima, chão firme; cache); o cérebro leva o bot até a base com a navegação normal, `StartClimb` sobe a parede com
+  `LinearVelocity` (17 studs/s, clipe "Base/Climbing" que o jogador também usa), passa da beirada e dá um passo para dentro.
+  Sem orbe para pegar lá em cima (ou com outro objetivo), o bot **desce sozinho**: anda até a borda mais próxima e sai por ela.
+  Subidas que dão errado (tempo, deriva, atordoamento) são abortadas e o cérebro tenta outra fachada; sem nenhuma, marca a orbe
+  como inalcançável. Orbes de telhado custam +45 no score do cérebro. `Workspace.DevBotDebug = true` avisa subidas abortadas.
 
 ## Níveis e personalidades (`Config/Bots`)
 Níveis: Fácil (40 %) / Normal (45 %) / Difícil (15 %). Personalidades: Brawler (luta), Looter (coleta), Careful (cautelosa).
@@ -39,6 +46,8 @@ Atributos no Workspace: `DevBotDebug=true` (atributos `BotGoal/BotTier/BotNav/Bo
 médio/máx. do loop), `DevBotCount=<n>` (força a quantidade de bots). **Remova os atributos `Dev*` antes de publicar.**
 
 ## Testes
+`Server/Tests/BotParkourTests` (7 checagens: cobertura de telhados, 9 subidas/descidas diretas de 19 a 74 studs de altura e um bot
+indo buscar sozinho a orbe de telhado; roda no jogo real com um Script temporário, ver o cabeçalho do arquivo).
 `Server/Tests/BotTests` (19 checagens: contagem de preenchimento, nomes únicos, registro no EntityService, nada que revele "bot", navegação
 ~130 studs, coleta de orbe com validação de tempo, golpe, poder, bloqueio com custo de estamina).
 Rodar em Play (datamodel Server) com `DevMinPlayers=99`, `DevCombatAlways=true`, `DevNoMovementCheck=true`:
@@ -47,7 +56,8 @@ Também verificado jogando: partida completa com 1 jogador + 19 bots (queda, loo
 tempo de quadro ~16,7 ms médio (p95 ≈ 18 ms) com 19 bots.
 
 ## Limites conhecidos
-- Orbes em telhados não são alcançáveis pelos bots (ignorados).
+- Telhados: 247 dos 313 pontos têm subida planejada (79%); os outros 66 (parede com beiral/varanda, caixa d'água etc.) continuam
+  ignorados pelos bots. Bots não levam dano de queda ao descer (já era assim; só jogadores levam).
 - Bots não têm ragdoll; o corpo some depois de `CorpseSeconds` (8 s).
 - Com um único jogador real como "doador", todos os bots ficam com a mesma camisa/calça (a variedade cresce com mais jogadores reais).
 - Não verificado: aparência/animações vistas em tela (a janela 3D do Studio renderiza preta nesta máquina), sons, comportamento com
