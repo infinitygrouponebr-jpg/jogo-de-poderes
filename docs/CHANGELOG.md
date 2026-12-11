@@ -1,5 +1,14 @@
 # Histórico de mudanças
 
+## 2026-12-14 (ícones das orbes encobertos pela névoa)
+- **Ícone do poder sobre a orbe encoberto pela névoa** (`VFX/LootOrbVFX`): o BillboardGui comum não escreve profundidade, então a
+  Atmosphere do jogo o "esmaecia" conforme o que está atrás (olhando para o horizonte, névoa por cima do ícone). Agora o ícone é
+  `AlwaysOnTop` (nítido) e a oclusão é feita à mão: a cada ~0,12 s cada orbe confere a linha de visão câmera → ícone (raycast ignorando
+  peças invisíveis, o próprio personagem e os visuais das orbes); atrás de parede/água o ícone some com fade. Tamanho acompanha a
+  distância (30–52 px), alcance 160 studs.
+  **Hipótese, não confirmada na tela:** a captura do Studio não desenha BillboardGui (nem um quadrado vermelho de teste), então só
+  conferi os números (ícone habilitado/tamanho/oclusão coerentes com um raycast próprio, sem erros no console).
+
 ## 2026-12-13 (bug dos ícones na fonte, placar final novo)
 - **Bug: ícones/corpos de orbes "nascendo" na fonte do parque.** Causa: `LootOrbVFX` criava as peças de cada orbe em (0,0,0) e só o `update`
   as levava ao lugar, e isso só acontecia com o jogador a menos de 130 studs. Toda orbe mais longe ficava empilhada na origem do mundo

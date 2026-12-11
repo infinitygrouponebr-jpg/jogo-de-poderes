@@ -30,7 +30,9 @@ local SLEEP_DIST = 130      -- além disto o VFX da orbe dorme (sem partículas)
 local BOB_HEIGHT = 0.42
 local BOB_SPEED = 1.5
 local BODY_SCALE = 1.35        -- o corpo da orbe é maior que o desenhado nos estilos (lê melhor no chão)
-local ICON_MAX_DIST = 220      -- ícone do poder flutuando acima da orbe (só os PODERES têm; o cristal de energia é outro)
+local ICON_MAX_DIST = 160      -- ícone do poder flutuando acima da orbe (só os PODERES têm; o cristal de energia é outro)
+local ICON_OFFSET = 4.6         -- altura do ícone acima da orbe
+local ICON_LOS_EVERY = 0.12     -- de quanto em quanto tempo cada orbe confere se há algo entre a câmera e o ícone
 
 local VP = Enum.ParticleOrientation.VelocityPerpendicular
 local VPar = Enum.ParticleOrientation.VelocityParallel
@@ -260,8 +262,11 @@ local function build(model: Model, base: BasePart)
 		local iconGui = Instance.new("BillboardGui")
 		iconGui.Name = "PowerIcon"
 		iconGui.Size = UDim2.fromOffset(42, 42)
-		iconGui.StudsOffset = Vector3.new(0, 4.6, 0)
-		iconGui.AlwaysOnTop = false
+		iconGui.StudsOffset = Vector3.new(0, ICON_OFFSET, 0)
+		-- AlwaysOnTop: o ícone de um BillboardGui comum é "esmaecido" pela Atmosphere conforme a profundidade do que está ATRÁS dele
+		-- (a GUI não escreve profundidade), então olhando para o horizonte a névoa cobria o ícone. Em AlwaysOnTop ele fica nítido e
+		-- quem esconde o ícone atrás de paredes/água é a conferência de linha de visão no `update` (v.iconAlpha).
+		iconGui.AlwaysOnTop = true
 		iconGui.LightInfluence = 0
 		iconGui.MaxDistance = ICON_MAX_DIST
 		iconGui.Adornee = root
@@ -271,7 +276,9 @@ local function build(model: Model, base: BasePart)
 		img.Image = Icons.ForPower(powerId)
 		img.ImageColor3 = Icons.PowerTint(powerId, col:Lerp(Color3.new(1, 1, 1), 0.25))
 		img.Parent = iconGui
+		iconGui.Enabled = false
 		iconGui.Parent = root
+		v.iconGui, v.iconImg, v.iconAlpha, v.iconWant, v.iconNext = iconGui, img, 1, 1, 0
 	end
 
 	-- nome do poder acima da orbe: invisível ao longe, aparece (fade) ao chegar perto
@@ -357,6 +364,30 @@ local function untrack(model: Instance)
 	Debris:AddItem(v.folder, 1.5)
 end
 
+-- Linha de visão câmera -> ícone: paredes, telhados e água (mesmo translúcidos) escondem o ícone; peças invisíveis, o próprio
+-- personagem e os visuais das orbes não contam.
+local losParams = RaycastParams.new()
+losParams.FilterType = Enum.RaycastFilterType.Exclude
+losParams.IgnoreWater = true
+local function iconVisible(from: Vector3, to: Vector3, ignore: { Instance }): boolean
+	local dir = to - from
+	local dist = dir.Magnitude
+	if dist < 1 then return true end
+	local filter = table.clone(ignore)
+	for _ = 1, 4 do
+		losParams.FilterDescendantsInstances = filter
+		local hit = Workspace:Raycast(from, dir.Unit * (dist - 0.5), losParams)
+		if not hit then return true end
+		local part = hit.Instance
+		if part.Transparency >= 0.95 and not part:IsA("Terrain") then
+			table.insert(filter, part) -- parede invisível / gatilho: ignora e continua
+		else
+			return false
+		end
+	end
+	return true
+end
+
 local function update(dt: number)
 	local t = os.clock()
 	local player = Players.LocalPlayer
@@ -370,6 +401,30 @@ local function update(dt: number)
 		local d = ref and (center - ref).Magnitude or math.huge
 		local awake = d < SLEEP_DIST
 		if awake ~= v.awake then setAwake(v, awake) end
+
+		-- ícone do poder: some atrás de obstáculos (fade), tamanho acompanha a distância
+		local gui_ = v.iconGui
+		if gui_ then
+			if d > ICON_MAX_DIST or not cam then
+				v.iconWant = 1
+			elseif t >= v.iconNext then
+				v.iconNext = t + ICON_LOS_EVERY * (0.8 + math.random() * 0.4)
+				local ignore: { Instance } = { visualsFolder }
+				local items = Workspace:FindFirstChild("LootItems")
+				if items then table.insert(ignore, items) end
+				if player.Character then table.insert(ignore, player.Character) end
+				v.iconWant = iconVisible(cam.CFrame.Position, center + Vector3.new(0, ICON_OFFSET, 0), ignore) and 0 or 1
+			end
+			v.iconAlpha += (v.iconWant - v.iconAlpha) * math.min(dt * 10, 1)
+			if v.iconAlpha > 0.97 then
+				if gui_.Enabled then gui_.Enabled = false end
+			else
+				if not gui_.Enabled then gui_.Enabled = true end
+				v.iconImg.ImageTransparency = v.iconAlpha
+				local px = math.clamp(math.floor(2400 / math.max(d, 1)), 30, 52)
+				if gui_.Size.X.Offset ~= px then gui_.Size = UDim2.fromOffset(px, px) end
+			end
+		end
 
 		if not awake then continue end
 
