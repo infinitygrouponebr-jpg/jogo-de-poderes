@@ -1,5 +1,17 @@
 # Histórico de mudanças
 
+## 2026-12-13 (bug dos ícones na fonte, placar final novo)
+- **Bug: ícones/corpos de orbes "nascendo" na fonte do parque.** Causa: `LootOrbVFX` criava as peças de cada orbe em (0,0,0) e só o `update`
+  as levava ao lugar, e isso só acontecia com o jogador a menos de 130 studs. Toda orbe mais longe ficava empilhada na origem do mundo
+  (corpo, fragmentos do Punho e, desde o ícone novo, o ícone flutuando). O ponto (0,0,0) fica ~150 studs atrás da fonte (0,-150): vinha dali o
+  brilho vermelho/laranja visto através da água. Agora cada orbe nasce na posição da base. Antes: 54 de 54 orbes na origem; depois: 0 de 65
+  e 0 peças na origem. (Bug antigo, só ficou visível com o ícone.)
+- **Placar final redesenhado** (`UI/ResultUI`): faixa do vencedor, cartão "Você ficou em Nº de M" com eliminações/dano/recompensa, tabela com
+  colunas de largura fixa (cabeçalho e linhas usam a mesma tabela `COLS`, sem desalinhar), medalhas ouro/prata/bronze, linha do jogador
+  destacada com etiqueta VOCÊ e rolada até ela, melhor eliminação/dano em dourado, zeros apagados, poderes como ícones (arte nova), entrada
+  suave. Conferido em Play com resultado de teste (20 jogadores, jogador em 4º e em 17º): sem texto cortado, sem peça fora da linha, rolagem
+  até a linha do jogador, captura do Studio conferida. Não testado: celular/tablet de verdade e resultado de partida real.
+
 ## 2026-12-12 (ícones dos poderes)
 - **Arte própria nos 3 poderes:** a imagem com os 3 ícones (Bola de Fogo, Punho Elétrico, Singularidade) foi separada em `assets/power-icons/*.png`
   (512x512, cantos arredondados) e enviada ao Roblox; ids em `Shared/Config/Icons` (`PowerFireball`, `PowerElectricFist`, `PowerSingularity`;

@@ -247,6 +247,13 @@ local function build(model: Model, base: BasePart)
 		v.sizes[part] = bigger
 	end
 
+	-- Posição inicial: as peças nascem em (0,0,0) e só o `update` as move, e isso só acontece com o jogador a menos de SLEEP_DIST.
+	-- Sem isto, toda orbe longe ficava empilhada na origem do mundo (corpo, fragmentos e o ícone flutuando ali).
+	local cf0 = CFrame.new(base.Position) * CFrame.Angles(0, v.phase, 0)
+	root.CFrame = cf0
+	for part, rel in v.attached do part.CFrame = cf0 * rel end
+	if v.tick then pcall(v.tick, 0, cf0, 0) end
+
 	-- Destaque no chão: só o ícone do poder flutuando sobre a orbe (para não se confundir com cristais e decoração do mapa).
 	local col = style.Color
 	if type(powerId) == "string" then
