@@ -20,11 +20,16 @@ local ids = {
 	-- ícones próprios dos controles (brancos, tingíveis)
 	TouchAttack = "rbxassetid://76415951410867", TouchDefense = "rbxassetid://101157172242137", TouchDodge = "rbxassetid://95704785772149",
 	TouchHook = "rbxassetid://100565180205494", ElectricFist = "rbxassetid://78828144664547", Singularity = "rbxassetid://100635283596891",
+	-- arte colorida dos 3 poderes (assets/power-icons/*.png): NÃO tingir (ver Icons.PowerTint)
+	PowerFireball = "rbxassetid://129872037762519", PowerElectricFist = "rbxassetid://111867381453860", PowerSingularity = "rbxassetid://131786675162901",
 }
 
 local powerIcons = {
-	ElectricFist = "ElectricFist", ElectricDash = "Mobility", Fireball = "Fire", Singularity = "Singularity",
+	ElectricFist = "PowerElectricFist", ElectricDash = "Mobility", Fireball = "PowerFireball", Singularity = "PowerSingularity",
 }
+
+-- poderes com arte colorida própria (não recebem tinta de categoria)
+local coloredPowerIcons = { Fireball = true, ElectricFist = true, Singularity = true }
 
 local statIcons = {
 	Health = "Heart", Resist = "Defense", Speed = "Shoe", Energy = "Lightning", Regen = "Upgrade", Precision = "Target", Lifesteal = "BrokenHeart",
@@ -38,6 +43,12 @@ end
 
 function Icons.ForPower(powerId: string): string
 	return ids[powerIcons[powerId] or "Star"] or ""
+end
+
+-- Cor para usar em ImageColor3: branco quando o ícone do poder já é colorido; senão a cor pedida (ícones brancos tingíveis).
+function Icons.PowerTint(powerId: string?, tint: Color3): Color3
+	if powerId and coloredPowerIcons[powerId] then return Color3.new(1, 1, 1) end
+	return tint
 end
 
 function Icons.ForCategory(category: string): string

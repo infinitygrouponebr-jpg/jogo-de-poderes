@@ -91,6 +91,7 @@ local function refresh()
 	clear()
 	title.Text = ("Novo poder: %s\nQual poder substituir?"):format(pp.PowerName)
 	titleIcon.Image = Icons.ForPower(pp.PowerId)
+	titleIcon.ImageColor3 = Icons.PowerTint(pp.PowerId, Color3.fromRGB(120, 220, 255))
 	for i = 1, 3 do
 		local s = StateController.Slots[i]
 		local def = s and PowerRegistry.Get(s.Id)
@@ -103,7 +104,7 @@ local function refresh()
 		if s then
 			local colors = { Mobility = Color3.fromRGB(80, 220, 255), Control = Color3.fromRGB(150, 130, 255), Attack = Color3.fromRGB(255, 130, 50), Defense = Color3.fromRGB(90, 230, 130) }
 			make("ImageLabel", { Position = UDim2.new(0, -38, 0.5, -15), Size = UDim2.fromOffset(30, 30), BackgroundTransparency = 1,
-				Image = Icons.ForPower(s.Id), ImageColor3 = colors[s.Category] or Color3.new(1, 1, 1) }, b)
+				Image = Icons.ForPower(s.Id), ImageColor3 = Icons.PowerTint(s.Id, colors[s.Category] or Color3.new(1, 1, 1)) }, b)
 		end
 		b.Activated:Connect(function() Remotes.EquipSwap:FireServer(i) end)
 		table.insert(buttons, b)

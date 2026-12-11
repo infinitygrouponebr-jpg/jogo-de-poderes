@@ -231,7 +231,7 @@ local function refreshSlots()
 			local color = CATEGORY_COLOR[s.Category] or Color3.new(1, 1, 1)
 			ui.name.Text = def and def.Name or s.Id
 			ui.icon.Image = Icons.ForPower(s.Id)
-			ui.icon.ImageColor3 = color
+			ui.icon.ImageColor3 = Icons.PowerTint(s.Id, color)
 			ui.icon.ImageTransparency = 0
 			ui.stroke.Color = color
 			ui.levelBadge.Visible = true

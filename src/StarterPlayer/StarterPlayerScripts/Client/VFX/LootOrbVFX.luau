@@ -262,7 +262,7 @@ local function build(model: Model, base: BasePart)
 		img.Size = UDim2.fromScale(1, 1)
 		img.BackgroundTransparency = 1
 		img.Image = Icons.ForPower(powerId)
-		img.ImageColor3 = col:Lerp(Color3.new(1, 1, 1), 0.25)
+		img.ImageColor3 = Icons.PowerTint(powerId, col:Lerp(Color3.new(1, 1, 1), 0.25))
 		img.Parent = iconGui
 		iconGui.Parent = root
 	end

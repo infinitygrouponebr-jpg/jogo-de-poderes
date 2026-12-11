@@ -1,5 +1,13 @@
 # Histórico de mudanças
 
+## 2026-12-12 (ícones dos poderes)
+- **Arte própria nos 3 poderes:** a imagem com os 3 ícones (Bola de Fogo, Punho Elétrico, Singularidade) foi separada em `assets/power-icons/*.png`
+  (512x512, cantos arredondados) e enviada ao Roblox; ids em `Shared/Config/Icons` (`PowerFireball`, `PowerElectricFist`, `PowerSingularity`;
+  `ForPower` aponta para eles). Como a arte é colorida, `Icons.PowerTint(powerId, cor)` devolve branco para esses poderes e os pontos que
+  tingiam o ícone pela categoria (HUD, mochila + arrastar, troca de poder, ícone sobre a orbe) passaram a usá-lo.
+  Conferido em Play: 74 ícones de orbe com os 3 ids novos e tinta branca, 3 slots do HUD idem, os 3 assets carregam (Success).
+  **Não conferido:** a aparência na tela, a lista da mochila aberta e o cartão de troca de poder (só a mudança de tinta no código).
+
 ## 2026-12-11 (orbes visíveis, eliminação/espectador, mapa, teclas, layout)
 - **Orbes de poder mais fáceis de achar** (`VFX/LootOrbVFX`): corpo 1,35x maior, coluna de luz (núcleo + manga neon) e disco pulsante
   na cor do poder, ícone do poder (`Icons.ForPower`) flutuando sobre o orbe e fade da coluna por distância. Conferido em Play: 32 orbes
