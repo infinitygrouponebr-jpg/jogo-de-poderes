@@ -41,8 +41,9 @@ segurando **F** como a orbe, e dá **cartas de atributo** e outras coisas. Todos
   em arco (girando rápido e crescendo) e depois **gira devagar e sobe e desce de leve**. A **aura** muda com a raridade
   (`Config/Cards.RarityColors`: Comum branca, Rara azul, Épica roxa) e quanto mais rara, maior e mais forte (`LOOK` no módulo): brilho que
   pulsa, luz, fagulhas e um anel no chão. Nome da carta de perto e brilho na cor da raridade ao ser pega (evento `CardCollected`).
-- **Arte:** `Config/Icons.CardArt(cardId)`; os ids ficam em `cardArt` no `Icons.luau` (1 imagem por carta, 7). Sem arte, a carta é desenhada com
-  o ícone do atributo e o nome (provisório).
+- **Arte:** `Config/Icons.CardArt(cardId)`; os ids ficam em `cardArt` no `Icons.luau` (1 imagem por carta). Hoje só a **Vitalidade** tem arte
+  (`assets/card-art/art/Vitality.png`, enviada pelo usuário), mostrada inteira no topo da carta com nome e raridade embaixo. As outras 6 usam o
+  ícone do atributo e o nome (provisório) até chegarem as artes.
 - **Bots:** pegam cartas do chão enquanto não estão com as cartas cheias (`BotBrain.pickLoot`).
 
 ## Testes

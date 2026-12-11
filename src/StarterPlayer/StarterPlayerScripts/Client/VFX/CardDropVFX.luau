@@ -85,13 +85,21 @@ local function buildFace(part: Part, face: Enum.NormalId, front: boolean, cardId
 	stroke.Parent = bg
 	local art = front and Icons.CardArt(cardId) or ""
 	if art ~= "" then
+		-- arte quadrada inteira no topo; nome e raridade embaixo
 		local img = Instance.new("ImageLabel")
-		img.Size = UDim2.fromScale(1, 1)
+		img.AnchorPoint = Vector2.new(0.5, 0)
+		img.Position = UDim2.new(0.5, 0, 0, 16)
+		img.Size = UDim2.fromOffset(228, 228)
 		img.BackgroundTransparency = 1
 		img.Image = art
-		img.ScaleType = Enum.ScaleType.Crop
+		img.ScaleType = Enum.ScaleType.Fit
 		img.Parent = bg
-		corner(img, 22)
+		corner(img, 14)
+		if def then
+			label(bg, def.Name, UDim2.fromOffset(220, 44), UDim2.fromScale(0.5, 0.78), Vector2.new(0.5, 0.5))
+			local r = label(bg, CardsConfig.RarityNames[rarity] or rarity, UDim2.fromOffset(150, 28), UDim2.fromScale(0.5, 0.91), Vector2.new(0.5, 0.5))
+			r.TextColor3 = color
+		end
 		return
 	end
 	local icon = Instance.new("ImageLabel")

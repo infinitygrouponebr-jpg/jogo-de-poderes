@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## 2026-12-17 (arte da carta de Vitalidade)
+- **Só a carta de Vitalidade tem arte**: a imagem enviada pelo usuário (`assets/card-art/art/Vitality.png`, id em `Icons.cardArt`). Na carta do chão a arte
+  aparece inteira num quadrado no topo, com o nome e a raridade embaixo. As outras 6 cartas seguem com o ícone do atributo e o nome (provisório) até
+  chegarem as artes. Conferido no Play: a carta monta o `ImageLabel` 228x228 e o asset carrega (`PreloadAsync` = Success). Não visto na tela.
+
 ## 2026-12-16 (cartas físicas)
 - **As cartas saem da caixa e caem no chão** (`docs/CAIXAS.md`, "Cartas no chão"): ao abrir a caixa, cada carta sorteada salta em arco e cai em
   volta como item físico (F na hora para pegar; com as 8 cartas cheias ela fica no chão). A carta é uma placa que gira devagar e sobe e desce
