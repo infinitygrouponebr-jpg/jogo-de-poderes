@@ -259,6 +259,9 @@ if Settings.IsTouch then
 	local TouchStyle = require(script.Parent.Parent.UI.TouchStyle)
 	local Icons = require(game:GetService("ReplicatedStorage").Shared.Config.Icons)
 	local HOLD = 0.32
+	-- Segurar o GOLPE e arrastar o dedo gira a câmera (AttackAim). Mirando, o golpe pesado automático fica de lado: quem arrasta
+	-- quer apontar e soltar para bater (levar a carga cheia no meio da mira disparava o pesado sem querer).
+	local AttackAim = require(script.Parent.AttackAim)
 
 	local function roundButton(name: string): TextButton
 		local b = Instance.new("TextButton")
@@ -291,10 +294,12 @@ if Settings.IsTouch then
 		if holdInput then return end
 		holdInput, holdStart, heavyFired = input, os.clock(), false
 		TouchStyle.Press(attack, true)
+		if not LayoutManager.Editing then AttackAim.Begin(input) end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
 		if holdInput and (input == holdInput or (input.UserInputType == Enum.UserInputType.MouseButton1 and holdInput.UserInputType == Enum.UserInputType.MouseButton1)) then
 			holdInput = nil
+			AttackAim.End(input)
 			TouchStyle.Press(attack, false)
 			charge.Size = UDim2.fromScale(0, 0)
 			attackStroke.Color = TouchStyle.Colors.Attack
@@ -303,6 +308,11 @@ if Settings.IsTouch then
 	end)
 	game:GetService("RunService").RenderStepped:Connect(function()
 		if not holdInput or heavyFired then return end
+		if AttackAim.IsDragging() then
+			charge.Size = UDim2.fromScale(0, 0)
+			attackStroke.Color = TouchStyle.Colors.Attack
+			return
+		end
 		local t = (os.clock() - holdStart) / HOLD
 		if t < 0.25 then return end -- toque rápido: nada de carga visível
 		local f = math.clamp((t - 0.25) / 0.75, 0, 1)
