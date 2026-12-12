@@ -11,6 +11,9 @@ local StateController = require(script.Parent.Parent.Controllers.StateController
 local CastController = require(script.Parent.Parent.Controllers.CastController)
 local Settings = require(script.Parent.Parent.Settings)
 local Keybinds = require(script.Parent.Parent.Keybinds)
+local LootConfig = require(RS.Shared.Config.Loot)
+local ConsumableController = require(script.Parent.Parent.Controllers.ConsumableController)
+local CapsuleIcon = require(script.Parent.CapsuleIcon)
 local LayoutManager = require(script.Parent.LayoutManager)
 local TouchStyle = require(script.Parent.TouchStyle)
 local Remotes = RS:WaitForChild("Remotes")
@@ -157,6 +160,67 @@ for i = 1, 3 do
 	end
 	slotUI[i] = { btn = btn, name = name, icon = icon, levelBadge = levelBadge, level = level, cd = cd, cdText = cdText, stroke = stroke, xpFill = xpFill }
 end
+
+-- Cápsulas consumíveis (teclas 1 a 4): vida (líquido vermelho) e energia (azul). Tocar/clicar no slot também usa. Só lê o estado.
+local CCFG = LootConfig.Consumables
+local CSLOT, CGAP = IS_TOUCH and 44 or 48, 6
+local hotbar = make("Frame", { Name = "Consumables", Size = UDim2.fromOffset(CCFG.Slots * CSLOT + (CCFG.Slots - 1) * CGAP, CSLOT), BackgroundTransparency = 1 }, gui)
+LayoutManager.Register("Consumables", hotbar, "Cápsulas", function(vp, s)
+	if IS_TOUCH then return Vector2.new(0.5, 0.92) end
+	-- PC: à esquerda da barra de vida/energia (a direita é do botão da mochila)
+	return Vector2.new((vp.X / 2 - (165 + 12 + hotbar.Size.X.Offset / 2) * s) / vp.X, 0.945)
+end)
+local capUI = {}
+for i = 1, CCFG.Slots do
+	local btn = make("TextButton", {
+		Name = "Cap" .. i, Position = UDim2.fromOffset((i - 1) * (CSLOT + CGAP), 0), Size = UDim2.fromOffset(CSLOT, CSLOT),
+		BackgroundColor3 = SLOT_BG, BackgroundTransparency = 0.12, Text = "", AutoButtonColor = false, BorderSizePixel = 0, ClipsDescendants = true,
+	}, hotbar)
+	make("UICorner", { CornerRadius = UDim.new(0, 9) }, btn)
+	local stroke = make("UIStroke", { Color = EMPTY_COLOR, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, btn)
+	local icon = CapsuleIcon.Create(btn, { Size = UDim2.fromScale(0.92, 0.92), Position = UDim2.fromScale(0.5, 0.52), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 2 })
+	local key = make("TextLabel", { Position = UDim2.fromOffset(4, 2), Size = UDim2.fromOffset(16, 14), BackgroundTransparency = 1, Font = Enum.Font.GothamBold,
+		TextSize = 13, TextColor3 = Color3.fromRGB(225, 225, 235), TextStrokeTransparency = 0.5, Text = Keybinds.Label("Use" .. i), ZIndex = 4,
+		TextXAlignment = Enum.TextXAlignment.Left, Visible = not IS_TOUCH }, btn)
+	local count = make("TextLabel", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 1, -2), Size = UDim2.fromOffset(20, 14), BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBlack, TextSize = 14, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.4, Text = "", ZIndex = 4,
+		TextXAlignment = Enum.TextXAlignment.Right }, btn)
+	local using = make("Frame", { Name = "Using", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0),
+		BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, ZIndex = 5 }, btn)
+	btn.Activated:Connect(function() ConsumableController.Use(i) end)
+	Keybinds.Changed:Connect(function() key.Text = Keybinds.Label("Use" .. i) end)
+	capUI[i] = { btn = btn, stroke = stroke, icon = icon, count = count, using = using }
+end
+
+local function refreshConsumables()
+	for i = 1, CCFG.Slots do
+		local c, ui = StateController.Consumables[i], capUI[i]
+		local def = c and CCFG.Kinds[c.Kind]
+		ui.icon.SetKind(def and c.Kind or nil)
+		ui.stroke.Color = def and def.Color or EMPTY_COLOR
+		ui.count.Text = (c and c.Count > 1) and tostring(c.Count) or ""
+	end
+end
+local useStart
+StateController.Changed:Connect(function()
+	refreshConsumables()
+	local u = StateController.UsingConsumable
+	if u and not useStart then useStart = os.clock() elseif not u then useStart = nil end
+end)
+refreshConsumables()
+ConsumableController.Denied:Connect(function(slot)
+	local ui = capUI[slot]
+	if not ui then return end
+	ui.stroke.Color = Color3.fromRGB(255, 70, 70)
+	task.delay(0.18, refreshConsumables)
+end)
+RunService.RenderStepped:Connect(function()
+	local u = StateController.UsingConsumable
+	for i = 1, CCFG.Slots do
+		local left = (u and u.Slot == i and useStart) and (1 - math.clamp((os.clock() - useStart) / CCFG.UseSeconds, 0, 1)) or 0
+		capUI[i].using.Size = UDim2.fromScale(1, left)
+	end
+end)
 
 -- Estado da partida / feed ---------------------------------------------------------
 local matchLabel = make("TextLabel", {

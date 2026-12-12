@@ -9,7 +9,7 @@ local player = Players.LocalPlayer
 
 -- Elementos que podem aparecer ao mesmo tempo durante a partida (não podem se sobrepor).
 local HUD_SET = {
-	{ "HUD", "Vitals" }, { "HUD", "Slot1" }, { "HUD", "Slot2" }, { "HUD", "Slot3" }, { "SettingsButton", "Gear" }, { "HUD", "Match" }, { "HUD", "Feed" }, { "ZoneUI", "ZoneLabel" }, { "ZoneUI", "ZoneWarning" }, { "LootUI", "TextLabel" },
+	{ "HUD", "Vitals" }, { "HUD", "Slot1" }, { "HUD", "Slot2" }, { "HUD", "Slot3" }, { "HUD", "Consumables" }, { "SettingsButton", "Gear" }, { "HUD", "Match" }, { "HUD", "Feed" }, { "ZoneUI", "ZoneLabel" }, { "ZoneUI", "ZoneWarning" }, { "LootUI", "TextLabel" },
 	{ "CardsPanel", "Frame" }, { "InventoryButton", "OpenInventory" }, { "CombatStatusUI", "StatusRow" }, { "CombatStatusUI", "CastBar" },
 	{ "CombatButtons", "Attack" }, { "CombatButtons", "Block" }, { "MovementTouch", "Dodge" }, { "MovementTouch", "Hook" }, { "TouchGui", "JumpButton" },
 }

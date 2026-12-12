@@ -6,6 +6,7 @@ local PowerRegistry = require(RS.Shared.Config.PowerRegistry)
 local PowerStats = require(RS.Shared.Utilities.PowerStats)
 local EvoConfig = require(RS.Shared.Config.Evolution)
 local CardConfig = require(RS.Shared.Config.Cards)
+local LootConfig = require(RS.Shared.Config.Loot)
 local Clock = require(RS.Shared.Utilities.Clock)
 local Validate = require(RS.Shared.Utilities.Validate)
 
@@ -44,6 +45,11 @@ function PowerService.Sync(entity)
 	end
 	local cardList = {}
 	for _, c in entity.Cards do table.insert(cardList, { Uid = c.Uid, Id = c.Id, Rarity = c.Rarity }) end
+	local consumables = {}
+	for i = 1, LootConfig.Consumables.Slots do
+		local c = entity.Consumables[i]
+		consumables[i] = c and { Kind = c.Kind, Count = c.Count } or false
+	end
 	local pendingUpgrade = nil
 	local pu = entity.PendingUpgrade
 	local puSlot = pu and entity.Slots[pu.Slot]
@@ -76,6 +82,8 @@ function PowerService.Sync(entity)
 		Cards = cardList,
 		CardAgg = entity.CardAgg,
 		CardTotals = entity.CardTotals,
+		Consumables = consumables,
+		UsingConsumable = entity.UsingConsumable and { Slot = entity.UsingConsumable.Slot, Kind = entity.UsingConsumable.Kind } or nil,
 		PendingUpgrade = pendingUpgrade,
 	})
 end

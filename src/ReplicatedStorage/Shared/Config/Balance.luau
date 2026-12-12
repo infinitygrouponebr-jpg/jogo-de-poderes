@@ -21,6 +21,8 @@ return {
 		DropCard = { 4, 1 },
 		ChooseUpgrade = { 4, 1 },
 		DiscardCard = { 4, 1 },
+		UseConsumable = { 6, 1 },
+		SwapConsumable = { 6, 1 },
 		PickupLoot = { 6, 1 },
 		Sprint = { 6, 1 },
 		Melee = { 6, 1 },

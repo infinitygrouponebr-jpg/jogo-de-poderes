@@ -1,5 +1,5 @@
--- Inventário (tecla B):  poderes (ícone, nível, XP, atributos reais, fraqueza), cartas (com descarte), estatísticas
--- permanentes e configurações. Só lê o estado replicado e envia pedidos (troca de slot e soltar no chão); o servidor valida.
+-- Inventário (tecla B):  poderes (ícone, nível, XP, atributos reais, fraqueza), cartas (com descarte), cápsulas consumíveis
+-- (painel que se expande para a ESQUERDA: 4 slots nas teclas 1 a 4), estatísticas permanentes e configurações. Só lê o estado replicado e envia pedidos (troca de slot e soltar no chão); o servidor valida.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local ContextActionService = game:GetService("ContextActionService")
@@ -11,6 +11,8 @@ local CardConfig = require(RS.Shared.Config.Cards)
 local Icons = require(RS.Shared.Config.Icons)
 local ItemInfo = require(RS.Shared.Config.ItemInfo)
 local LootConfig = require(RS.Shared.Config.Loot)
+local CapsuleIcon = require(script.Parent.CapsuleIcon)
+local ConsumableController = require(script.Parent.Parent.Controllers.ConsumableController)
 local UIKit = require(script.Parent.UIKit)
 local StateController = require(script.Parent.Parent.Controllers.StateController)
 local Settings = require(script.Parent.Parent.Settings)
@@ -52,11 +54,13 @@ LayoutManager.Register("Bag", openButton, "Mochila", function(vp, s, inset)
 end)
 
 -- Painel --------------------------------------------------------------------------------------------------------------
-local gui, guiScale = UIKit.screenGui(player, "InventoryPanel", 12, 600, 480, 0.5, 1.2)
+local gui, guiScale = UIKit.screenGui(player, "InventoryPanel", 12, 800, 480, 0.5, 1.2)
 gui.Enabled = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- a dica (tooltip) e o fantasma do arrasto ficam por cima do painel
 
-local panel = make("Frame", { Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(560, 440),
+-- o conjunto (cápsulas à esquerda + inventário) fica centrado: o inventário desloca metade da largura do painel lateral para a direita
+local SIDE_W, SIDE_GAP = 200, 10
+local panel = make("Frame", { Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, (SIDE_W + SIDE_GAP) / 2, 0.5, 0), Size = UDim2.fromOffset(560, 440),
 	BackgroundColor3 = Colors.PanelDark, BorderSizePixel = 0 }, gui)
 make("UICorner", { CornerRadius = UDim.new(0, 14) }, panel)
 make("UIStroke", { Color = Colors.Accent, Thickness = 2 }, panel)
@@ -72,6 +76,21 @@ local statsLabel = make("TextLabel", { AnchorPoint = Vector2.new(1, 0.5), Positi
 local closeButton = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(46, 34),
 	BackgroundColor3 = Color3.fromRGB(80, 38, 38), Font = Enum.Font.GothamBold, TextSize = 16, TextColor3 = Colors.Text, Text = "X" }, header)
 make("UICorner", { CornerRadius = UDim.new(0, 8) }, closeButton)
+
+-- Painel lateral ESQUERDO: cápsulas consumíveis (4 slots, teclas 1 a 4). Fica colado ao inventário e abre/fecha junto com ele.
+local sidePanel = make("Frame", { Name = "CapsulePanel", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, (SIDE_W + SIDE_GAP) / 2 - 280 - SIDE_GAP, 0.5, 0),
+	Size = UDim2.fromOffset(SIDE_W, 440), BackgroundColor3 = Colors.PanelDark, BorderSizePixel = 0 }, gui)
+make("UICorner", { CornerRadius = UDim.new(0, 14) }, sidePanel)
+make("UIStroke", { Color = Colors.Accent, Thickness = 2 }, sidePanel)
+local sideHeader = make("Frame", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = Color3.fromRGB(30, 30, 44), BorderSizePixel = 0 }, sidePanel)
+make("UICorner", { CornerRadius = UDim.new(0, 14) }, sideHeader)
+make("TextLabel", { Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(14, 0), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 19,
+	TextColor3 = Colors.Accent, TextXAlignment = Enum.TextXAlignment.Left, Text = "CÁPSULAS" }, sideHeader)
+local sideList = make("Frame", { Name = "Slots", Position = UDim2.fromOffset(10, 58), Size = UDim2.new(1, -20, 1, -118), BackgroundTransparency = 1 }, sidePanel)
+make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8) }, sideList)
+local sideHint = make("TextLabel", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -8), Size = UDim2.new(1, -24, 0, 50), BackgroundTransparency = 1,
+	Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = Colors.Muted, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Bottom,
+	Text = "" }, sidePanel)
 
 local scroll = make("ScrollingFrame", { Name = "List", Position = UDim2.fromOffset(12, 56), Size = UDim2.new(1, -24, 1, -68), BackgroundTransparency = 1, BorderSizePixel = 0,
 	ScrollBarThickness = 6, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y }, panel)
@@ -231,6 +250,21 @@ local function inside(obj: GuiObject, pos: Vector2): boolean
 	return pos.X >= p.X and pos.X <= p.X + sz.X and pos.Y >= p.Y and pos.Y <= p.Y + sz.Y
 end
 
+local capSlots = {} -- [i] = { Row, Stroke, Color }  (painel de cápsulas)
+
+-- dentro do inventário (painel principal ou o das cápsulas)?
+local function insideInventory(pos: Vector2): boolean
+	return inside(panel, pos) or inside(sidePanel, pos)
+end
+
+local function capSlotAt(pos: Vector2): number?
+	for i = 1, LootConfig.Consumables.Slots do
+		local sl = capSlots[i]
+		if sl and sl.Row.Parent and inside(sl.Row, pos) then return i end
+	end
+	return nil
+end
+
 local function slotAt(pos: Vector2): number?
 	for i = 1, 3 do
 		local sl = slots[i]
@@ -241,8 +275,20 @@ end
 
 local function paintSlots()
 	local active = drag ~= nil and drag.Active
-	local outside = active and not inside(panel, drag.Pos)
-	local over = (active and not outside) and slotAt(drag.Pos) or nil
+	local capDrag = active and drag.Kind == "capsule"
+	local outside = active and not capDrag and not insideInventory(drag.Pos)
+	local over = (active and not outside and not capDrag) and slotAt(drag.Pos) or nil
+	local capOver = capDrag and capSlotAt(drag.Pos) or nil
+	for i = 1, LootConfig.Consumables.Slots do
+		local sl = capSlots[i]
+		if sl and sl.Row.Parent then
+			local isFrom = capDrag and drag.From == i
+			local isTarget = capDrag and capOver == i and capOver ~= drag.From
+			sl.Row.BackgroundTransparency = isFrom and 0.65 or 0
+			sl.Stroke.Color = isTarget and Colors.Accent or sl.Color
+			sl.Stroke.Thickness = isTarget and 3 or 1.5
+		end
+	end
 	for i = 1, 3 do
 		local sl = slots[i]
 		if sl and sl.Row.Parent then
@@ -266,8 +312,16 @@ local function endDrag(drop: boolean)
 	drag = nil
 	if d.Ghost then d.Ghost:Destroy() end
 	scroll.ScrollingEnabled = true
-	if drop and d.Active then
-		if not inside(panel, d.Pos) then
+	if drop and d.Kind == "capsule" then
+		-- cápsula: clicar/tocar usa; arrastar sobre outro slot troca a tecla (soltar fora do inventário não faz nada)
+		if not d.Active then
+			ConsumableController.Use(d.From)
+		else
+			local target = capSlotAt(d.Pos)
+			if target and target ~= d.From then ConsumableController.Swap(d.From, target) end
+		end
+	elseif drop and d.Active then
+		if not insideInventory(d.Pos) then
 			-- soltou fora do inventário: joga no chão
 			if d.Kind == "power" then Remotes.DropPower:FireServer(d.From, d.PowerId) else Remotes.DropCard:FireServer(d.Uid) end
 		elseif d.Kind == "power" then
@@ -294,7 +348,7 @@ local function activateDrag()
 		BackgroundTransparency = 0.05, BorderSizePixel = 0, ZIndex = 60, Active = false }, gui)
 	make("UICorner", { CornerRadius = UDim.new(0, 10) }, ghost)
 	d.GhostStroke = make("UIStroke", { Color = d.Color, Thickness = 2 }, ghost)
-	make("ImageLabel", { Position = UDim2.fromOffset(9, 9), Size = UDim2.fromOffset(36, 36), BackgroundTransparency = 1, Image = d.Image, ImageColor3 = Icons.PowerTint(d.PowerId, d.Color), ZIndex = 61 }, ghost)
+	make("ImageLabel", { Position = UDim2.fromOffset(9, 9), Size = UDim2.fromOffset(36, 36), BackgroundTransparency = 1, Image = d.Image, ImageColor3 = d.PowerId and Icons.PowerTint(d.PowerId, d.Color) or d.Color, ZIndex = 61 }, ghost)
 	make("TextLabel", { Position = UDim2.fromOffset(54, 0), Size = UDim2.new(1, -60, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 14,
 		TextColor3 = d.Color, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = d.Label, ZIndex = 61 }, ghost)
 	d.GhostHint = make("TextLabel", { Visible = false, Position = UDim2.new(0, 0, 1, 4), Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, Font = Enum.Font.GothamBold,
@@ -304,11 +358,11 @@ local function activateDrag()
 	paintSlots()
 end
 
--- kind = "power" (ref = slot) ou "card" (ref = uid)
+-- kind = "power" (ref = slot), "capsule" (ref = slot) ou "card" (ref = uid)
 local function pressItem(kind: string, ref: number, input: InputObject, label: string, image: string, color: Color3, powerId: string?)
 	endDrag(false)
 	local p = Vector2.new(input.Position.X, input.Position.Y)
-	drag = { Kind = kind, From = kind == "power" and ref or nil, Uid = kind == "card" and ref or nil, Start = p, Pos = p, Input = input, Active = false,
+	drag = { Kind = kind, From = (kind == "power" or kind == "capsule") and ref or nil, Uid = kind == "card" and ref or nil, Start = p, Pos = p, Input = input, Active = false,
 		Label = label, Image = image, Color = color, PowerId = powerId }
 end
 
@@ -333,6 +387,74 @@ UserInputService.InputEnded:Connect(function(input)
 	end
 end)
 
+local CAP_ICON = { Health = "Heart", Energy = "Lightning" }
+
+local function capsuleTip(i: number, c, def)
+	local CC = LootConfig.Consumables
+	local effect = c.Kind == "Health" and ("Cura %d de vida ao beber."):format(def.Amount) or ("Recarrega %d de energia ao beber."):format(def.Amount)
+	return { Title = def.Name, TitleColor = def.Color, Chips = {
+		{ Text = "CONSUMÍVEL", Color = def.Color },
+		{ Text = ("Tecla %s"):format(Keybinds.Label("Use" .. i)), Color = Colors.Muted },
+	}, Lines = {
+		{ Text = effect .. (" Leva %.1fs (o efeito vem no fim)."):format(CC.UseSeconds), Size = 13 },
+		{ Text = ("Você guarda até %d por slot, em %d slots."):format(CC.MaxStack, CC.Slots), Color = Colors.Muted, Size = 11 },
+		{ Text = "Clique para usar. Arraste sobre outro slot para trocar a tecla de cada uma.", Color = Colors.Muted, Size = 11 },
+	} }
+end
+
+local function emptyCapsuleTip(i: number)
+	return { Title = "Slot vazio", TitleColor = Colors.Muted, Chips = {}, Lines = {
+		{ Text = ("Tecla %s. As cápsulas de vida (vermelha) e de energia (azul) saem das caixas de suprimentos: pegue-as do chão com %s."):format(Keybinds.Label("Use" .. i), Keybinds.Label("Loot")) },
+	} }
+end
+
+-- painel lateral esquerdo: um slot por tecla numérica (ícone 3D girando, nome, efeito e quantidade)
+local function refreshCapsules()
+	table.clear(capSlots)
+	for _, c in sideList:GetChildren() do
+		if c:IsA("GuiObject") then c:Destroy() end
+	end
+	local CC = LootConfig.Consumables
+	local first, last = Keybinds.Label("Use1"), Keybinds.Label("Use" .. CC.Slots)
+	for i = 1, CC.Slots do
+		local c = StateController.Consumables[i]
+		local def = c and CC.Kinds[c.Kind]
+		local color = def and def.Color or Colors.Muted
+		local row = make("Frame", { Name = "Cap" .. i, LayoutOrder = i, Size = UDim2.new(1, 0, 0, 72), BackgroundColor3 = Colors.Row, BorderSizePixel = 0 }, sideList)
+		make("UICorner", { CornerRadius = UDim.new(0, 10) }, row)
+		local stroke = make("UIStroke", { Color = color, Thickness = 1.5, Transparency = def and 0.2 or 0.7 }, row)
+		capSlots[i] = { Row = row, Stroke = stroke, Color = color }
+		local keycap = make("Frame", { Position = UDim2.fromOffset(6, 6), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Color3.fromRGB(10, 10, 16), BorderSizePixel = 0, ZIndex = 3 }, row)
+		make("UICorner", { CornerRadius = UDim.new(0, 6) }, keycap)
+		make("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = Colors.Text,
+			Text = Keybinds.Label("Use" .. i), ZIndex = 4 }, keycap)
+		if def then
+			local ic = CapsuleIcon.Create(row, { Size = UDim2.fromOffset(60, 60), Position = UDim2.fromOffset(24, 6), ZIndex = 2, Spin = true })
+			ic.SetKind(c.Kind)
+			make("TextLabel", { Position = UDim2.fromOffset(88, 10), Size = UDim2.new(1, -130, 0, 32), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 12,
+				TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.2), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+				Text = def.Name, ZIndex = 3 }, row)
+			make("TextLabel", { Position = UDim2.fromOffset(88, 46), Size = UDim2.new(1, -94, 0, 18), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11,
+				TextColor3 = Colors.Muted, TextXAlignment = Enum.TextXAlignment.Left,
+				Text = c.Kind == "Health" and ("+%d de vida"):format(def.Amount) or ("+%d de energia"):format(def.Amount), ZIndex = 3 }, row)
+			make("TextLabel", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 5), Size = UDim2.fromOffset(34, 18), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack,
+				TextSize = 15, TextColor3 = Colors.Text, TextXAlignment = Enum.TextXAlignment.Right, Text = ("x%d"):format(c.Count), ZIndex = 4 }, row)
+			if not Settings.IsTouch then attachTip(row, function() return capsuleTip(i, c, def) end) end
+			row.InputBegan:Connect(function(input)
+				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+					pressItem("capsule", i, input, def.Name, Icons.Get(CAP_ICON[c.Kind] or "Star"), color, nil)
+				end
+			end)
+		else
+			make("TextLabel", { Position = UDim2.fromOffset(34, 0), Size = UDim2.new(1, -40, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 13,
+				TextColor3 = Colors.Muted, Text = "Vazio", ZIndex = 3 }, row)
+			if not Settings.IsTouch then attachTip(row, function() return emptyCapsuleTip(i) end) end
+		end
+	end
+	sideHint.Text = ("Teclas %s a %s para beber. Clique ou toque no slot para usar; arraste sobre outro slot para trocar a tecla. Saem das caixas.")
+		:format(first, last)
+end
+
 function InventoryPanel.Refresh()
 	local wasDragging = drag ~= nil and drag.Active
 	if not wasDragging then hideTip() end
@@ -342,6 +464,7 @@ function InventoryPanel.Refresh()
 	end
 	order = 0
 	updateStats()
+	refreshCapsules()
 
 	heading("PODERES", "Attack")
 	make("TextLabel", { LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,

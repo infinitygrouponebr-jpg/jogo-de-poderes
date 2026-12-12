@@ -19,6 +19,7 @@ local SprintService = require(script.Parent.Parent.Combat.SprintService)
 local StatusService = require(script.Parent.Parent.Combat.StatusService)
 local EvolutionService = require(script.Parent.Parent.Evolution.EvolutionService)
 local LootService = require(script.Parent.Parent.Loot.LootService)
+local ConsumableService = require(script.Parent.Parent.Loot.ConsumableService)
 local ZoneService = require(script.Parent.Parent.Zone.ZoneService)
 local MatchService = require(script.Parent.Parent.Match.MatchService)
 local BotNav = require(script.Parent.BotNav)
@@ -227,6 +228,8 @@ local function pickLoot(bot, pos: Vector3, now: number)
 			elseif item.Kind == "Crate" or item.Kind == "Card" then
 				-- caixa (carta, fragmento, energia ou vida) e carta solta no chão: com as cartas cheias não compensa
 				want = #e.Cards < CardsConfig.MaxCards
+			elseif item.Kind == "Capsule" then
+				want = ConsumableService.CanHold(e, item.Data.CapsuleKind)
 			end
 			if want and not BotNav.WasUnreachable(bot, item.Position) then
 				local d = flatDist(item.Position, pos)
@@ -341,8 +344,31 @@ function BotBrain.Think(bot, now: number)
 end
 
 -- Executa o objetivo (chamado a cada Tick). Define bot.MoveDir (nil = seguir o BotNav), bot.FaceDir, bot.Sprint.
+-- Cápsulas: como um jogador, o bot bebe a de vida quando está ferido e a de energia quando a barra está baixa (pela mesma
+-- ConsumableService.Use dos jogadores: mesmas regras e mesmo tempo bebendo).
+local function useCapsules(bot, e, now: number)
+	if now < (bot.NextCapsuleAt or 0) or e.UsingConsumable or e.Dropping then return end
+	bot.NextCapsuleAt = now + 1.0
+	local hum = e.Humanoid
+	local want
+	if hum.Health < hum.MaxHealth * 0.55 and ConsumableService.Count(e, "Health") > 0 then
+		want = "Health"
+	elseif EntityService.GetEnergy(e) < e.EnergyMax * 0.3 and ConsumableService.Count(e, "Energy") > 0 then
+		want = "Energy"
+	end
+	if not want then return end
+	for slot = 1, LootConfig.Consumables.Slots do
+		local c = e.Consumables[slot]
+		if c and c.Kind == want then
+			ConsumableService.Use(e, slot)
+			return
+		end
+	end
+end
+
 function BotBrain.Tick(bot, now: number, dt: number)
 	local e = bot.Entity
+	useCapsules(bot, e, now)
 	local goal = bot.Goal
 	local pos = e.Root.Position
 	bot.WantsNavTo = nil

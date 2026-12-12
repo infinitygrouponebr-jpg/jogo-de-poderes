@@ -1,5 +1,14 @@
 # Histórico de mudanças
 
+## 2026-12-19 (cápsulas de vida e energia + caixa vira para o jogador)
+- **A caixa abre para o lado de quem abre** (`LootService.faceCrateTo`): ao segurar F a caixa gira ~0,25 s até a borda livre da tampa apontar para o
+  jogador (antes o giro era aleatório e a tampa podia abrir de costas). Teste novo no `LootTests`. Não visto na tela.
+- **Cápsulas consumíveis** (`docs/CAPSULAS.md`): vida (líquido vermelho) e energia (azul) deixam de ser aplicadas direto pela caixa; saem como cápsulas 3D
+  físicas (mesmo salto, giro e F das cartas, com luz na cor do líquido), vão para a mochila (4 slots, 3 por slot) e se usam nas **teclas 1 a 4**
+  (leva 0,9 s; a cápsula aparece na mão e o braço sobe). O inventário se expande para a **esquerda** com o painel de cápsulas e há uma barra de 4 slots no HUD.
+  Bots pegam e bebem cápsulas. Novos: `ConsumableService`, `CapsuleModel`, `CapsuleDropVFX`, `CapsuleUseVFX`, `CapsuleIcon`, `ConsumableController`.
+- Caixas nascem em pontos aleatórios do mapa a cada partida (conferido no Play: sementes diferentes dão posições e giros diferentes, espalhadas pelo mapa).
+
 ## 2026-12-18 (abrir caixa com animação + pouso da queda)
 - **Animação de abrir a caixa** (`Client/VFX/CrateOpenPose`, R6): enquanto segura F o corpo inclina para a caixa, os braços alcançam, tremem no trinco
   e levantam a tampa; é uma função do progresso (tempo / `Seconds` do `CrateChannel`), então termina exatamente quando a caixa abre, qualquer que seja

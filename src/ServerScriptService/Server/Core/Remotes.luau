@@ -8,6 +8,8 @@ local NAMES = {
 	"SwapSlots",
 	"DropPower",      -- C→S (slot, powerId): joga o poder do slot no chão como orbe
 	"DropCard",       -- C→S (uid): joga a carta no chão (desligado: Config/Loot Drop.Cards)      -- C→S (slot a, slot b): troca dois poderes de lugar (muda a tecla de cada um)
+	"UseConsumable",  -- C→S (slot): usa a cápsula do slot (teclas numéricas)
+	"SwapConsumable", -- C→S (slot a, slot b): troca duas cápsulas de lugar (muda a tecla de cada uma)
 	"ChooseUpgrade",  -- C→S (slot, escolha)
 	"DiscardCard",    -- C→S (uid da carta)
 	"Sprint",         -- C→S (boolean: correndo ou não)

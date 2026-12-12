@@ -9,6 +9,7 @@ local StateController = {
 	Energy = 100, EnergyMax = 100, EnergyStamp = 0, EnergyBlockedUntil = 0, Regen = 6,
 	PendingPickup = nil, PendingUpgrade = nil,
 	Cards = {}, CardAgg = {}, CardTotals = {},
+	Consumables = {}, UsingConsumable = nil, -- cápsulas: [slot] = { Kind, Count } | false; UsingConsumable = { Slot, Kind } enquanto bebe
 	Changed = Signal.new(),
 	CastDenied = Signal.new(), -- (slot, motivo) o cliente já sabe que o servidor recusaria
 }
@@ -33,6 +34,8 @@ Remotes:WaitForChild("StateSync").OnClientEvent:Connect(function(payload)
 	StateController.CardAgg = payload.CardAgg or {}
 	StateController.CardTotals = payload.CardTotals or {}
 	StateController.PendingUpgrade = payload.PendingUpgrade
+	StateController.Consumables = payload.Consumables or {}
+	StateController.UsingConsumable = payload.UsingConsumable
 	StateController.Changed:Fire()
 end)
 

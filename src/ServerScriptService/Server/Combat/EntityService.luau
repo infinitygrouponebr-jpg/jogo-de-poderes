@@ -38,6 +38,7 @@ local function newEntity(model, humanoid, root, player)
 		PendingPickup = nil, Dropping = false, TeamId = nil,
 		PendingUpgrade = nil, NextLevelUpAt = 0, EvoDamageXP = {},
 		Cards = {}, CardAgg = {}, CardTotals = {}, NextCardUid = 0,
+		Consumables = {}, UsingConsumable = nil, -- cápsulas (vida/energia): [slot] = { Kind, Count }; ConsumableService
 		Precision = 0, Lifesteal = 0, RegenRate = 0, LastDamagedAt = 0, LifestealWin = { t0 = 0, healed = 0 },
 		MatchStats = { Damage = 0, Kills = 0, PowersUsed = {}, CardsCollected = 0 },
 	}
@@ -178,6 +179,7 @@ function EntityService.ResetMatchState(e)
 	e.EnergyBlockedUntil = 0
 	e.MatchStats = { Damage = 0, Kills = 0, PowersUsed = {}, CardsCollected = 0 }
 	e.Cards, e.CardAgg, e.CardTotals = {}, {}, {}
+	e.Consumables, e.UsingConsumable = {}, nil
 	e.Precision, e.Lifesteal, e.RegenRate = 0, 0, 0
 	e.EnergyMax = Balance.Energy.Max
 	EntityService.Reset:Fire(e)

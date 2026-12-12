@@ -21,6 +21,7 @@ local CombatService = require(script.Parent.Parent.Combat.CombatService)
 local PowerService = require(script.Parent.Parent.Powers.PowerService)
 local EvolutionService = require(script.Parent.Parent.Evolution.EvolutionService)
 local CardService = require(script.Parent.Parent.Cards.CardService)
+local ConsumableService = require(script.Parent.ConsumableService)
 local MatchService = require(script.Parent.Parent.Match.MatchService)
 local Feedback = require(script.Parent.Parent.Core.Feedback)
 local MatchLog = require(script.Parent.Parent.Core.MatchLog)
@@ -233,6 +234,16 @@ local function createItem(kind: string, position: Vector3, data, counted: boolea
 		model:SetAttribute("From", data.From or base.Position)   -- de onde saltou (a caixa)
 		model:SetAttribute("Born", Workspace:GetServerTimeNow())
 		object = ("%s (%s)"):format(def.Name, CardsConfig.RarityNames[data.Rarity] or data.Rarity)
+	elseif kind == "Capsule" then
+		-- só o ponto de coleta, invisível (flutua Hover acima do chão): o cliente desenha a cápsula e a luz (VFX/CapsuleDropVFX)
+		local def = Config.Consumables.Kinds[data.CapsuleKind]
+		base = part(model, { Name = "Base", Size = Vector3.one * 1.2, Transparency = 1,
+			Position = position + Vector3.new(0, Config.Consumables.Hover, 0) })
+		model:SetAttribute("Kind", "Capsule")
+		model:SetAttribute("CapsuleKind", data.CapsuleKind)
+		model:SetAttribute("From", data.From or base.Position)   -- de onde saltou (a caixa)
+		model:SetAttribute("Born", Workspace:GetServerTimeNow())
+		object = def.Name
 	elseif kind == "Crystal" then
 		base = part(model, { Name = "Base", Size = Vector3.new(1.4, 3, 1.4), Material = Enum.Material.Neon,
 			Color = Color3.fromRGB(90, 220, 255), CFrame = CFrame.new(position + Vector3.new(0, 2, 0)) * CFrame.Angles(0.3, 0, 0.3) })
@@ -243,7 +254,7 @@ local function createItem(kind: string, position: Vector3, data, counted: boolea
 	model.Name = kind .. nextId
 	model.PrimaryPart = base
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = kind == "Crate" and "Abrir" or (kind == "Card" and "Pegar" or "Coletar")
+	prompt.ActionText = kind == "Crate" and "Abrir" or ((kind == "Card" or kind == "Capsule") and "Pegar" or "Coletar")
 	prompt.ObjectText = object
 	prompt.HoldDuration = kind == "Orb" and Config.Orb.CollectSeconds or (kind == "Crate" and Config.Crate.CollectSeconds or 0)
 	prompt.MaxActivationDistance = 12
@@ -265,7 +276,7 @@ local function createItem(kind: string, position: Vector3, data, counted: boolea
 		item.Marker = marker
 	end
 	model.Parent = itemsFolder
-	if kind == "Card" then
+	if kind == "Card" or kind == "Capsule" then
 		-- durante o salto da caixa ainda não dá para pegar
 		prompt.Enabled = false
 		task.delay(Config.Crate.CardDrop.PopSeconds, function()
@@ -333,11 +344,41 @@ local function endChannel(e, reason: string)
 	end
 end
 
+-- Vira a caixa para quem vai abri-la: a tampa gira na borda -X e levanta o lado +X, então o +X (a face livre) tem de
+-- apontar para o jogador: a tampa abre "para o lado dele", sem lhe dar as costas, e ele vê o interior. Só vira se mais
+-- ninguém está abrindo a mesma caixa (não desfaz o giro de outro). Gira em torno do centro da caixa, em ~0.25 s.
+local function faceCrateTo(item, e)
+	local model, lid = item.Model, item.Model:FindFirstChild("Lid")
+	if not (lid and lid:IsA("BasePart")) then return end
+	for other, ch in channels do
+		if other ~= e and ch.Item == item then return end
+	end
+	local center = model:GetBoundingBox().Position
+	local want = e.Root.Position - center
+	want = Vector3.new(want.X, 0, want.Z)
+	local cur = lid.CFrame.RightVector
+	cur = Vector3.new(cur.X, 0, cur.Z)
+	if want.Magnitude < 0.1 or cur.Magnitude < 0.1 then return end
+	local delta = math.atan2(cur:Cross(want.Unit).Y, cur.Unit:Dot(want.Unit))
+	if math.abs(delta) < math.rad(3) then return end
+	local start = model:GetPivot()
+	local pivotAt = CFrame.new(center)
+	local value = Instance.new("NumberValue")
+	value.Parent = model
+	local tween = TweenService:Create(value, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Value = delta })
+	value.Changed:Connect(function(a)
+		if model.Parent then model:PivotTo(pivotAt * CFrame.Angles(0, a, 0) * pivotAt:Inverse() * start) end
+	end)
+	tween.Completed:Once(function() value:Destroy() end)
+	tween:Play()
+end
+
 function LootService.BeginHold(item, player: any)
 	local e = resolveEntity(player)
 	if not e or not e.Alive or not item or item.Taken or item.Claimed or not item.Model.Parent then return false end
 	if not MatchService.CanLoot(e) then return false end
 	if (e.Root.Position - item.Base.Position).Magnitude > Config.PickupDistance then return false end
+	if item.Kind == "Crate" then faceCrateTo(item, e) end
 	endChannel(e, "Restart")
 	local alert = Instance.new("Vector3Value")
 	alert.Name = "Alert" .. e.Model.Name .. "_" .. math.floor(Clock.Now() * 10)
@@ -566,25 +607,16 @@ function LootService.RollCrate(random: Random?)
 	return out
 end
 
--- Aplica uma entrada à entidade e devolve o texto para o jogador. Carta que não cabe (Cards.MaxCards) vira o Contents.Fallback.
-local function applyCrateEntry(e, entry, noFallback: boolean?): string
-	local cfg = Config.Crate
-	if entry.Type == "Card" then
-		-- (as cartas saem físicas da caixa: ver dropCards; uma entrada de carta que chega aqui é inválida e vira o Fallback)
-		local fb = cfg.Contents.Fallback
-		return applyCrateEntry(e, { Type = (fb == "Card" or fb == "Fragment" or noFallback) and "Energy" or fb }, true)
-	elseif entry.Type == "Fragment" then
-		-- sem poder para evoluir (ou todos no nível máximo) o fragmento não rende nada: vira o Fallback
-		if EvolutionService.GrantFragment(e) > 0 then return "Fragmento de evolução" end
-		local fb = cfg.Contents.Fallback
-		return applyCrateEntry(e, { Type = (fb == "Card" or fb == "Fragment" or noFallback) and "Energy" or fb }, true)
-	elseif entry.Type == "Heal" then
-		CombatService.Heal(e, cfg.Heal)
-		return ("+%d de vida"):format(cfg.Heal)
+-- Entrada do sorteio que age na hora: só o fragmento de evolução (sem poder para evoluir ele não rende nada e vira uma cápsula de
+-- energia, o Contents.Fallback). Vida e energia NÃO entram direto: saem da caixa como cápsulas físicas (ver dropLoot).
+-- Devolve o texto para o jogador e, quando o fragmento não rendeu, a entrada que o substitui.
+local function applyCrateEntry(e, entry): (string?, any?)
+	if entry.Type == "Fragment" then
+		if EvolutionService.GrantFragment(e) > 0 then return "Fragmento de evolução", nil end
+		local fb = Config.Crate.Contents.Fallback
+		return nil, { Type = (fb == "Card" or fb == "Fragment") and "Energy" or fb }
 	end
-	e.Energy = math.min(e.EnergyMax, EntityService.GetEnergy(e) + cfg.Energy)
-	e.EnergyStamp = Clock.Now()
-	return ("+%d de energia"):format(cfg.Energy)
+	return nil, entry
 end
 
 -- A caixa aberta fica no chão (tampa levantada) por Crate.OpenedSeconds; não vale mais como loot.
@@ -619,8 +651,10 @@ local function surfaceNear(pos: Vector3, refY: number): Vector3
 	return hit and hit.Position or Vector3.new(pos.X, refY, pos.Z)
 end
 
--- As cartas sorteadas saltam da caixa aberta e caem em volta dela, cada uma um item físico (Kind "Card") que se pega com F.
-local function dropCards(crate, cards)
+-- As cartas e as cápsulas sorteadas saltam da caixa aberta e caem em volta dela, cada uma um item físico (Kind "Card" ou "Capsule")
+-- que se pega com F. entry = { Type = "Card", CardId, Rarity } | { Type = "Heal" | "Energy" } (cápsula de vida / de energia).
+local CAPSULE_OF = { Heal = "Health", Energy = "Energy" }
+local function dropLoot(crate, drops)
 	local cfg = Config.Crate.CardDrop
 	local myToken = token
 	local origin = crate.Base.Position + Vector3.new(0, 1.5, 0)
@@ -628,30 +662,45 @@ local function dropCards(crate, cards)
 	task.delay(cfg.Delay, function()
 		if token ~= myToken or not running then return end
 		local a0 = rng:NextNumber(0, math.pi * 2)
-		for i, entry in cards do
-			local a = a0 + (i - 1) * math.pi * 2 / #cards + rng:NextNumber(-0.35, 0.35)
+		for i, entry in drops do
+			local a = a0 + (i - 1) * math.pi * 2 / #drops + rng:NextNumber(-0.35, 0.35)
 			local r = rng:NextNumber(cfg.MinRadius, cfg.MaxRadius)
 			local at = surfaceNear(center + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r), center.Y)
-			createItem("Card", at, { CardId = entry.CardId, Rarity = entry.Rarity, From = origin }, false)
+			if entry.Type == "Card" then
+				createItem("Card", at, { CardId = entry.CardId, Rarity = entry.Rarity, From = origin }, false)
+			else
+				createItem("Capsule", at, { CapsuleKind = CAPSULE_OF[entry.Type], From = origin }, false)
+			end
 		end
 	end)
 end
 
 function handlers.Crate(item, e)
 	local entries = (item.Data and item.Data.Contents) or LootService.RollCrate()
-	local got, cards = {}, {}
+	local got, drops, nCards, nCaps = {}, {}, 0, 0
 	for _, entry in entries do
-		if entry.Type == "Card" and CardsConfig.Cards[entry.CardId] and CardsConfig.Cards[entry.CardId].Values[entry.Rarity] then
-			table.insert(cards, entry)
-		else
-			table.insert(got, applyCrateEntry(e, entry))
+		local text, rest = applyCrateEntry(e, entry)
+		if text then table.insert(got, text) end
+		if rest then
+			if rest.Type == "Card" and CardsConfig.Cards[rest.CardId] and CardsConfig.Cards[rest.CardId].Values[rest.Rarity] then
+				table.insert(drops, rest)
+				nCards += 1
+			elseif CAPSULE_OF[rest.Type] then
+				table.insert(drops, rest)
+				nCaps += 1
+			else
+				-- entrada inválida (carta que não existe...): vira uma cápsula de energia
+				table.insert(drops, { Type = "Energy" })
+				nCaps += 1
+			end
 		end
 	end
 	PowerService.Sync(e)
 	openCrate(item)
-	if #cards > 0 then
-		dropCards(item, cards)
-		table.insert(got, #cards == 1 and "Uma carta saiu da caixa" or ("%d cartas saíram da caixa"):format(#cards))
+	if #drops > 0 then
+		dropLoot(item, drops)
+		if nCards > 0 then table.insert(got, nCards == 1 and "Uma carta saiu da caixa" or ("%d cartas saíram da caixa"):format(nCards)) end
+		if nCaps > 0 then table.insert(got, nCaps == 1 and "Uma cápsula saiu da caixa" or ("%d cápsulas saíram da caixa"):format(nCaps)) end
 	end
 	Feedback.Broadcast("CrateOpened", { Crate = item.Model, Position = item.Position, Model = e.Model })
 	lines(e.Player, got)
@@ -669,6 +718,21 @@ function handlers.Card(item, e)
 	consume(item)
 	Feedback.Broadcast("CardCollected", { Model = e.Model, Position = item.Position, CardId = item.Data.CardId, Rarity = item.Data.Rarity })
 	lines(e.Player, { ("Carta: %s (%s)"):format(def.Name, CardsConfig.RarityNames[item.Data.Rarity] or item.Data.Rarity) })
+	return true
+end
+
+-- Cápsula no chão: pegar (F na hora) guarda na mochila (ConsumableService); sem espaço para o tipo: fica no chão e avisa.
+function handlers.Capsule(item, e)
+	local kind = item.Data.CapsuleKind
+	local def = Config.Consumables.Kinds[kind]
+	local ok, why = ConsumableService.Grant(e, kind)
+	if not ok then
+		if why == "Full" then notice(e.Player, "Sem espaço para cápsulas (use uma antes)") end
+		return false, why
+	end
+	consume(item)
+	Feedback.Broadcast("CapsuleCollected", { Model = e.Model, Position = item.Position, CapsuleKind = kind })
+	lines(e.Player, { ("%s guardada"):format(def.Name) })
 	return true
 end
 
