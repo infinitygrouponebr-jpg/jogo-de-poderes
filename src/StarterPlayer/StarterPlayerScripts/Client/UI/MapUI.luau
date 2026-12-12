@@ -201,6 +201,7 @@ local gasStroke = stroke(gasRing, GAS_COLOR, 1, 0.5)
 local dots = {} :: { [Instance]: Frame }
 local pulse = 0
 local dotPx = 6 -- tamanho do ponto (o mapa grande usa maior); pequeno de propósito: o mapa fica limpo
+local MINI_DOT = TOUCH and 3 or 4 -- no mapa pequeno os pontos são mínimos (são ~100 marcadores num painel de 110 a 230 px; maiores escondiam você)
 
 local function addMarker(m: Instance)
 	if not m:IsA("Vector3Value") or dots[m] then return end
@@ -213,11 +214,12 @@ local function addMarker(m: Instance)
 	d.Position = toScale(m.Value)
 	d.Size = UDim2.fromOffset(dotPx, dotPx)
 	d.BackgroundColor3 = color
+	d.BackgroundTransparency = 0.2 -- (nasce no estado do mapa pequeno; layout() ajusta ao ampliar)
 	d.BorderSizePixel = 0
 	d.ZIndex = 400
 	d.Parent = root
 	corner(d, crate and 0.2 or 0.5)
-	stroke(d, Color3.new(1, 1, 1), 1, 0.15)
+	stroke(d, Color3.new(1, 1, 1), 1, 0.15).Enabled = false
 	local halo = Instance.new("Frame") -- anel que pulsa em volta: chama o olho para o ponto
 	halo.Name = "Halo"
 	halo.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -508,11 +510,14 @@ local function layout()
 	end
 	holder.Visible = not bigMap
 	updateTitle()
-	meScale.Scale = bigMap and 1.1 or 0.7
+	meScale.Scale = bigMap and 1.1 or (TOUCH and 0.95 or 0.8) -- no pequeno você é maior que qualquer ponto
 	panel.ZIndex = bigMap and 2 or 1
-	dotPx = bigMap and 8 or 6
+	dotPx = bigMap and 8 or MINI_DOT
 	for _, d in dots do
 		d.Size = UDim2.fromOffset(dotPx, dotPx)
+		d.BackgroundTransparency = bigMap and 0 or 0.2
+		local st = d:FindFirstChildOfClass("UIStroke")
+		if st then st.Enabled = bigMap end -- a borda branca só no mapa grande (no pequeno ela engole o ponto)
 		local halo = d:FindFirstChild("Halo")
 		if halo then halo.Visible = bigMap end
 	end

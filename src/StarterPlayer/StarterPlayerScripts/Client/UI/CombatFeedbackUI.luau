@@ -11,7 +11,8 @@ local make = UIKit.make
 
 local player = Players.LocalPlayer
 
-local gui = make("ScreenGui", { Name = "CombatFeedbackUI", ResetOnSpawn = false, DisplayOrder = 9, IgnoreGuiInset = true }, player:WaitForChild("PlayerGui"))
+local gui = make("ScreenGui", { Name = "CombatFeedbackUI", ResetOnSpawn = false, DisplayOrder = 9, IgnoreGuiInset = true,
+	ScreenInsets = Enum.ScreenInsets.None }, player:WaitForChild("PlayerGui")) -- (sem margem de área segura: a vinheta cobre a tela inteira, no celular com entalhe também)
 
 local CombatFeedbackUI = {}
 

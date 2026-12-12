@@ -26,7 +26,7 @@ local CONFIG = {
 local PlayerGui = plr:WaitForChild("PlayerGui")
 local VignetteGui = PlayerGui:FindFirstChild("Vignette")
 local Vignette = VignetteGui and (VignetteGui:FindFirstChildWhichIsA("ImageLabel") or VignetteGui:FindFirstChildWhichIsA("Frame"))
-if VignetteGui then VignetteGui.IgnoreGuiInset = true end
+if VignetteGui then VignetteGui.IgnoreGuiInset = true; VignetteGui.ScreenInsets = Enum.ScreenInsets.None end
 if Vignette then
 	Vignette.AnchorPoint, Vignette.Position, Vignette.Size = Vector2.zero, UDim2.new(), UDim2.fromScale(1, 1)
 	if Vignette:IsA("ImageLabel") then Vignette.ImageTransparency = 1 else Vignette.BackgroundTransparency = 1 end

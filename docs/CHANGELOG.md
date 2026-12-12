@@ -6,6 +6,10 @@
   `DropDive`/`DropBrake` ao `DropController` (sem ações de kit durante a queda); no teclado, as teclas de Agachar (X) e Esquiva (C) fazem o mesmo, além de W/S.
   `Crouching.client` ignora a tecla enquanto `MovementLock`. Ao pousar os botões voltam ao normal. Conferido no Play: botão Agachar → mergulho (vy -85), botão Esquiva → freio (vy -22),
   soltar volta a planar, X mergulha, depois do pouso X agacha de novo. LootTests 119/119.
+- **Efeitos de tela cheia no celular com entalhe**: a vinheta vermelha de vida baixa, o flash de dano, a vinheta de agachar e a tinta do gás ficavam recuados (área segura do aparelho).
+  Agora `CombatFeedbackUI`, `DamageScreen`, `Crouching` e a nova `ZoneTint` (a tinta saiu da `ZoneUI`) usam `ScreenInsets = None` e cobrem a tela inteira. Conferido no Play: quadros da vinheta de ponta a ponta.
+  Não testei num aparelho/simulador com entalhe de verdade.
+- **Mapa pequeno mais limpo**: pontos de 3 px no celular (4 no PC), sem borda branca e um pouco transparentes (o mapa grande continua igual); o indicador do jogador ficou maior (`MapUI`).
 
 ## 2026-12-19 (consumíveis de vida e energia + caixa vira para o jogador)
 - **A caixa abre para o lado de quem abre** (`LootService.faceCrateTo`): ao segurar F a caixa gira ~0,25 s até a borda livre da tampa apontar para o

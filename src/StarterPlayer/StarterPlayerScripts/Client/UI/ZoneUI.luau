@@ -26,8 +26,11 @@ end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
 updateScale()
 
+-- a tinta do gás cobre a tela inteira: vai numa ScreenGui própria, sem margem de área segura (no celular com entalhe a tinta ficava recuada)
+local tintGui = make("ScreenGui", { Name = "ZoneTint", ResetOnSpawn = false, DisplayOrder = 3, IgnoreGuiInset = true,
+	ScreenInsets = Enum.ScreenInsets.None }, player:WaitForChild("PlayerGui"))
 local tint = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(120, 108, 130), BackgroundTransparency = 0.86,
-	BorderSizePixel = 0, Visible = false, Active = false }, gui)
+	BorderSizePixel = 0, Visible = false, Active = false }, tintGui)
 
 local label = make("TextLabel", { Name = "ZoneLabel", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 86), Size = UDim2.fromOffset(300, 24),
 	BackgroundColor3 = Color3.fromRGB(20, 20, 25), BackgroundTransparency = 0.3, Font = Enum.Font.GothamBold, TextSize = 14,

@@ -31,6 +31,7 @@ local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "DamageVignette"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.IgnoreGuiInset = true
+ScreenGui.ScreenInsets = Enum.ScreenInsets.None -- cobre a tela inteira (celular com entalhe/cantos arredondados)
 ScreenGui.DisplayOrder = 50 -- draw above most other UI
 ScreenGui.Parent = PlayerGui
 
