@@ -1,5 +1,17 @@
 # Histórico de mudanças
 
+## 2026-12-18 (abrir caixa com animação + pouso da queda)
+- **Animação de abrir a caixa** (`Client/VFX/CrateOpenPose`, R6): enquanto segura F o corpo inclina para a caixa, os braços alcançam, tremem no trinco
+  e levantam a tampa; é uma função do progresso (tempo / `Seconds` do `CrateChannel`), então termina exatamente quando a caixa abre, qualquer que seja
+  `Crate.CollectSeconds`. Vale para jogadores e bots (todos veem). O jogador local vira o corpo para a caixa (sem Shift Lock). Solta em 0.28 s se
+  abriu, 0.14 s se cancelou. Medido no Play (hold de 1.2 s): pose chega em p = 1.00 no mesmo instante do evento `CrateOpened` (1.20 s depois do
+  começo); tronco inclina 14°, mão sobe de -0.5 para +1.4 studs ao levantar; o olhar vai de 179° para 0° da caixa em ~0.25 s.
+  Não visto na tela (a captura do ambiente não desenha o 3D).
+- **Pouso da queda do primeiro spawn sincronizado** (`Client/VFX/DropVisuals`): o servidor só tirava o `DropPhase` na próxima consulta (a cada 0.25 s,
+  mais a rede), então a pose de pouso, a onda de choque, o estrondo e o tremor chegavam até ~0.5 s DEPOIS de os pés encostarem (medido: `Landed` em
+  18.28 s, impacto em 18.80 s). Agora cada cliente detecta o toque pelo próprio chão (raiz a ≤ 3.4 studs) e nesse quadro solta a pose (0.14 s) e
+  dispara o impacto; o `DropPhase = nil` do servidor virou só reserva. Medido de novo: impacto 35 ms depois de `Landed`, pose solta 0.14 s depois.
+
 ## 2026-12-17 (artes das 7 cartas)
 - **As 7 cartas de atributo têm arte** (imagens enviadas pelo usuário em `assets/card-art/art/`) e agora saem como **carta de verdade**: `tools/make_card_frames.py`
   monta moldura com cantos cortados, plaquinha "ATRIBUTO", arte, faixa com o nome e plaquinha do atributo (`assets/card-art/cards/*.png`, 768x1052).

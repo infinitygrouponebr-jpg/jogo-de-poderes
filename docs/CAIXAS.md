@@ -41,6 +41,8 @@ segurando **F** como a orbe, e dá **cartas de atributo** e outras coisas. Todos
   em arco (girando rápido e crescendo) e depois **gira devagar e sobe e desce de leve**. A **aura** muda com a raridade
   (`Config/Cards.RarityColors`: Comum branca, Rara azul, Épica roxa) e quanto mais rara, maior e mais forte (`LOOK` no módulo): brilho que
   pulsa, luz, fagulhas e um anel no chão. Nome da carta de perto e brilho na cor da raridade ao ser pega (evento `CardCollected`).
+- **Pose de abrir (`Client/VFX/CrateOpenPose`):** enquanto segura F o jogador (ou bot) inclina, alcança, força o trinco e levanta a tampa; a pose é função do tempo da
+  segurada (`Seconds` do `CrateChannel`), então acaba junto com a abertura. O jogador local vira para a caixa.
 - **Arte:** `Config/Icons.CardArt(cardId)`; os ids ficam em `cardArt` no `Icons.luau` (1 imagem por carta, as 7 já têm). As artes ficam em
   `assets/card-art/art/` e `tools/make_card_frames.py` monta a carta pronta em `assets/card-art/cards/` (moldura, nome, atributo). Sem id, a carta é
   desenhada com o ícone do atributo e o nome (provisório).

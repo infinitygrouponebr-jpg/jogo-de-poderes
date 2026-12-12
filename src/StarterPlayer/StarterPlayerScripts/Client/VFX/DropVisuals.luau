@@ -23,6 +23,12 @@ local Settings = require(script.Parent.Parent.Settings)
 local localPlayer = Players.LocalPlayer
 
 local BLEND_IN, BLEND_OUT = 0.3, 0.35
+-- Toque no chão: o servidor só tira o DropPhase até 0.25 s depois (consulta periódica) + a rede, então o pouso era sentido ~0.5 s depois
+-- de os pés encostarem. Cada cliente detecta o toque pelo próprio chão (raiz a TOUCH_AGL do chão; parado o HRP fica ~3 studs acima),
+-- e nesse instante solta a pose (em BLEND_TOUCH, para a animação de pouso aparecer logo) e dispara o impacto. O servidor continua
+-- dono de "pousou" para o jogo; o DropPhase = nil só serve de reserva (quem foi posto no chão pelo tempo limite).
+local TOUCH_AGL = 3.4
+local BLEND_TOUCH = 0.14
 local UP = Vector3.new(0, 1, 0)
 -- C0 de repouso do R6 (a pose é dona da raiz, do pescoço e dos quadris enquanto dura)
 local REST = {
@@ -336,10 +342,14 @@ local function newState(char: Model)
 			rs = torso:FindFirstChild("Right Shoulder"), ls = torso:FindFirstChild("Left Shoulder"),
 			rh = torso:FindFirstChild("Right Hip"), lh = torso:FindFirstChild("Left Hip"),
 		},
-		w = 0, fall = 1, tilt = 0, bank = 0, turn = 0, diving = false,
+		w = 0, fall = 1, tilt = 0, bank = 0, turn = 0, diving = false, touched = false,
 		heading = flat.Magnitude > 0.05 and flat.Unit or Vector3.new(0, 0, -1),
 		t0 = os.clock(), extra = {}, trails = {}, limbs = {}, windMode = nil, wash = nil,
 	}
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { char }
+	st.params = params
 	for _, name in { "Right Arm", "Left Arm", "Right Leg", "Left Leg" } do
 		local limb = char:FindFirstChild(name) :: BasePart
 		makeTrail(limb, st)
@@ -365,13 +375,21 @@ local function step(char: Model, st, dt: number)
 	local root = st.root
 	if not root.Parent or not st.torso.Parent then destroyState(char, st) return end
 	local phase = char:GetAttribute("DropPhase")
+	if phase ~= nil and not st.touched then
+		local hit = Workspace:Raycast(root.Position, Vector3.new(0, -8, 0), st.params)
+		if hit and root.Position.Y - hit.Position.Y <= TOUCH_AGL then
+			st.touched = true
+			landingImpact(root, char, st.isLocal)
+		end
+	end
+	if st.touched then phase = nil end -- pousou: nada de vento, jatos ou tremor contínuo
 	local on = phase ~= nil
 
 	-- peso da pose: entra e sai suavemente
 	local wasOn = st.on
 	st.on = on
-	st.w = math.clamp(st.w + (on and dt / BLEND_IN or -dt / BLEND_OUT), 0, 1)
-	if wasOn and not on then landingImpact(root, char, st.isLocal) end
+	st.w = math.clamp(st.w + (on and dt / BLEND_IN or -dt / (st.touched and BLEND_TOUCH or BLEND_OUT)), 0, 1)
+	if wasOn and not on and not st.touched then landingImpact(root, char, st.isLocal) end
 	if st.w <= 0 and not on then destroyState(char, st) return end
 
 	local vel = root.AssemblyLinearVelocity
