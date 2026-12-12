@@ -9,7 +9,7 @@ local StateController = {
 	Energy = 100, EnergyMax = 100, EnergyStamp = 0, EnergyBlockedUntil = 0, Regen = 6,
 	PendingPickup = nil, PendingUpgrade = nil,
 	Cards = {}, CardAgg = {}, CardTotals = {},
-	Consumables = {}, UsingConsumable = nil, -- cápsulas: [slot] = { Kind, Count } | false; UsingConsumable = { Slot, Kind } enquanto bebe
+	Consumables = {}, UsingConsumable = nil, -- consumíveis: [slot] = { Kind, Count } | false; UsingConsumable = { Slot, Kind } enquanto bebe
 	Changed = Signal.new(),
 	CastDenied = Signal.new(), -- (slot, motivo) o cliente já sabe que o servidor recusaria
 }

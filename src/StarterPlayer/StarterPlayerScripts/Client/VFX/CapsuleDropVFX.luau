@@ -1,7 +1,7 @@
--- Cápsulas no chão (só apresentação; o servidor decide tudo em Loot/LootService). Quando uma caixa abre, cada cápsula sorteada vira um
+-- Consumíveis no chão (só apresentação; o servidor decide tudo em Loot/LootService). Quando uma caixa abre, cada consumível sorteada vira um
 -- item físico no Workspace.LootItems (Kind = "Capsule", atributos CapsuleKind, From, Born); aqui o cliente desenha, para cada uma, a MESMA
 -- animação das cartas (VFX/CardDropVFX):
---   * a cápsula 3D (Shared/Utilities/CapsuleModel: vidro, líquido vermelho = vida / azul = energia) SALTA da caixa até o chão em arco;
+--   * o consumível 3D (Shared/Utilities/CapsuleModel: vidro, líquido vermelho = vida / azul = energia) SALTA da caixa até o chão em arco;
 --   * parada: gira devagar e sobe e desce de leve (flutuando), levemente inclinada;
 --   * LUZ na cor do líquido (suave, mas bem visível de longe), brilho que pulsa, fagulhas e um anel no chão;
 --   * o nome quando o jogador chega perto, e um clarão na cor do líquido ao ser pega (evento CapsuleCollected).
@@ -21,13 +21,13 @@ local LootConfig = require(RS.Shared.Config.Loot)
 local CapsuleDropVFX = {}
 
 local CFG = LootConfig.Consumables
-local SCALE = 1.5                              -- tamanho da cápsula no chão (a da mão usa 0.85)
+local SCALE = 1.5                              -- tamanho do consumível no chão (a da mão usa 0.85)
 local SLEEP_DIST = 130                         -- além disto a aura dorme (sem partículas nem luz)
 local NAME_DIST = 24                           -- o nome aparece daqui para perto
 local SPIN = 1.7                               -- giro parado (rad/s), igual ao das cartas
 local BOB_HEIGHT, BOB_SPEED = 0.3, 1.8         -- sobe e desce, igual ao das cartas
 local ARC = 3.6                                -- altura do arco do salto
-local TILT = math.rad(24)                      -- inclinação da cápsula (deitada um pouco, para ver o líquido)
+local TILT = math.rad(24)                      -- inclinação do consumível (deitada um pouco, para ver o líquido)
 local LIGHT = { Brightness = 1.9, Range = 14 } -- luz suave, mas visível de longe
 
 local visuals = Instance.new("Folder")
@@ -161,7 +161,7 @@ local function update(_dt: number)
 	end
 end
 
--- clarão ao pegar a cápsula, na cor do líquido
+-- clarão ao pegar o consumível, na cor do líquido
 local function collectedBurst(position: Vector3, kind: string)
 	local def = CFG.Kinds[kind]
 	if not def then return end

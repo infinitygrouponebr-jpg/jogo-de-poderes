@@ -1,9 +1,9 @@
--- Cápsulas consumíveis (vida = líquido vermelho, energia = líquido azul). Saem das caixas como itens físicos (LootService, Kind "Capsule"),
+-- Consumíveis consumíveis (vida = líquido vermelho, energia = líquido azul). Saem das caixas como itens físicos (LootService, Kind "Capsule"),
 -- ficam na mochila do jogador (e.Consumables: [slot] = { Kind, Count }, Config/Loot.Consumables.Slots slots de MaxStack cada) e se
 -- usam nas teclas numéricas (remote UseConsumable). O servidor decide tudo: valida o slot, o estado do jogador e o efeito; o cliente
--- só desenha a cápsula na mão (Client/VFX/CapsuleUseVFX) a partir do evento ConsumableUse.
+-- só desenha o consumível na mão (Client/VFX/CapsuleUseVFX) a partir do evento ConsumableUse.
 --   Usar: leva UseSeconds (bebendo); o efeito e a saída do slot vêm no FIM. Morrer, reiniciar a partida ou esvaziar o slot cancela.
---   Uma cápsula de cada vez (e.UsingConsumable). Vida cheia / energia cheia: recusa (a cápsula não se gasta à toa).
+--   Um consumível de cada vez (e.UsingConsumable). Vida cheia / energia cheia: recusa (o consumível não se gasta à toa).
 local RS = game:GetService("ReplicatedStorage")
 
 local Config = require(RS.Shared.Config.Loot)
@@ -31,7 +31,7 @@ function ConsumableService.IsKind(kind: any): boolean
 	return type(kind) == "string" and CFG.Kinds[kind] ~= nil
 end
 
--- cabe mais uma cápsula deste tipo? (empilha num slot do mesmo tipo com espaço, ou usa um slot livre)
+-- cabe mais um consumível deste tipo? (empilha num slot do mesmo tipo com espaço, ou usa um slot livre)
 function ConsumableService.CanHold(e, kind: string): boolean
 	if not ConsumableService.IsKind(kind) then return false end
 	local free = false
@@ -46,7 +46,7 @@ function ConsumableService.CanHold(e, kind: string): boolean
 	return free
 end
 
--- guarda uma cápsula: completa primeiro um slot do mesmo tipo, senão ocupa o primeiro slot livre. Retorna ok, slot | motivo.
+-- guarda um consumível: completa primeiro um slot do mesmo tipo, senão ocupa o primeiro slot livre. Retorna ok, slot | motivo.
 function ConsumableService.Grant(e, kind: string)
 	if not ConsumableService.IsKind(kind) then return false, "UnknownKind" end
 	if not e or not e.Alive then return false, "Dead" end
@@ -67,7 +67,7 @@ function ConsumableService.Grant(e, kind: string)
 	return true, target
 end
 
--- quantas cápsulas deste tipo a entidade tem (todos os slots)
+-- quantas consumíveis deste tipo a entidade tem (todos os slots)
 function ConsumableService.Count(e, kind: string): number
 	local n = 0
 	for i = 1, CFG.Slots do
@@ -77,7 +77,7 @@ function ConsumableService.Count(e, kind: string): number
 	return n
 end
 
--- troca duas cápsulas de lugar (muda a tecla de cada uma). Slot vazio também vale (move a cápsula).
+-- troca duas consumíveis de lugar (muda a tecla de cada uma). Slot vazio também vale (move o consumível).
 function ConsumableService.Swap(e, a: number, b: number): boolean
 	if not (Validate.IsInt(a, 1, CFG.Slots) and Validate.IsInt(b, 1, CFG.Slots)) or a == b then return false end
 	if not e or not e.Alive then return false end
@@ -87,7 +87,7 @@ function ConsumableService.Swap(e, a: number, b: number): boolean
 	return true
 end
 
--- o que a cápsula faria agora? false se não adiantaria nada (vida/energia cheias)
+-- o que o consumível faria agora? false se não adiantaria nada (vida/energia cheias)
 local function useful(e, kind: string): boolean
 	if kind == "Health" then
 		return e.Humanoid.Health < e.Humanoid.MaxHealth - 0.5
@@ -112,7 +112,7 @@ local function finish(e, use, reason: string)
 	PowerService.Sync(e)
 end
 
--- Começa a usar a cápsula do slot. Retorna ok, motivo.
+-- Começa a usar o consumível do slot. Retorna ok, motivo.
 function ConsumableService.Use(player: any, slot: number)
 	local e = resolveEntity(player)
 	if not e or not e.Alive then return false, "Dead" end

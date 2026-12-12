@@ -431,7 +431,7 @@ function Tests.RunAll()
 	local activeBefore = count("Crate")
 	local okOpen, whyOpen = LootService.Collect(c1, player)
 	check("Caixa: abrir NÃO entrega a carta direto (ela sai física da caixa)", okOpen and #me.Cards == cardsBefore, whyOpen)
-	check("Caixa: vida e energia NÃO são aplicadas direto (saem como cápsulas)",
+	check("Caixa: vida e energia NÃO são aplicadas direto (saem como consumíveis)",
 		EntityService.GetEnergy(me) < 10 + Config.Consumables.Kinds.Energy.Amount - 10 and me.Humanoid.Health <= hpBefore + 0.5,
 		("energia=%.0f vida=%.0f"):format(EntityService.GetEnergy(me), me.Humanoid.Health))
 	check("Caixa: sai do loot (item, prompt e marcador), e a contagem cai",
@@ -470,7 +470,7 @@ function Tests.RunAll()
 	task.wait(dropCfg.PopSeconds + 0.15)
 	check("Cartas: o prompt liga quando o salto termina", vit.Prompt.Enabled and agi.Prompt.Enabled)
 
-	-- cápsulas físicas: a vida e a energia sorteadas saem da caixa do mesmo jeito que as cartas
+	-- consumíveis físicos: a vida e a energia sorteadas saem da caixa do mesmo jeito que as cartas
 	local CC = Config.Consumables
 	local capHealth, capEnergy, nCaps = nil, nil, 0
 	for _, it in LootService.Items do
@@ -479,34 +479,34 @@ function Tests.RunAll()
 			if it.Data.CapsuleKind == "Health" then capHealth = it elseif it.Data.CapsuleKind == "Energy" then capEnergy = it end
 		end
 	end
-	check("Cápsulas: a de vida e a de energia sorteadas viraram 2 itens físicos (Kind Capsule)", nCaps == 2 and capHealth ~= nil and capEnergy ~= nil, nCaps)
-	check("Cápsulas: atributos para o cliente (Kind, CapsuleKind, From, Born) e flutuam Hover acima do chão",
+	check("Consumíveis: o de vida e o de energia sorteados viraram 2 itens físicos (Kind Capsule)", nCaps == 2 and capHealth ~= nil and capEnergy ~= nil, nCaps)
+	check("Consumíveis: atributos para o cliente (Kind, CapsuleKind, From, Born) e flutuam Hover acima do chão",
 		capHealth.Model:GetAttribute("Kind") == "Capsule" and capHealth.Model:GetAttribute("CapsuleKind") == "Health"
 			and typeof(capHealth.Model:GetAttribute("From")) == "Vector3" and typeof(capHealth.Model:GetAttribute("Born")) == "number"
 			and math.abs(capHealth.Base.Position.Y - capHealth.Position.Y - CC.Hover) < 0.01)
-	check("Cápsulas: prompt 'Pegar' com F, sem segurar, ligado depois do salto", capHealth.Prompt.ActionText == "Pegar" and capHealth.Prompt.HoldDuration == 0
+	check("Consumíveis: prompt 'Pegar' com F, sem segurar, ligado depois do salto", capHealth.Prompt.ActionText == "Pegar" and capHealth.Prompt.HoldDuration == 0
 		and capHealth.Prompt.KeyboardKeyCode == Enum.KeyCode.F and capHealth.Prompt.Enabled)
 	local capDist = Vector3.new(capHealth.Position.X - c1.Position.X, 0, capHealth.Position.Z - c1.Position.Z).Magnitude
-	check("Cápsulas: caem em volta da caixa (MinRadius a MaxRadius)", capDist >= dropCfg.MinRadius - 0.1 and capDist <= dropCfg.MaxRadius + 0.1, capDist)
+	check("Consumíveis: caem em volta da caixa (MinRadius a MaxRadius)", capDist >= dropCfg.MinRadius - 0.1 and capDist <= dropCfg.MaxRadius + 0.1, capDist)
 
 	-- pegar e guardar na mochila (slots 1 e 2), empilhar até MaxStack
 	me.Model:PivotTo(CFrame.new(0, 6, 0))
 	task.wait(0.1)
 	local okFarCap, whyFarCap = LootService.Collect(capHealth, player)
-	check("Cápsula: longe demais é rejeitada", not okFarCap and whyFarCap == "TooFar", whyFarCap)
+	check("Consumível: longe demais é rejeitada", not okFarCap and whyFarCap == "TooFar", whyFarCap)
 	goTo(capHealth)
 	local okCapH = LootService.Collect(capHealth, player)
 	goTo(capEnergy)
 	local okCapE = LootService.Collect(capEnergy, player)
-	check("Cápsula: pegar guarda na mochila (vida no slot 1, energia no slot 2) e o item some do chão",
+	check("Consumível: pegar guarda na mochila (vida no slot 1, energia no slot 2) e o item some do chão",
 		okCapH and okCapE and me.Consumables[1] and me.Consumables[1].Kind == "Health" and me.Consumables[1].Count == 1
 			and me.Consumables[2] and me.Consumables[2].Kind == "Energy" and LootService.Items[capHealth.Model] == nil and LootService.Items[capEnergy.Model] == nil)
 	ConsumableService.Grant(me, "Health")
 	ConsumableService.Grant(me, "Health")
 	local _, slotFull = ConsumableService.Grant(me, "Health")
-	check("Cápsula: empilha até MaxStack e a seguinte vai para um slot livre", me.Consumables[1].Count == CC.MaxStack and slotFull == 3 and me.Consumables[3].Kind == "Health",
+	check("Consumível: empilha até MaxStack e a seguinte vai para um slot livre", me.Consumables[1].Count == CC.MaxStack and slotFull == 3 and me.Consumables[3].Kind == "Health",
 		me.Consumables[1].Count)
-	check("Cápsula: o estado vai para o cliente (StateSync) sem passar de Slots", CC.Slots == 4 and ConsumableService.Count(me, "Health") == CC.MaxStack + 1)
+	check("Consumível: o estado vai para o cliente (StateSync) sem passar de Slots", CC.Slots == 4 and ConsumableService.Count(me, "Health") == CC.MaxStack + 1)
 
 	-- usar: leva UseSeconds, uma de cada vez, o efeito vem no fim e consome 1
 	me.Humanoid.Health = 40
@@ -514,26 +514,26 @@ function Tests.RunAll()
 	me.EnergyStamp = require(RS.Shared.Utilities.Clock).Now()
 	local okUse = ConsumableService.Use(player, 1)
 	local okBusy, whyBusy = ConsumableService.Use(player, 2)
-	check("Cápsula: usar começa o consumo (e só uma por vez)", okUse == true and not okBusy and whyBusy == "Busy", whyBusy)
-	check("Cápsula: o efeito não vem de imediato (leva UseSeconds)", me.Humanoid.Health < 41 and me.Consumables[1].Count == CC.MaxStack)
+	check("Consumível: usar começa o consumo (e só uma por vez)", okUse == true and not okBusy and whyBusy == "Busy", whyBusy)
+	check("Consumível: o efeito não vem de imediato (leva UseSeconds)", me.Humanoid.Health < 41 and me.Consumables[1].Count == CC.MaxStack)
 	task.wait(CC.UseSeconds + 0.2)
-	check("Cápsula de vida: cura o valor configurado no fim e gasta 1", me.Humanoid.Health >= 40 + CC.Kinds.Health.Amount - 0.5 and me.Consumables[1].Count == CC.MaxStack - 1,
+	check("Consumível de vida: cura o valor configurado no fim e gasta 1", me.Humanoid.Health >= 40 + CC.Kinds.Health.Amount - 0.5 and me.Consumables[1].Count == CC.MaxStack - 1,
 		("vida=%.0f count=%d"):format(me.Humanoid.Health, me.Consumables[1] and me.Consumables[1].Count or -1))
 	local okUseE = ConsumableService.Use(player, 2)
 	task.wait(CC.UseSeconds + 0.2)
-	check("Cápsula de energia: recarrega o valor configurado e o slot esvazia", okUseE and EntityService.GetEnergy(me) >= 10 + CC.Kinds.Energy.Amount - 0.5 and me.Consumables[2] == nil,
+	check("Consumível de energia: recarrega o valor configurado e o slot esvazia", okUseE and EntityService.GetEnergy(me) >= 10 + CC.Kinds.Energy.Amount - 0.5 and me.Consumables[2] == nil,
 		EntityService.GetEnergy(me))
 	me.Humanoid.Health = me.Humanoid.MaxHealth
 	local okFullHp, whyFullHp = ConsumableService.Use(player, 1)
-	check("Cápsula: vida cheia recusa (não gasta à toa)", not okFullHp and whyFullHp == "Full" and me.Consumables[1].Count == CC.MaxStack - 1, whyFullHp)
+	check("Consumível: vida cheia recusa (não gasta à toa)", not okFullHp and whyFullHp == "Full" and me.Consumables[1].Count == CC.MaxStack - 1, whyFullHp)
 	local okEmpty, whyEmpty = ConsumableService.Use(player, 2)
 	local okBad, whyBad = ConsumableService.Use(player, 9)
-	check("Cápsula: slot vazio e slot inválido recusados", not okEmpty and whyEmpty == "Empty" and not okBad and whyBad == "BadSlot")
+	check("Consumível: slot vazio e slot inválido recusados", not okEmpty and whyEmpty == "Empty" and not okBad and whyBad == "BadSlot")
 	local swapped = ConsumableService.Swap(me, 1, 2)
-	check("Cápsula: trocar de lugar muda a tecla (slot vazio também)", swapped and me.Consumables[1] == nil and me.Consumables[2] and me.Consumables[2].Kind == "Health")
-	check("Cápsula: troca inválida recusada", not ConsumableService.Swap(me, 1, 1) and not ConsumableService.Swap(me, 0, 2) and not ConsumableService.Swap(me, 1, 9))
+	check("Consumível: trocar de lugar muda a tecla (slot vazio também)", swapped and me.Consumables[1] == nil and me.Consumables[2] and me.Consumables[2].Kind == "Health")
+	check("Consumível: troca inválida recusada", not ConsumableService.Swap(me, 1, 1) and not ConsumableService.Swap(me, 0, 2) and not ConsumableService.Swap(me, 1, 9))
 	EntityService.ResetMatchState(me)
-	check("Cápsula: reiniciar a partida esvazia a mochila de cápsulas", next(me.Consumables) == nil)
+	check("Consumível: reiniciar a partida esvazia a mochila de consumíveis", next(me.Consumables) == nil)
 
 	-- pegar a carta
 	me.Model:PivotTo(CFrame.new(0, 6, 0))
@@ -571,7 +571,7 @@ function Tests.RunAll()
 	for _, it in LootService.Items do
 		if it.Kind == "Capsule" and it.Data.CapsuleKind == "Energy" then fbCapsule = true end
 	end
-	check("Caixa: fragmento sem poder para evoluir vira uma cápsula de energia", okFrag and fbCapsule)
+	check("Caixa: fragmento sem poder para evoluir vira um consumível de energia", okFrag and fbCapsule)
 	EntityService.ResetMatchState(me)
 
 	-- segurar F (mesmo canal da orbe): cedo demais não vale, depois do tempo abre

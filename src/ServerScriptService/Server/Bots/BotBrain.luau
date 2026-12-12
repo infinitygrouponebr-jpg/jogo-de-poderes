@@ -344,7 +344,7 @@ function BotBrain.Think(bot, now: number)
 end
 
 -- Executa o objetivo (chamado a cada Tick). Define bot.MoveDir (nil = seguir o BotNav), bot.FaceDir, bot.Sprint.
--- Cápsulas: como um jogador, o bot bebe a de vida quando está ferido e a de energia quando a barra está baixa (pela mesma
+-- Consumíveis: como um jogador, o bot bebe o de vida quando está ferido e o de energia quando a barra está baixa (pela mesma
 -- ConsumableService.Use dos jogadores: mesmas regras e mesmo tempo bebendo).
 local function useCapsules(bot, e, now: number)
 	if now < (bot.NextCapsuleAt or 0) or e.UsingConsumable or e.Dropping then return end

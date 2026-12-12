@@ -5,6 +5,8 @@ TouchControls (adaptado ao jogo): os botões de movimento no toque, no mesmo est
 - ESQUIVA (contextual): no chão = esquiva; no ar = dash no ar; no ar sem dash disponível = ground pound (MoveSet).
 - AGACHAR (contextual): parado/andando = agacha/levanta; CORRENDO (velocidade de deslize) = DESLIZAR (segurar mantém,
   como o X do PC: correr + agachar).
+- NA QUEDA DO PRIMEIRO SPAWN (atributo MovementLock do DropController): AGACHAR vira MERGULHAR e ESQUIVA vira FREAR (segurar).
+  Eles só ligam os atributos DropDive / DropBrake do jogador; o DropController lê (e o PC usa as teclas de agachar e esquiva).
   O anel muda de cor e a legenda mostra o que vai acontecer.
 ]]
 local Players = game:GetService("Players")
@@ -157,6 +159,17 @@ local MODE_LOOK = {
 function TouchControls:press(name: string, down: boolean)
 	local b = if name == "Dodge" then self.dodge elseif name == "Crouch" then self.crouch elseif name == "Lock" then self.lock else nil
 	if b then TouchStyle.Press(b, down) end
+	-- queda do primeiro spawn: agachar mergulha, esquiva freia (segurando); nada do kit de movimento dispara
+	if name == "Crouch" or name == "Dodge" then
+		local attr = if name == "Crouch" then "DropDive" else "DropBrake"
+		if player:GetAttribute("MovementLock") == true then
+			player:SetAttribute(attr, if down then true else nil)
+			return
+		elseif not down and player:GetAttribute(attr) then
+			player:SetAttribute(attr, nil)
+			return
+		end
+	end
 	local input = self.input
 	if name == "Hook" then
 		input:hook(down, true)
@@ -215,6 +228,21 @@ function TouchControls:_step()
 			local g = self.lock:FindFirstChild("Glow")
 			if g then g.BackgroundTransparency = locked and 0.5 or 0.82 end
 		end
+	end
+	-- queda do primeiro spawn: legendas e cores de mergulhar / frear
+	local falling = player:GetAttribute("MovementLock") == true
+	if falling ~= self.falling then
+		self.falling = falling
+		if not falling then
+			self.crouched, self.slideReady, self.mode = nil, nil, nil -- o código abaixo repinta o normal
+		end
+	end
+	if falling then
+		TouchStyle.Tint(self.crouch, TouchStyle.Colors.Heavy)
+		TouchStyle.Tint(self.dodge, TouchStyle.Colors.CrouchOn)
+		self.crouchCaption.Text = "MERGULHAR"
+		self.dodgeCaption.Text = "FREAR"
+		return
 	end
 	local mode = self:_mode()
 	if mode ~= self.mode or not self.shown then

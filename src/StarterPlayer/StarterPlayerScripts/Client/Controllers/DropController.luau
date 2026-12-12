@@ -1,5 +1,6 @@
 -- Queda: o servidor posiciona e libera (DropControl); o cliente move o próprio personagem escolhendo onde pousar.
---   mouse = direção (a câmera aponta para onde você vai) • W/Shift mergulha • S/Ctrl frena • A/D deslizam de lado • M amplia o mapa (UI/MapUI)
+--   mouse = direção (a câmera aponta para onde você vai) • W/Shift/tecla de agachar (X) mergulha • S/Ctrl/tecla de esquiva (C) frena • A/D deslizam de lado • M amplia o mapa (UI/MapUI)
+--   toque: os botões AGACHAR e ESQUIVA do movimento viram MERGULHAR e FREAR (LXSTRZG_Movement/TouchControls liga os atributos DropDive / DropBrake do jogador)
 -- Planar é o padrão (alcance máximo); mergulhar chega rápido e perto; frenar fica mais tempo no ar. Sem paraquedas (os jogadores
 -- têm poderes): perto do chão a energia das mãos e dos pés amortece a descida sozinha, o "pouso de impacto" (o visual é do
 -- DropVisuals, de todos os jogadores, a partir do atributo DropPhase do personagem).
@@ -12,6 +13,8 @@ local Workspace = game:GetService("Workspace")
 local RS = game:GetService("ReplicatedStorage")
 local Remotes = RS:WaitForChild("Remotes")
 local MapUI = require(script.Parent.Parent.UI.MapUI)
+local Keybinds = require(script.Parent.Parent.Keybinds)
+local Settings = require(script.Parent.Parent.Settings)
 
 local player = Players.LocalPlayer
 local METERS = 0.28 -- 1 stud = 0.28 m (escala do Roblox)
@@ -21,7 +24,6 @@ local conn: RBXScriptConnection? = nil
 local lv: LinearVelocity? = nil
 local att: Attachment? = nil
 local guide: Folder? = nil
-local diveHeld, brakeHeld = false, false -- botões de toque
 
 -- Interface -----------------------------------------------------------------------------------------------------------
 
@@ -78,7 +80,16 @@ local statsLabel = label(panel, { AnchorPoint = Vector2.new(1, 0), Position = UD
 	TextSize = 15, TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.GothamMedium, Text = "" })
 local hintLabel = label(panel, { Position = UDim2.fromOffset(14, 42), Size = UDim2.new(1, -28, 0, 22), TextSize = 12,
 	Font = Enum.Font.GothamMedium, TextColor3 = Color3.fromRGB(190, 205, 225), TextXAlignment = Enum.TextXAlignment.Left,
-	Text = "Mouse: direção  •  W mergulhar  •  S frear  •  A/D de lado  •  M mapa" })
+	Text = "" })
+local function refreshHint()
+	if Settings.IsTouch then
+		hintLabel.Text = "Câmera: direção  •  botão AGACHAR mergulha  •  botão ESQUIVA freia"
+	else
+		hintLabel.Text = ("Mouse: direção  •  W / %s mergulhar  •  S / %s frear  •  A/D de lado  •  M mapa"):format(Keybinds.Label("Crouch"), Keybinds.Label("Dodge"))
+	end
+end
+refreshHint()
+Keybinds.Changed:Connect(refreshHint)
 
 -- altímetro (lado esquerdo)
 local altFrame = Instance.new("Frame")
@@ -108,29 +119,6 @@ local altLabel = label(altFrame, { AnchorPoint = Vector2.new(0, 0.5), Position =
 	TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
 local chuteText = label(altFrame, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, 8, 0, 0), Size = UDim2.fromOffset(90, 16),
 	TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 190, 100), Text = "amortece" })
-
--- botões de toque (só em aparelhos de toque)
-local function touchButton(text: string, y: number, onDown: boolean, setHeld: (boolean) -> ())
-	local b = Instance.new("TextButton")
-	b.AnchorPoint = Vector2.new(1, 0.5)
-	b.Position = UDim2.new(1, UserInputService.TouchEnabled and -190 or -18, 0.5, y) -- (em toque o mapa fica no canto direito)
-	b.Size = UDim2.fromOffset(92, 52)
-	b.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
-	b.BackgroundTransparency = 0.25
-	b.Font = Enum.Font.GothamBold
-	b.TextSize = 13
-	b.TextColor3 = Color3.new(1, 1, 1)
-	b.Text = text
-	b.AutoButtonColor = false
-	b.Visible = UserInputService.TouchEnabled
-	b.Parent = gui
-	corner(b)
-	stroke(b, Color3.fromRGB(120, 200, 255), 1.5, 0.4)
-	b.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then setHeld(true) end end)
-	b.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then setHeld(false) end end)
-end
-touchButton("MERGULHAR", -40, true, function(v) diveHeld = v end)
-touchButton("FREAR", 24, false, function(v) brakeHeld = v end)
 
 -- Guia no mundo: anel + coluna no ponto estimado de pouso (só deste jogador) ----------------------------------------------
 
@@ -168,6 +156,8 @@ local function stop()
 	if att then att:Destroy() att = nil end
 	if guide then guide:Destroy() guide = nil ring = nil column = nil end
 	player:SetAttribute("MovementLock", nil)
+	player:SetAttribute("DropDive", nil)
+	player:SetAttribute("DropBrake", nil)
 end
 
 local function validNumber(v, lo: number, hi: number): boolean
@@ -238,8 +228,11 @@ local function start(cfg)
 		lastFwd = fwd
 		local right = fwd:Cross(Vector3.yAxis)
 
-		local dive = UserInputService:IsKeyDown(Enum.KeyCode.W) or UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or diveHeld
-		local brake = UserInputService:IsKeyDown(Enum.KeyCode.S) or UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or brakeHeld
+		-- mergulhar: W, Shift, a tecla de agachar (padrão X) ou o botão AGACHAR do toque; frear: S, Ctrl, a tecla de esquiva (padrão C) ou o botão ESQUIVA
+		local dive = UserInputService:IsKeyDown(Enum.KeyCode.W) or UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
+			or UserInputService:IsKeyDown(Keybinds.Get("Crouch")) or player:GetAttribute("DropDive") == true
+		local brake = UserInputService:IsKeyDown(Enum.KeyCode.S) or UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
+			or UserInputService:IsKeyDown(Keybinds.Get("Dodge")) or player:GetAttribute("DropBrake") == true
 		if dive and brake then dive, brake = false, false end
 		local strafe = (UserInputService:IsKeyDown(Enum.KeyCode.D) and 1 or 0) - (UserInputService:IsKeyDown(Enum.KeyCode.A) and 1 or 0)
 

@@ -235,7 +235,7 @@ local function createItem(kind: string, position: Vector3, data, counted: boolea
 		model:SetAttribute("Born", Workspace:GetServerTimeNow())
 		object = ("%s (%s)"):format(def.Name, CardsConfig.RarityNames[data.Rarity] or data.Rarity)
 	elseif kind == "Capsule" then
-		-- só o ponto de coleta, invisível (flutua Hover acima do chão): o cliente desenha a cápsula e a luz (VFX/CapsuleDropVFX)
+		-- só o ponto de coleta, invisível (flutua Hover acima do chão): o cliente desenha o consumível e a luz (VFX/CapsuleDropVFX)
 		local def = Config.Consumables.Kinds[data.CapsuleKind]
 		base = part(model, { Name = "Base", Size = Vector3.one * 1.2, Transparency = 1,
 			Position = position + Vector3.new(0, Config.Consumables.Hover, 0) })
@@ -607,8 +607,8 @@ function LootService.RollCrate(random: Random?)
 	return out
 end
 
--- Entrada do sorteio que age na hora: só o fragmento de evolução (sem poder para evoluir ele não rende nada e vira uma cápsula de
--- energia, o Contents.Fallback). Vida e energia NÃO entram direto: saem da caixa como cápsulas físicas (ver dropLoot).
+-- Entrada do sorteio que age na hora: só o fragmento de evolução (sem poder para evoluir ele não rende nada e vira um consumível de
+-- energia, o Contents.Fallback). Vida e energia NÃO entram direto: saem da caixa como consumíveis físicos (ver dropLoot).
 -- Devolve o texto para o jogador e, quando o fragmento não rendeu, a entrada que o substitui.
 local function applyCrateEntry(e, entry): (string?, any?)
 	if entry.Type == "Fragment" then
@@ -651,8 +651,8 @@ local function surfaceNear(pos: Vector3, refY: number): Vector3
 	return hit and hit.Position or Vector3.new(pos.X, refY, pos.Z)
 end
 
--- As cartas e as cápsulas sorteadas saltam da caixa aberta e caem em volta dela, cada uma um item físico (Kind "Card" ou "Capsule")
--- que se pega com F. entry = { Type = "Card", CardId, Rarity } | { Type = "Heal" | "Energy" } (cápsula de vida / de energia).
+-- As cartas e os consumíveis sorteados saltam da caixa aberta e caem em volta dela, cada um um item físico (Kind "Card" ou "Capsule")
+-- que se pega com F. entry = { Type = "Card", CardId, Rarity } | { Type = "Heal" | "Energy" } (consumível de vida / de energia).
 local CAPSULE_OF = { Heal = "Health", Energy = "Energy" }
 local function dropLoot(crate, drops)
 	local cfg = Config.Crate.CardDrop
@@ -689,7 +689,7 @@ function handlers.Crate(item, e)
 				table.insert(drops, rest)
 				nCaps += 1
 			else
-				-- entrada inválida (carta que não existe...): vira uma cápsula de energia
+				-- entrada inválida (carta que não existe...): vira um consumível de energia
 				table.insert(drops, { Type = "Energy" })
 				nCaps += 1
 			end
@@ -700,7 +700,7 @@ function handlers.Crate(item, e)
 	if #drops > 0 then
 		dropLoot(item, drops)
 		if nCards > 0 then table.insert(got, nCards == 1 and "Uma carta saiu da caixa" or ("%d cartas saíram da caixa"):format(nCards)) end
-		if nCaps > 0 then table.insert(got, nCaps == 1 and "Uma cápsula saiu da caixa" or ("%d cápsulas saíram da caixa"):format(nCaps)) end
+		if nCaps > 0 then table.insert(got, nCaps == 1 and "Um consumível saiu da caixa" or ("%d consumíveis saíram da caixa"):format(nCaps)) end
 	end
 	Feedback.Broadcast("CrateOpened", { Crate = item.Model, Position = item.Position, Model = e.Model })
 	lines(e.Player, got)
@@ -721,13 +721,13 @@ function handlers.Card(item, e)
 	return true
 end
 
--- Cápsula no chão: pegar (F na hora) guarda na mochila (ConsumableService); sem espaço para o tipo: fica no chão e avisa.
+-- Consumível no chão: pegar (F na hora) guarda na mochila (ConsumableService); sem espaço para o tipo: fica no chão e avisa.
 function handlers.Capsule(item, e)
 	local kind = item.Data.CapsuleKind
 	local def = Config.Consumables.Kinds[kind]
 	local ok, why = ConsumableService.Grant(e, kind)
 	if not ok then
-		if why == "Full" then notice(e.Player, "Sem espaço para cápsulas (use uma antes)") end
+		if why == "Full" then notice(e.Player, "Sem espaço para consumíveis (use uma antes)") end
 		return false, why
 	end
 	consume(item)

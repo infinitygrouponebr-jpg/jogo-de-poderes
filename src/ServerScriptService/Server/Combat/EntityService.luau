@@ -38,7 +38,7 @@ local function newEntity(model, humanoid, root, player)
 		PendingPickup = nil, Dropping = false, TeamId = nil,
 		PendingUpgrade = nil, NextLevelUpAt = 0, EvoDamageXP = {},
 		Cards = {}, CardAgg = {}, CardTotals = {}, NextCardUid = 0,
-		Consumables = {}, UsingConsumable = nil, -- cápsulas (vida/energia): [slot] = { Kind, Count }; ConsumableService
+		Consumables = {}, UsingConsumable = nil, -- consumíveis (vida/energia): [slot] = { Kind, Count }; ConsumableService
 		Precision = 0, Lifesteal = 0, RegenRate = 0, LastDamagedAt = 0, LifestealWin = { t0 = 0, healed = 0 },
 		MatchStats = { Damage = 0, Kills = 0, PowersUsed = {}, CardsCollected = 0 },
 	}

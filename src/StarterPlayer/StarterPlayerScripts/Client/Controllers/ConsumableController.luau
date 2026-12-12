@@ -1,5 +1,5 @@
--- Entrada (teclas numéricas 1 a 4, ou toque/clique no slot do HUD e da mochila) → pede ao servidor para usar a cápsula do slot.
--- O servidor decide tudo (slot, vida/energia cheias, uma cápsula por vez); aqui só se evita mandar pedido que ele recusaria.
+-- Entrada (teclas numéricas 1 a 4, ou toque/clique no slot do HUD e da mochila) → pede ao servidor para usar o consumível do slot.
+-- O servidor decide tudo (slot, vida/energia cheias, um consumível por vez); aqui só se evita mandar pedido que ele recusaria.
 local UserInputService = game:GetService("UserInputService")
 local RS = game:GetService("ReplicatedStorage")
 

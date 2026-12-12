@@ -132,6 +132,7 @@ UIS.InputBegan:Connect(function(input, typing)
 	if typing or input.UserInputType ~= Enum.UserInputType.Keyboard then return end
 	local want = okKeys and Keybinds.Get("Crouch") or CONFIG.CrouchKey
 	if input.KeyCode ~= want then return end
+	if plr:GetAttribute("MovementLock") == true then return end -- queda do primeiro spawn: essa tecla MERGULHA (DropController)
 	local rift = RootPart:GetAttribute("RiftState")
 	-- correndo (run/sprint, em velocidade de deslize) + agachar = DESLIZAR (Moves/Slide, pelo MoveSet): não agacha
 	if rift == "Sliding" then return end

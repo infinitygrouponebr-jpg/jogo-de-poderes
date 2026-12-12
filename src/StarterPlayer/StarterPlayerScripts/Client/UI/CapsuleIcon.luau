@@ -1,4 +1,4 @@
--- Ícone 3D da cápsula para a interface (barra do HUD e mochila): um ViewportFrame com o mesmo modelo do mundo
+-- Ícone 3D do consumível para a interface (barra do HUD e mochila): um ViewportFrame com o mesmo modelo do mundo
 -- (Shared/Utilities/CapsuleModel), inclinado e girando devagar. Só aparência.
 --   local icon = CapsuleIcon.Create(parent, { Size = UDim2.fromScale(1, 1), Spin = true })
 --   icon.SetKind("Health" | "Energy" | nil)   -- nil esconde

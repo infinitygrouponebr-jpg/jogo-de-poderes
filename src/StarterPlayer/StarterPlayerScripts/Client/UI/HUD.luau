@@ -161,11 +161,11 @@ for i = 1, 3 do
 	slotUI[i] = { btn = btn, name = name, icon = icon, levelBadge = levelBadge, level = level, cd = cd, cdText = cdText, stroke = stroke, xpFill = xpFill }
 end
 
--- Cápsulas consumíveis (teclas 1 a 4): vida (líquido vermelho) e energia (azul). Tocar/clicar no slot também usa. Só lê o estado.
+-- Consumíveis consumíveis (teclas 1 a 4): vida (líquido vermelho) e energia (azul). Tocar/clicar no slot também usa. Só lê o estado.
 local CCFG = LootConfig.Consumables
 local CSLOT, CGAP = IS_TOUCH and 44 or 48, 6
 local hotbar = make("Frame", { Name = "Consumables", Size = UDim2.fromOffset(CCFG.Slots * CSLOT + (CCFG.Slots - 1) * CGAP, CSLOT), BackgroundTransparency = 1 }, gui)
-LayoutManager.Register("Consumables", hotbar, "Cápsulas", function(vp, s)
+LayoutManager.Register("Consumables", hotbar, "Consumíveis", function(vp, s)
 	if IS_TOUCH then return Vector2.new(0.5, 0.92) end
 	-- PC: à esquerda da barra de vida/energia (a direita é do botão da mochila)
 	return Vector2.new((vp.X / 2 - (165 + 12 + hotbar.Size.X.Offset / 2) * s) / vp.X, 0.945)

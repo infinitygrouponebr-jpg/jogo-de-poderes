@@ -1,5 +1,5 @@
 -- Teclas das ações do jogo no PC (troca em Configurações > Controles). Cada sistema pergunta aqui qual é a tecla da ação:
---   CastController (poderes), ConsumableController (cápsulas: teclas 1 a 4), CombatController (defender), Crouching e LXSTRZG_Movement/Input (esquiva, agachar, correr, gancho),
+--   CastController (poderes), ConsumableController (consumíveis: teclas 1 a 4), CombatController (defender), Crouching e LXSTRZG_Movement/Input (esquiva, agachar, correr, gancho),
 --   MapUI (mapa), InventoryPanel (mochila), LootService (coletar: ProximityPrompt, ajustado no cliente em LootKey).
 -- Só presentação/entrada do jogador local: o servidor continua decidindo tudo. As teclas valem enquanto você está no jogo
 -- (como as posições do layout).
@@ -25,10 +25,10 @@ Keybinds.Actions = {
 	{ Id = "Loot", Label = "Coletar (segurar)", Default = K.F },
 	{ Id = "Map", Label = "Mapa (ampliar)", Default = K.M },
 	{ Id = "Bag", Label = "Mochila", Default = K.B },
-	{ Id = "Use1", Label = "Cápsula 1", Default = K.One },
-	{ Id = "Use2", Label = "Cápsula 2", Default = K.Two },
-	{ Id = "Use3", Label = "Cápsula 3", Default = K.Three },
-	{ Id = "Use4", Label = "Cápsula 4", Default = K.Four },
+	{ Id = "Use1", Label = "Consumível 1", Default = K.One },
+	{ Id = "Use2", Label = "Consumível 2", Default = K.Two },
+	{ Id = "Use3", Label = "Consumível 3", Default = K.Three },
+	{ Id = "Use4", Label = "Consumível 4", Default = K.Four },
 }
 
 -- Defender e Coletar podem dividir a tecla (é o padrão: F); qualquer outra repetição troca as duas ações de lugar.

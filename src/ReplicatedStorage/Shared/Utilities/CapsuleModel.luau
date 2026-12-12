@@ -1,4 +1,4 @@
--- Modelo 3D da cápsula consumível (só aparência; quem decide tudo é o servidor): tubo de vidro com tampas de metal escuro, um
+-- Modelo 3D do consumível consumível (só aparência; quem decide tudo é o servidor): tubo de vidro com tampas de metal escuro, um
 -- anel na cor do tipo e o LÍQUIDO (Neon) na cor do tipo: vermelho = vida, azul = energia (Config/Loot.Consumables.Kinds[kind].Color).
 -- Mede ~1,6 x 0,6 studs (escala 1): cabe na mão do R6 (o braço tem 1 stud de largura) e fica legível no chão.
 -- Todas as peças são ancoradas e sem colisão: quem usa chama obj:Place(cframe, fill) a cada quadro (no chão, na mão, na mochila
@@ -13,7 +13,7 @@ local Config = require(RS.Shared.Config.Loot)
 local CapsuleModel = {}
 CapsuleModel.__index = CapsuleModel
 
--- medidas em studs (escala 1), eixo da cápsula = Y local
+-- medidas em studs (escala 1), eixo do consumível = Y local
 local LENGTH = 1.0   -- parte reta do tubo (as pontas redondas somam 2 x RADIUS)
 local RADIUS = 0.3   -- raio do vidro
 local LIQ_R = 0.245  -- raio do líquido
@@ -99,7 +99,7 @@ function CapsuleModel.Build(kind: string, parent: Instance?, opts: { [string]: a
 	return self
 end
 
--- Coloca a cápsula no mundo (cf = centro da cápsula, eixo Y). fill: 1 cheia ... 0 vazia (o líquido desce). scale: opcional (muda o tamanho).
+-- Coloca o consumível no mundo (cf = centro do consumível, eixo Y). fill: 1 cheia ... 0 vazia (o líquido desce). scale: opcional (muda o tamanho).
 function CapsuleModel:Place(cf: CFrame, fill: number?, scale: number?)
 	local f = math.clamp(fill or 1, 0, 1)
 	local s = scale or self.Scale

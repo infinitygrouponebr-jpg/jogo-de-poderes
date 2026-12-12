@@ -1,4 +1,4 @@
--- Inventário (tecla B):  poderes (ícone, nível, XP, atributos reais, fraqueza), cartas (com descarte), cápsulas consumíveis
+-- Inventário (tecla B):  poderes (ícone, nível, XP, atributos reais, fraqueza), cartas (com descarte), consumíveis consumíveis
 -- (painel que se expande para a ESQUERDA: 4 slots nas teclas 1 a 4), estatísticas permanentes e configurações. Só lê o estado replicado e envia pedidos (troca de slot e soltar no chão); o servidor valida.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -58,7 +58,7 @@ local gui, guiScale = UIKit.screenGui(player, "InventoryPanel", 12, 800, 480, 0.
 gui.Enabled = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- a dica (tooltip) e o fantasma do arrasto ficam por cima do painel
 
--- o conjunto (cápsulas à esquerda + inventário) fica centrado: o inventário desloca metade da largura do painel lateral para a direita
+-- o conjunto (consumíveis à esquerda + inventário) fica centrado: o inventário desloca metade da largura do painel lateral para a direita
 local SIDE_W, SIDE_GAP = 200, 10
 local panel = make("Frame", { Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, (SIDE_W + SIDE_GAP) / 2, 0.5, 0), Size = UDim2.fromOffset(560, 440),
 	BackgroundColor3 = Colors.PanelDark, BorderSizePixel = 0 }, gui)
@@ -77,7 +77,7 @@ local closeButton = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Posi
 	BackgroundColor3 = Color3.fromRGB(80, 38, 38), Font = Enum.Font.GothamBold, TextSize = 16, TextColor3 = Colors.Text, Text = "X" }, header)
 make("UICorner", { CornerRadius = UDim.new(0, 8) }, closeButton)
 
--- Painel lateral ESQUERDO: cápsulas consumíveis (4 slots, teclas 1 a 4). Fica colado ao inventário e abre/fecha junto com ele.
+-- Painel lateral ESQUERDO: consumíveis consumíveis (4 slots, teclas 1 a 4). Fica colado ao inventário e abre/fecha junto com ele.
 local sidePanel = make("Frame", { Name = "CapsulePanel", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, (SIDE_W + SIDE_GAP) / 2 - 280 - SIDE_GAP, 0.5, 0),
 	Size = UDim2.fromOffset(SIDE_W, 440), BackgroundColor3 = Colors.PanelDark, BorderSizePixel = 0 }, gui)
 make("UICorner", { CornerRadius = UDim.new(0, 14) }, sidePanel)
@@ -85,7 +85,7 @@ make("UIStroke", { Color = Colors.Accent, Thickness = 2 }, sidePanel)
 local sideHeader = make("Frame", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = Color3.fromRGB(30, 30, 44), BorderSizePixel = 0 }, sidePanel)
 make("UICorner", { CornerRadius = UDim.new(0, 14) }, sideHeader)
 make("TextLabel", { Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(14, 0), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 19,
-	TextColor3 = Colors.Accent, TextXAlignment = Enum.TextXAlignment.Left, Text = "CÁPSULAS" }, sideHeader)
+	TextColor3 = Colors.Accent, TextXAlignment = Enum.TextXAlignment.Left, Text = "CONSUMÍVEIS" }, sideHeader)
 local sideList = make("Frame", { Name = "Slots", Position = UDim2.fromOffset(10, 58), Size = UDim2.new(1, -20, 1, -118), BackgroundTransparency = 1 }, sidePanel)
 make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8) }, sideList)
 local sideHint = make("TextLabel", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -8), Size = UDim2.new(1, -24, 0, 50), BackgroundTransparency = 1,
@@ -250,9 +250,9 @@ local function inside(obj: GuiObject, pos: Vector2): boolean
 	return pos.X >= p.X and pos.X <= p.X + sz.X and pos.Y >= p.Y and pos.Y <= p.Y + sz.Y
 end
 
-local capSlots = {} -- [i] = { Row, Stroke, Color }  (painel de cápsulas)
+local capSlots = {} -- [i] = { Row, Stroke, Color }  (painel de consumíveis)
 
--- dentro do inventário (painel principal ou o das cápsulas)?
+-- dentro do inventário (painel principal ou o dos consumíveis)?
 local function insideInventory(pos: Vector2): boolean
 	return inside(panel, pos) or inside(sidePanel, pos)
 end
@@ -313,7 +313,7 @@ local function endDrag(drop: boolean)
 	if d.Ghost then d.Ghost:Destroy() end
 	scroll.ScrollingEnabled = true
 	if drop and d.Kind == "capsule" then
-		-- cápsula: clicar/tocar usa; arrastar sobre outro slot troca a tecla (soltar fora do inventário não faz nada)
+		-- consumível: clicar/tocar usa; arrastar sobre outro slot troca a tecla (soltar fora do inventário não faz nada)
 		if not d.Active then
 			ConsumableController.Use(d.From)
 		else
@@ -404,7 +404,7 @@ end
 
 local function emptyCapsuleTip(i: number)
 	return { Title = "Slot vazio", TitleColor = Colors.Muted, Chips = {}, Lines = {
-		{ Text = ("Tecla %s. As cápsulas de vida (vermelha) e de energia (azul) saem das caixas de suprimentos: pegue-as do chão com %s."):format(Keybinds.Label("Use" .. i), Keybinds.Label("Loot")) },
+		{ Text = ("Tecla %s. Os consumíveis de vida (vermelha) e de energia (azul) saem das caixas de suprimentos: pegue-as do chão com %s."):format(Keybinds.Label("Use" .. i), Keybinds.Label("Loot")) },
 	} }
 end
 

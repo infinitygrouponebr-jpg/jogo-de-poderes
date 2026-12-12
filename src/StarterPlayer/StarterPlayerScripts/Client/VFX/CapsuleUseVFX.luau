@@ -1,9 +1,9 @@
--- Jogador usando uma cápsula: a cápsula 3D aparece na MÃO DIREITA (R6), o braço sobe até o rosto, o líquido desce (acompanha o
--- tempo de uso), a cápsula brilha na cor do líquido e, no fim, um clarão sobe pelo corpo. Vale para todos os jogadores e bots.
+-- Jogador usando um consumível: o consumível 3D aparece na MÃO DIREITA (R6), o braço sobe até o rosto, o líquido desce (acompanha o
+-- tempo de uso), o consumível brilha na cor do líquido e, no fim, um clarão sobe pelo corpo. Vale para todos os jogadores e bots.
 -- O servidor manda ConsumableUse { Model, Kind, Active, Seconds | Reason } (Loot/ConsumableService): a pose e o nível do líquido são
 -- uma FUNÇÃO do progresso p = tempo decorrido / Seconds, então tudo acaba junto com o efeito (que o servidor aplica no mesmo instante).
 --   0 -> 0.25   levanta o braço até o rosto, cabeça sobe um pouco
---   0.25 -> 0.80   bebe: a cápsula inclina e o líquido desce de cheio a vazio; luz e brilho pulsam
+--   0.25 -> 0.80   bebe: o consumível inclina e o líquido desce de cheio a vazio; luz e brilho pulsam
 --   0.80 -> 1.00   abaixa o braço; no 1.00 o clarão sobe pelo corpo (se terminou: Reason "Done")
 -- Só aparência: o efeito (vida / energia) é do servidor. As juntas do R6 recebem Transform a cada PreSimulation (como CrateOpenPose).
 local Debris = game:GetService("Debris")
@@ -24,7 +24,7 @@ local CFG = LootConfig.Consumables
 local BLEND_IN, BLEND_DONE, BLEND_CANCEL = 0.14, 0.22, 0.12
 local ARM_UP = 118          -- graus do braço à frente ao beber
 local ARM_IN = -26          -- graus do braço para dentro (o punho vai para perto do rosto)
-local HAND_SCALE = 0.85     -- tamanho da cápsula na mão
+local HAND_SCALE = 0.85     -- tamanho do consumível na mão
 local LIGHT = { Brightness = 1.8, Range = 10 }
 
 local CapsuleUseVFX = {}
@@ -130,7 +130,7 @@ local function step(char: Model, st, dt: number)
 	st.lastP = p
 end
 
--- a cápsula acompanha a mão a cada quadro (depois da física: lê a posição final do braço)
+-- o consumível acompanha a mão a cada quadro (depois da física: lê a posição final do braço)
 local function updateHands()
 	for char, st in uses do
 		local arm = st.arm

@@ -21,10 +21,10 @@ segurando **F** como a orbe, e dá **cartas de atributo** e outras coisas. Todos
   - **Carta:** raridade por `CardRarityWeights` (Comum 55 / Rara 33 / Épica 12) e carta por `CardWeights` (1 cada; ex.: `{ Vampirism = 0.5 }`).
     **Sai física da caixa** (ver "Cartas no chão"); entra no jogador por `CardService.Grant` quando ele a pega (os tetos de
     `Config/Cards.Caps` e `MaxCards` continuam valendo).
-  - **Fragmento:** `EvolutionService.GrantFragment` (45 XP no poder mais fraco). **Energia** e **Vida** saem como **cápsulas físicas**
-    (vermelha = vida, azul = energia; ver `docs/CAPSULAS.md`): caem em volta da caixa como as cartas, F para pegar, ficam na mochila e se
+  - **Fragmento:** `EvolutionService.GrantFragment` (45 XP no poder mais fraco). **Energia** e **Vida** saem como **consumíveis físicos**
+    (vermelho = vida, azul = energia; ver `docs/CONSUMIVEIS.md`): caem em volta da caixa como as cartas, F para pegar, ficam na mochila e se
     usam nas teclas 1 a 4. Já NÃO aplicam nada direto.
-  - Fragmento sem poder para evoluir vira `Contents.Fallback` (uma cápsula de energia). Carta inválida vira cápsula de energia.
+  - Fragmento sem poder para evoluir vira `Contents.Fallback` (um consumível de energia). Carta inválida vira consumível de energia.
 - **A caixa vira para quem abre:** ao começar a segurar F (`LootService.BeginHold` → `faceCrateTo`) a caixa gira em ~0,25 s em torno do
   próprio centro até a borda livre da tampa (+X local) apontar para o jogador: a tampa abre para o lado dele (as dobradiças ficam do lado
   oposto) e ele vê o interior. Sem mexer se outra pessoa já está abrindo a mesma caixa. O giro inicial de cada caixa continua aleatório.
@@ -55,7 +55,7 @@ segurando **F** como a orbe, e dá **cartas de atributo** e outras coisas. Todos
 
 ## Testes
 - `Tests/LootTests` (119): quantidade/afastamento/telhado, modelo e prompt, apoio no chão, marcador, taxas do sorteio (20000 caixas),
-  semente, abrir (carta, cápsulas, tampa, dupla), cartas cheias, segurar F cedo/completo (e a caixa virando para o jogador), cápsulas
+  semente, abrir (carta, consumíveis, tampa, dupla), cartas cheias, segurar F cedo/completo (e a caixa virando para o jogador), consumíveis
   (item físico, pegar, empilhar, usar, trocar, esvaziar no reset), limpeza.
 - `Tests/CrateBotTests` (12, jogo real, Script temporário, ver o cabeçalho): com só uma caixa livre, um bot abriu a do chão e a de um
   telhado (com escalada), as 2 cartas saltaram e bots as pegaram.

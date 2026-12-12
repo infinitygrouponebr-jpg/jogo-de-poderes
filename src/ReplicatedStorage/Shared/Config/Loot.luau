@@ -57,14 +57,14 @@ return {
 		},
 		Rolls = { Min = 1, Max = 2 },          -- quantas coisas saem de uma caixa (sorteio uniforme entre Min e Max)
 		Contents = {
-			-- taxa de cada coisa (peso): 50% carta, 20% fragmento de evolução, 20% cápsula de energia, 10% cápsula de vida
-			-- (Energy e Heal saem da caixa como CÁPSULAS físicas: ver Consumables)
+			-- taxa de cada coisa (peso): 50% carta, 20% fragmento de evolução, 20% consumível de energia, 10% consumível de vida
+			-- (Energy e Heal saem da caixa como CONSUMÍVEIS físicas: ver Consumables)
 			Weights = { Card = 50, Fragment = 20, Energy = 20, Heal = 10 },
-			Fallback = "Energy",               -- fragmento sem poder para evoluir: vira uma cápsula de energia
+			Fallback = "Energy",               -- fragmento sem poder para evoluir: vira um consumível de energia
 		},
 		CardRarityWeights = { Common = 55, Rare = 33, Epic = 12 },   -- raridade da carta (as caixas dão mais raras que o padrão 70/25/5)
 		CardWeights = {},                      -- peso por carta, ex.: { Vampirism = 0.5 } (padrão 1 para cada carta)
-		-- as CARTAS e as CÁPSULAS saem da caixa e caem no chão em volta (itens físicos, F para pegar); o fragmento entra direto
+		-- as CARTAS e as CONSUMÍVEIS saem da caixa e caem no chão em volta (itens físicos, F para pegar); o fragmento entra direto
 		CardDrop = {
 			Delay = 0.3,                       -- segundos depois de abrir até as cartas saltarem (a tampa levanta primeiro)
 			PopSeconds = 0.75,                 -- duração do salto da caixa até o chão (o prompt liga no fim)
@@ -75,16 +75,16 @@ return {
 		IconMaxDistance = 90,                  -- ícone flutuando acima da caixa
 	},
 
-	-- Cápsulas consumíveis (vida e energia): saem das caixas como itens físicos (mesmo salto, giro e F das cartas), ficam na mochila
+	-- Consumíveis consumíveis (vida e energia): saem das caixas como itens físicos (mesmo salto, giro e F das cartas), ficam na mochila
 	-- (a mesma das cartas e poderes) e se usam nas teclas numéricas. Cada tipo: Amount (o que dá), cor do líquido e da luz.
 	Consumables = {
 		Slots = 4,                             -- slots de uso (teclas 1 a 4)
-		MaxStack = 3,                          -- cápsulas do mesmo tipo por slot
-		UseSeconds = 0.9,                      -- tempo bebendo (o efeito vem no fim; a cápsula só sai do slot ali)
-		Hover = 1.7,                           -- altura em que a cápsula flutua acima do chão
+		MaxStack = 3,                          -- consumíveis do mesmo tipo por slot
+		UseSeconds = 0.9,                      -- tempo bebendo (o efeito vem no fim; o consumível só sai do slot ali)
+		Hover = 1.7,                           -- altura em que o consumível flutua acima do chão
 		Kinds = {
-			Health = { Name = "Cápsula de vida", Short = "Vida", Color = Color3.fromRGB(255, 52, 66), Amount = 35 },
-			Energy = { Name = "Cápsula de energia", Short = "Energia", Color = Color3.fromRGB(56, 150, 255), Amount = 50 },
+			Health = { Name = "Consumível de vida", Short = "Vida", Color = Color3.fromRGB(255, 52, 66), Amount = 35 },
+			Energy = { Name = "Consumível de energia", Short = "Energia", Color = Color3.fromRGB(56, 150, 255), Amount = 50 },
 		},
 		Order = { "Health", "Energy" },
 	},
