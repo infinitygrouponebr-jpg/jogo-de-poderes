@@ -10,11 +10,14 @@
   Agora `CombatFeedbackUI`, `DamageScreen`, `Crouching` e a nova `ZoneTint` (a tinta saiu da `ZoneUI`) usam `ScreenInsets = None` e cobrem a tela inteira. Conferido no Play: quadros da vinheta de ponta a ponta.
   Não testei num aparelho/simulador com entalhe de verdade.
 - **Mapa pequeno mais limpo**: pontos de 3 px no celular (4 no PC), sem borda branca e um pouco transparentes (o mapa grande continua igual); o indicador do jogador ficou maior (`MapUI`).
-- **Celular: arrastar o dedo no botão de GOLPE gira a câmera** (`Controllers/AttackAim`, ligado em `CombatController`). Segurando o botão e arrastando mais de 10 px, a câmera gira
-  (0,35° por px; dedo à direita vira à direita, para baixo olha para baixo, inclinação até 75°) e o corpo vira junto para onde a câmera olha (o golpe sai na direção do corpo, que o servidor já usa);
-  soltar bate como antes. Tocar sem arrastar não mexe na câmera. Enquanto mira, o golpe pesado automático (segurar parado) fica de lado, para não disparar no meio da mira.
-  Quem está com a mira travada (botão MIRA) não tem o corpo tocado. Conferido no Play (arrasto simulado com o mouse, num botão de teste, porque este Studio não está em modo toque):
-  200 px → ~66° de giro, 100 px para cima → ~35° de inclinação, corpo acompanha, tremida de 5 px não mexe, soltar devolve o AutoRotate. **Não testado** no botão real nem num celular de verdade.
+- **Celular: o botão de GOLPE vira também um analógico de mira** (`Controllers/AttackAim`, ligado em `CombatController`). Segurando o botão, o lugar do dedo em relação a onde tocou
+  é a direção: dedo à direita = câmera, corpo e mira viram à direita e continuam girando enquanto o dedo ficar ali (até ~210°/s a 80 px do ponto de toque, mais devagar perto do centro);
+  dedo para cima/baixo inclina (até ~110°/s); de volta ao ponto de toque, para. O corpo vira junto para onde a câmera olha (o golpe sai na direção do corpo, que o servidor já usa);
+  soltar bate como antes. O giro entra na própria câmera padrão (`CameraInput.getRotation` do PlayerModule embrulhado), com os limites de inclinação, zoom e colisão de sempre:
+  girar o CFrame da câmera direto não funciona (a câmera padrão desfaz no mesmo quadro). Tocar sem sair de 12 px não mexe na câmera. Enquanto mira, o golpe pesado automático
+  (segurar parado) fica de lado. Quem está com a mira travada (botão MIRA) não tem o corpo tocado.
+  Conferido no Play com um botão de teste (este Studio não está em modo toque) ligado ao módulo no jogo: 80 px à direita girou ~170°/s, voltar ao ponto de toque parou, 70 px para cima
+  inclinou até o limite da câmera, soltar devolveu o AutoRotate. **Não testado** no botão real nem num celular de verdade.
 
 ## 2026-12-19 (consumíveis de vida e energia + caixa vira para o jogador)
 - **A caixa abre para o lado de quem abre** (`LootService.faceCrateTo`): ao segurar F a caixa gira ~0,25 s até a borda livre da tampa apontar para o

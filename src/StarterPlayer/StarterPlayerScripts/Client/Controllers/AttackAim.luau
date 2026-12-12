@@ -1,53 +1,77 @@
--- Celular: segurar o botão de GOLPE e ARRASTAR o dedo gira a câmera (o mesmo dedo bate e mira, sem soltar o botão).
+-- Celular: o botão de GOLPE vira também um ANALÓGICO de mira. Segurando o botão, o lugar do dedo em relação a onde ele tocou
+-- é a direção: dedo para a direita = câmera, corpo e mira viram para a direita e CONTINUAM girando enquanto o dedo ficar ali;
+-- quanto mais longe do ponto de toque, mais rápido; de volta ao ponto de toque, para. Soltar bate como antes.
 --
---   • O toque nasce no botão, então o Roblox não o entrega à câmera padrão. Aqui o movimento do dedo (a posição do mesmo
---     InputObject, comparada a cada mudança) vira giro da câmera: antes da câmera padrão de cada quadro (RenderPriority.Camera - 1)
---     o CFrame da câmera é girado em torno do ponto focal (Camera.Focus), e a câmera padrão continua dali (ela parte do CFrame
---     atual). Dedo para a direita = vira para a direita; dedo para baixo = olha para baixo (igual ao mouse), inclinação limitada.
---     (Tentei antes empurrar o giro pela ação CameraRotationAction:Fire do PlayerModule, mas o giro resultante não é
---     proporcional ao valor — 50 durante 10 quadros girou 141°, durante 30 quadros 57° — então não dá para calibrar.)
---   • Só vira "mira" depois de arrastar DEAD_ZONE px (um toque normal, com a tremida natural do dedo, não mexe em nada).
+--   • O toque nasce no botão, então o Roblox não o entrega à câmera padrão. O giro entra na PRÓPRIA câmera padrão: o
+--     CameraInput.getRotation(dt) do PlayerModule (o que a ClassicCamera lê todo quadro, em radianos: x vira para a direita, y olha
+--     para baixo) é embrulhado uma vez e soma o giro do analógico. Assim a câmera usa os mesmos limites de inclinação, zoom e
+--     colisão de sempre. (Não dá para girar mexendo no CFrame da câmera: a câmera padrão desfaz o giro no mesmo quadro; nem pela ação
+--     CameraRotationAction:Fire, cujo giro não é proporcional ao valor.)
+--   • Só vira "mira" depois que o dedo sai DEAD_ZONE px do ponto de toque (um toque normal, com a tremida do dedo, não mexe em nada).
 --   • Enquanto mira (e FACE_AFTER s depois de soltar), o corpo vira para onde a câmera olha: o servidor acerta o golpe na direção
---     do corpo (MeleeService usa o LookVector do personagem). Quem está com a mira travada (Shift Lock/botão MIRA) já olha para
---     a câmera e não é tocado; o AutoRotate é devolvido ao terminar.
+--     do corpo (MeleeService usa o LookVector do personagem) e os poderes usam o centro da câmera. Quem está com a mira travada
+--     (Shift Lock/botão MIRA) já olha para a câmera e não é tocado; o AutoRotate é devolvido ao terminar.
 -- Só apresentação/entrada: nada aqui decide dano; o servidor continua validando o golpe como antes.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local StarterPlayer = game:GetService("StarterPlayer")
 
 local player = Players.LocalPlayer
 
 local AttackAim = {}
 
-local DEAD_ZONE = 10        -- px de arrasto até começar a mirar
-local DEG_PER_PX = 0.35     -- graus de câmera por pixel arrastado
-local MAX_PITCH = 75        -- inclinação máxima da câmera (graus, para cima e para baixo)
-local MAX_STEP = 60         -- teto de giro num quadro (graus): um quadro longo não pode virar a câmera de uma vez
+local DEAD_ZONE = 12        -- px do ponto de toque até começar a mirar
+local FULL_RADIUS = 80      -- px do ponto de toque em que o giro chega à velocidade máxima
+local YAW_RATE = 210        -- graus por segundo na velocidade máxima (giro de lado)
+local PITCH_RATE = 110      -- graus por segundo na velocidade máxima (para cima e para baixo)
+local CURVE = 1.6           -- >1: perto do centro gira devagar (mira fina), na borda gira rápido
 local FACE_AFTER = 0.5      -- s virado para a câmera depois de soltar (o golpe sai um pouco depois do toque)
 local TURN_RATE = 20        -- quanto mais alto, mais rápido o corpo vira
 
 local tracked: InputObject? = nil
-local moved = 0             -- total arrastado (px)
-local pending = Vector2.zero -- arrasto ainda não aplicado
-local lastPos = Vector2.zero -- última posição do dedo (o arrasto sai da diferença de posição: o Delta do evento nem sempre vem preenchido)
+local origin = Vector2.zero  -- onde o dedo tocou (o "centro" do analógico)
+local fingerPos = Vector2.zero -- onde o dedo está agora
+local rebase = false        -- mouse: o 1º movimento redefine o ponto de toque (o emulador do Studio entrega o arrasto num espaço de coordenadas diferente do clique)
 local dragging = false
 
 local faceUntil = 0
 local faceHum: Humanoid? = nil
 
--- gira a câmera: yaw em torno do eixo Y do mundo e pitch em torno do eixo direito da câmera, ambos em torno do ponto focal
-local function rotateCamera(yawDeg: number, pitchDeg: number)
-	local cam = workspace.CurrentCamera
-	if not cam then return end
-	local cf = cam.CFrame
-	local look = cf.LookVector
-	local curPitch = math.deg(math.asin(math.clamp(look.Y, -1, 1)))
-	pitchDeg = math.clamp(curPitch + pitchDeg, -MAX_PITCH, MAX_PITCH) - curPitch
-	local focus = cam.Focus.Position
-	local dist = (cf.Position - focus).Magnitude
-	if dist < 0.5 or dist > 200 then focus = cf.Position + look * 12 end
-	local rot = CFrame.Angles(0, math.rad(yawDeg), 0) * CFrame.fromAxisAngle(cf.RightVector, math.rad(pitchDeg))
-	cam.CFrame = CFrame.new(focus) * rot * CFrame.new(-focus) * cf
+-- giro do analógico neste quadro, em radianos, no formato do CameraInput.getRotation (x: direita, y: baixo)
+local function analogRotation(dt: number): Vector2
+	if not (tracked and dragging) then return Vector2.zero end
+	local off = fingerPos - origin
+	local mag = off.Magnitude
+	if mag <= DEAD_ZONE then return Vector2.zero end
+	local k = math.clamp((mag - DEAD_ZONE) / (FULL_RADIUS - DEAD_ZONE), 0, 1) ^ CURVE
+	local dir = off / mag
+	return Vector2.new(dir.X * k * math.rad(YAW_RATE) * dt, dir.Y * k * math.rad(PITCH_RATE) * dt)
+end
+
+local patched = false
+local warned = false
+local function patchCamera()
+	if patched then return end
+	local ps = player:FindFirstChild("PlayerScripts")
+	local pm = (ps and ps:FindFirstChild("PlayerModule")) or StarterPlayer:FindFirstChild("PlayerModule")
+	local cm = pm and pm:FindFirstChild("CameraModule")
+	local ci = cm and cm:FindFirstChild("CameraInput")
+	local ok, mod = false, nil
+	if ci and ci:IsA("ModuleScript") then ok, mod = pcall(require, ci) end
+	if ok and type(mod) == "table" and type(mod.getRotation) == "function" then
+		local orig = mod.getRotation
+		local wrapped = pcall(function()
+			mod.getRotation = function(dt, ...)
+				return orig(dt, ...) + analogRotation(dt)
+			end
+		end)
+		patched = wrapped
+	end
+	if not patched and not warned then
+		warned = true
+		warn("[AttackAim] CameraInput.getRotation não encontrado: arrastar o botão de golpe não gira a câmera")
+	end
 end
 
 local function stopFacing()
@@ -61,8 +85,11 @@ end
 function AttackAim.Begin(input: InputObject)
 	if input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
 	if tracked then return end
-	tracked, moved, pending, dragging = input, 0, Vector2.zero, false
-	lastPos = Vector2.new(input.Position.X, input.Position.Y)
+	patchCamera()
+	tracked, dragging = input, false
+	origin = Vector2.new(input.Position.X, input.Position.Y)
+	fingerPos = origin
+	rebase = input.UserInputType == Enum.UserInputType.MouseButton1
 end
 
 function AttackAim.End(input: InputObject?)
@@ -72,7 +99,6 @@ function AttackAim.End(input: InputObject?)
 		return
 	end
 	tracked = nil
-	pending = Vector2.zero
 	if dragging then
 		faceUntil = os.clock() + FACE_AFTER
 	end
@@ -86,32 +112,21 @@ end
 
 UserInputService.InputChanged:Connect(function(io: InputObject)
 	-- toque: o próprio InputObject do dedo muda; mouse (emulador/tela de toque com mouse): o botão fica apertado e o movimento vem como MouseMovement
+	-- (o emulador do Studio às vezes entrega o arrasto como Touch)
 	local mine = tracked ~= nil and (io == tracked
-		or (tracked.UserInputType == Enum.UserInputType.MouseButton1 and io.UserInputType == Enum.UserInputType.MouseMovement))
+		or (tracked.UserInputType == Enum.UserInputType.MouseButton1
+			and (io.UserInputType == Enum.UserInputType.MouseMovement or io.UserInputType == Enum.UserInputType.Touch)))
 	if mine then
-		local pos = Vector2.new(io.Position.X, io.Position.Y)
-		local d = pos - lastPos
-		lastPos = pos
-		pending += d
-		moved += d.Magnitude
-		if not dragging and moved >= DEAD_ZONE then
-			dragging = true
-			pending = Vector2.zero -- começa a girar daqui (a zona morta não vira rotação)
+		fingerPos = Vector2.new(io.Position.X, io.Position.Y)
+		if rebase then
+			rebase = false
+			origin = fingerPos
 		end
+		if not dragging and (fingerPos - origin).Magnitude >= DEAD_ZONE then dragging = true end
 	end
 end)
 
 RunService:BindToRenderStep("AttackAim", Enum.RenderPriority.Camera.Value - 1, function(dt: number)
-	if tracked and dragging then
-		if pending.X ~= 0 or pending.Y ~= 0 then
-			rotateCamera(
-				math.clamp(-pending.X * DEG_PER_PX, -MAX_STEP, MAX_STEP),
-				math.clamp(-pending.Y * DEG_PER_PX, -MAX_STEP, MAX_STEP)
-			)
-			pending = Vector2.zero
-		end
-	end
-
 	-- corpo para onde a câmera olha: durante a mira e um instante depois de soltar
 	local now = os.clock()
 	local wantFace = dragging or now < faceUntil
@@ -141,7 +156,7 @@ end)
 
 -- o jogador morreu/trocou de personagem no meio da mira: solta tudo
 player.CharacterRemoving:Connect(function()
-	tracked, dragging, pending = nil, false, Vector2.zero
+	tracked, dragging = nil, false
 	faceHum = nil
 	faceUntil = 0
 end)
