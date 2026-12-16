@@ -47,6 +47,18 @@ return {
 		Hard   = { Weight = 15, ReactMin = 0.22, ReactMax = 0.38, AimError = 2.6, Turn = 560, Aggro = 0.85, Block = 0.5,  Dodge = 0.35, Power = 0.95, Lead = 0.85 },
 	},
 
+	-- Dificuldade que se adapta a quem está jogando (troca só os pesos de Tiers na hora de montar a partida).
+	-- Vale o jogador real MAIS iniciante do servidor (os bots são os mesmos para todos, então protege-se quem é novo).
+	--   Novice: quem jogou menos de NoviceMatches partidas.
+	--   Struggling: nas últimas Recent partidas nunca ficou entre os GoodPlacement primeiros e fez menos de MaxKills abates no total.
+	-- Fora disso valem os Weight normais de Tiers.
+	Adaptive = {
+		Enabled = true,
+		NoviceMatches = 5,
+		Novice = { Easy = 70, Normal = 30, Hard = 0 },
+		Struggling = { Recent = 5, GoodPlacement = 5, MaxKills = 3, Weights = { Easy = 55, Normal = 40, Hard = 5 } },
+	},
+
 	-- Personalidades (multiplicam as vontades do cérebro). Cada bot sorteia uma.
 	Personalities = {
 		Brawler = { Weight = 30, Fight = 1.35, Loot = 0.9, Caution = 0.7 },

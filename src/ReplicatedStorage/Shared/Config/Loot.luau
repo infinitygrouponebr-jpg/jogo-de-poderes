@@ -59,7 +59,7 @@ return {
 		Contents = {
 			-- taxa de cada coisa (peso): 50% carta, 20% fragmento de evolução, 20% consumível de energia, 10% consumível de vida
 			-- (Energy e Heal saem da caixa como CONSUMÍVEIS físicas: ver Consumables)
-			Weights = { Card = 50, Fragment = 20, Energy = 20, Heal = 10 },
+			Weights = { Card = 40, Fragment = 15, Energy = 20, Heal = 25 },
 			Fallback = "Energy",               -- fragmento sem poder para evoluir: vira um consumível de energia
 		},
 		CardRarityWeights = { Common = 55, Rare = 33, Epic = 12 },   -- raridade da carta (as caixas dão mais raras que o padrão 70/25/5)

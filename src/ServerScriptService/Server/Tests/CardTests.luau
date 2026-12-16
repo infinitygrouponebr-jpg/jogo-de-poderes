@@ -49,10 +49,10 @@ function Tests.RunAll()
 	-- Vitalidade
 	local hp0 = me.Humanoid.Health
 	CardService.Grant(me, "Vitality", "Common")
-	check("Vitalidade comum: vida máxima 106 e vida atual sobe junto", math.abs(me.Humanoid.MaxHealth - 106) < 0.01 and math.abs(me.Humanoid.Health - 106) < 0.01, me.Humanoid.MaxHealth)
+	check("Vitalidade comum: vida máxima 104 e vida atual sobe junto", math.abs(me.Humanoid.MaxHealth - 104) < 0.01 and math.abs(me.Humanoid.Health - 104) < 0.01, me.Humanoid.MaxHealth)
 	clean()
 	give("Vitality", "Epic", 5)
-	check("Teto: 5 Vitalidades épicas (60% bruto) limitam a +30% (130)", math.abs(me.Humanoid.MaxHealth - 130) < 0.01 and math.abs(me.CardTotals.Health - 0.6) < 0.001, me.Humanoid.MaxHealth)
+	check("Teto: 5 Vitalidades épicas (40% bruto) limitam a +20% (120)", math.abs(me.Humanoid.MaxHealth - 120) < 0.01 and math.abs(me.CardTotals.Health - 0.4) < 0.001, me.Humanoid.MaxHealth)
 
 	-- Capacidade e entrada inválida
 	give("Agility", "Common", 3)
@@ -64,8 +64,8 @@ function Tests.RunAll()
 	check("Entrada: raridade desconhecida rejeitada", not ok and why == "UnknownRarity", why)
 	check("Entrada: descartar uid inexistente falha", CardService.Discard(me, 99999) == false)
 	local firstUid = me.Cards[1].Uid
-	check("Descartar: remove a carta e recalcula (Vitalidade 4 épicas = 48% bruto → ainda 130)",
-		CardService.Discard(me, firstUid) and #me.Cards == 7 and math.abs(me.Humanoid.MaxHealth - 130) < 0.01)
+	check("Descartar: remove a carta e recalcula (Vitalidade 4 épicas = 32% bruto → ainda 120)",
+		CardService.Discard(me, firstUid) and #me.Cards == 7 and math.abs(me.Humanoid.MaxHealth - 120) < 0.01)
 
 	-- Resistência
 	clean()
@@ -112,7 +112,9 @@ function Tests.RunAll()
 	for _ = 1, 5 do CombatService.ApplyDamage(d, 60, { Source = me, PowerId = "Fireball" }) end
 	check("Vampirismo: cura limitada a 6 HP por segundo", math.abs((me.Humanoid.Health - 50) - 6) < 0.05, me.Humanoid.Health - 50)
 
-	-- Regeneração
+	-- Regeneração (a regeneração natural de Balance.Health.PassiveRegen fica desligada durante estes testes)
+	local passive = Balance.Health.PassiveRegen.Enabled
+	Balance.Health.PassiveRegen.Enabled = false
 	clean()
 	me.Humanoid.Health = 50
 	task.wait(3)
@@ -135,6 +137,7 @@ function Tests.RunAll()
 	local healed = me.Humanoid.Health - hpHit
 	check("Regeneração: após o atraso cura ~2 HP/s (limitado)", healed > 2 and healed <= 8.1, healed)
 	Config.Regen.Enabled = false
+	Balance.Health.PassiveRegen.Enabled = passive
 
 	-- Reset da partida
 	clean()

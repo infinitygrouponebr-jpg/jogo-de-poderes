@@ -32,7 +32,7 @@ Fotografia dos números atuais (lidos dos arquivos `Config/*` em 2026-12-15) + o
 |---|---|---|---|
 | Projétil de Fogo | 22 em área (raio 6) | 3,5 s / 18 | 6,3/s enquanto há energia (5 tiros = 110 de dano em ~14 s); depois só ~3/s (a energia segura) |
 | Punho Elétrico (7 s ativo) | +3 por soco, raio em cadeia 9 no último golpe, descarga no dash 12 (2 cargas) | 13 s / 25 | combo vira ~55 → **~22/s** (soco puro: 12/s). Morte em ~4,6 s |
-| Punho Elétrico **nível 3** | raio em cadeia em **todo** golpe | — | combo ~95 → **~37/s**. Morte em **~2,7 s** |
+| Punho Elétrico **nível 3** | raio em cadeia em **todo** golpe | — | **Correção:** o raio só acerta OUTRO inimigo perto do alvo. No 1x1 fica em ~20/s (morte em ~5 s); o nível 3 pesa em lutas de 3+ |
 | Singularidade | 3 a cada 0,5 s por 2,4 s (~14) + explosão 22 = **~36**, puxa num raio de 20 | 15 s / 30 | combo de controle: segura o alvo para os socos |
 
 **Rajada possível em ~5 s:** Singularidade (36) + Fogo (22) + combo com Punho (55) = **~113** → mata de vida cheia. A meta do próprio projeto (`Balance.Targets.MaxBurst5 = 90`) é passada.
@@ -66,8 +66,8 @@ Fotografia dos números atuais (lidos dos arquivos `Config/*` em 2026-12-15) + o
 - **Não existe outro NPC de combate** na partida (os bonecos de treino são só ferramenta de teste).
 - A dificuldade **não se adapta** ao jogador (um iniciante e um veterano pegam o mesmo sorteio).
 
-### Ferramenta quebrada
-- O simulador `Tests/BalanceSim` **não roda mais**: dá erro (`linha 178: attempt to index nil with 'Damage'`). Ele foi feito para os poderes antigos e não sabe ler os três atuais.
+### Ferramenta quebrada (já consertada)
+- O simulador antigo dava erro porque comparava combinações de 3 poderes e, com só 3 poderes, existe uma única combinação. Também ignorava o soco e o Punho. Foi refeito.
 
 ## 2. O que a pesquisa diz
 - **Tempo para matar (TTK):** não há consenso. TTK curto põe sorte e deixa o iniciante ganhar às vezes; TTK longo dá tempo de reagir e fugir. Mortes repentinas sem aviso são a pior frustração. O Fortnite, com TTK relativamente alto, é citado como o motivo de os novatos ficarem. ([Super People, a327ex](https://a327ex.com/posts/super_people_test_session), [Medium](https://medium.com/@sams_antics/the-perfect-battle-royale-game-a94458e69414), [TechRadar](https://www.techradar.com/features/5-reasons-fortnite-still-vanquishes-all-the-online-pretenders), [gamedesignskills](https://gamedesignskills.com/game-design/battle-royale/))
@@ -78,7 +78,7 @@ Fotografia dos números atuais (lidos dos arquivos `Config/*` em 2026-12-15) + o
 
 ## 3. Problemas encontrados (por gravidade)
 1. **Quase não há cura.** ~3 curas de 35 para 20 pessoas e nenhuma regeneração: quem leva dano no começo chega ao fim com pouca vida, e quem vence uma luta morre para o próximo.
-2. **Punho Elétrico nível 3 é fora da curva** (~37/s, mata em 2,7 s), três vezes o soco normal.
+2. **Punho Elétrico nível 3** solta raio (com atordoamento curto) em quem estiver perto do alvo a cada golpe: forte em lutas de 3 ou mais.
 3. **Rajada com os três poderes passa de 100** em ~5 s (meta do projeto: 90).
 4. **Bots não protegem o iniciante.** ~3 bots difíceis por partida, com reação de 0,2–0,4 s e bloqueio em 50%, para qualquer jogador.
 5. **Bola de neve:** quem pega cartas chega a 1,6× a vida efetiva de quem acabou de pousar.
@@ -98,3 +98,16 @@ Fotografia dos números atuais (lidos dos arquivos `Config/*` em 2026-12-15) + o
 | H | **Medir antes de mexer mais** | Consertar o `BalanceSim` para os 3 poderes atuais; registrar no `MatchLog` o tempo de cada luta, a causa da morte (soco, poder, gás, queda, bot/jogador) e a vida de quem venceu |
 
 O soco (31 por combo, ~8 s para matar) e o Projétil de Fogo parecem razoáveis para começar: TTK mais longo dá tempo de reagir, que é o que a pesquisa aponta como mais amigável para quem chega. A proposta é **não mexer neles** até ter os números do item H.
+
+## 5. Aplicado em 2026-12-20
+Aprovado e aplicado: B, C (versão bem sutil: 0,5/s, 10 s fora de combate, até 40%), D, E, F, G, H. **A (cura por abate) recusado**: pode virar carta no futuro.
+
+Simulador novo (teto teórico 1x1, tudo acerta), depois das mudanças:
+
+| Nível | Só soco | Soco + Fogo | Soco + Punho | Soco + Singularidade | Os 3 |
+|---|---|---|---|---|---|
+| 1 | 5 s: 62, mata em 8,8 s | 91, 5,8 s | 95, 5,1 s | 87, 6,4 s | **126, 3,3 s** |
+| 3 (pior escolha) | 62, 8,8 s | 103, 4,8 s | 115, 4,6 s | 102, 4,8 s | **152, 3,5 s** |
+
+A meta do projeto (`Balance.Targets`: máx. 90 em 5 s, mín. 4 s para matar) foi escrita para os poderes sozinhos; com o soco junto quase tudo passa dela.
+Falta decidir se a meta muda (contando o soco) ou se o dano baixa. Os dados reais de luta (MatchLog: tempo de luta e vida de quem matou) vão ajudar a decidir.

@@ -49,6 +49,7 @@ function CombatService.ApplyDamage(target, amount: number, info): number
 	local hum = target.Humanoid
 	local dealt = math.min(hum.Health, amount)
 	if source then
+		source.LastDealtAt = now
 		target.LastDamager = { Entity = source, PowerId = info.PowerId, Time = now }
 		if not EntityService.IsTraining(target) then source.MatchStats.Damage += dealt end
 	end
@@ -94,6 +95,27 @@ EntityService.Died:Connect(function(victim)
 		PowerId = powerId,
 	})
 	CombatService.Eliminated:Fire(victim, killer, powerId)
+end)
+
+-- Regeneração natural sutil (Balance.Health.PassiveRegen): fora de combate e só até uma fração da vida máxima.
+task.spawn(function()
+	local cfg = Balance.Health.PassiveRegen
+	while true do
+		task.wait(cfg.TickSeconds)
+		if cfg.Enabled then
+			local now = Clock.Now()
+			for _, e in EntityService.All() do
+				if e.Alive and not EntityService.IsTraining(e) and now - (e.LastDamagedAt or 0) >= cfg.DelayAfterCombat
+					and now - (e.LastDealtAt or 0) >= cfg.DelayAfterCombat then
+					local hum = e.Humanoid
+					local cap = hum.MaxHealth * cfg.MaxFraction
+					if hum.Health > 0 and hum.Health < cap then
+						CombatService.Heal(e, math.min(cfg.PerSecond * cfg.TickSeconds, cap - hum.Health))
+					end
+				end
+			end
+		end
+	end
 end)
 
 return CombatService

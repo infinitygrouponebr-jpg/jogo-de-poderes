@@ -1,5 +1,20 @@
 # Histórico de mudanças
 
+## 2026-12-20 (2) (balanceamento aprovado: cura, Punho, Singularidade, bots para iniciantes, cartas, simulador)
+- **Mais cura nas caixas** (`Config/Loot`): pesos Carta 50→40, Fragmento 20→15, Vida 10→25 (Energia 20). ~7–8 consumíveis de vida por partida em vez de ~3.
+- **Regeneração natural bem sutil** (`Balance.Health.PassiveRegen`, laço em `CombatService`): 0,5 de vida/s, só depois de 10 s sem levar **nem causar** dano, e só até 40% da vida
+  máxima. Não substitui consumíveis nem Vampirismo. A carta Recuperação continua desligada (`Cards.Regen.Enabled = false`). Abater alguém **não** cura (decisão: talvez vire carta).
+- **Punho Elétrico nível 3**: o raio dos golpes comuns sai com 50% do dano (`ChainEveryFraction`); o golpe final continua inteiro. Obs.: o raio só acerta OUTRO inimigo perto do alvo.
+- **Singularidade**: explosão 22 → 18.
+- **Cartas de vida**: teto 30% → 20%; Vitalidade 6/9/12% → 4/6/8% (regra "nenhuma carta passa de 50% do teto").
+- **Bots que protegem o iniciante** (`Config/Bots.Adaptive`, `BotService.TierWeights/SkillProfile`): com menos de 5 partidas, 70% Fáceis / 30% Normais / 0 Difíceis; quem nas
+  últimas 5 nunca ficou no top 5 e fez menos de 3 abates: 55/40/5. Vale o jogador real mais iniciante do servidor.
+- **Simulador refeito** (`Tests/BalanceSim`): soco + Fogo/Punho/Singularidade em todos os níveis e escolhas (teto teórico 1x1). O antigo quebrava com só 3 poderes (1 combinação).
+- **MatchLog**: cada abate registra quanto durou a luta e com quanta vida o matador ficou; média no relatório.
+- **Testes (Play, script temporário no jogo):** regeneração 5/5 casos certos; perfil de bots "Novice" 70/30/0; CardTests 24/25 (a falha "Precisão" acontece só no lobby, onde o
+  combate fica desligado; na partida passou). Valores do Punho e da Singularidade conferidos só pelo simulador, não numa luta real. Não vi uma partida inteira com os bots novos.
+- Achado: `execute_luau` no servidor carrega cópias dos módulos (com seus próprios laços); testes de estado do jogo devem rodar num Script temporário dentro do jogo.
+
 ## 2026-12-20 (nome "consumíveis" + mergulhar/frear nos botões)
 - **"Cápsulas" viraram "consumíveis"** em todos os textos do jogo e nos docs (`docs/CAPSULAS.md` → `docs/CONSUMIVEIS.md`). Nomes de código (`Capsule*`) ficaram iguais.
 - **Queda inicial: AGACHAR = mergulhar e ESQUIVA = frear** (toque e teclado). No celular os botões Agachar/Esquiva trocam o nome para MERGULHAR/FREAR e mandam

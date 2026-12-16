@@ -40,6 +40,7 @@ local warned: { [string]: boolean } = {}
 local ENV_CAUSES = { Zone = true, Fall = true, Meteor = true, Env = true }
 local MELEE_CAUSES = { MeleeLight = "Light", MeleeHeavy = "Heavy", MeleeBlocked = "Blocked" }
 local KINDS = { "Player", "Bot" }
+local FIGHT_GAP = 10 -- s sem levar dano que separam duas lutas (tempo de luta no relatório)
 
 local function rel(): number
 	return Clock.Now() - t0
@@ -171,6 +172,10 @@ MatchLog.Damage = safe("Damage", function(target, source, dealt: number, info, d
 	local ss = source and stats[source] or nil
 	if source and not ss then return end -- origem de fora da partida (boneco de treino)
 	local cause = (info and info.PowerId) or (source and ("Melee" .. ((info and info.Tag) or ""))) or "Env"
+	-- luta: começa no primeiro dano depois de FIGHT_GAP s sem levar dano (para medir quanto tempo cada luta dura)
+	local nowRel = rel()
+	if not ts.LastHitT or nowRel - ts.LastHitT > FIGHT_GAP then ts.FightStart = nowRel end
+	ts.LastHitT = nowRel
 	ts.Taken += dealt
 	ts.LastCause = cause
 	bump(ts.TakenBy, cause, "Dmg", dealt)
@@ -218,7 +223,10 @@ MatchLog.Kill = safe("Kill", function(victim, killer, powerId: string?)
 	vs.KilledBy = ks and ks.Name or nil
 	vs.KilledByKind = ks and ks.Kind or "Env"
 	vs.DeathCause = cause
-	push("Kill", { v = vs.Name, vk = vs.Kind, a = ks and ks.Name or nil, ak = ks and ks.Kind or "Env", c = cause })
+	local fight = vs.FightStart and r1(rel() - vs.FightStart) or nil
+	local killerHp = (killer and killer.Humanoid) and r1(math.max(killer.Humanoid.Health, 0)) or nil
+	vs.FightSeconds, vs.KillerHp = fight, killerHp
+	push("Kill", { v = vs.Name, vk = vs.Kind, a = ks and ks.Name or nil, ak = ks and ks.Kind or "Env", c = cause, fs = fight, khp = killerHp })
 end)
 
 -- Poderes ------------------------------------------------------------------------------------------------------------------------
@@ -485,7 +493,8 @@ local function buildReport(result, endT: number)
 	local timeline = {}
 	for _, ev in events do
 		if ev.k == "Kill" then
-			table.insert(timeline, { t = ev.t, victim = ev.v, victimKind = ev.vk, killer = ev.a, killerKind = ev.ak, cause = ev.c })
+			table.insert(timeline, { t = ev.t, victim = ev.v, victimKind = ev.vk, killer = ev.a, killerKind = ev.ak, cause = ev.c,
+				fight = ev.fs, killerHp = ev.khp })
 		end
 	end
 
@@ -622,10 +631,18 @@ function MatchLog.Format(report): string
 
 	add("")
 	add("--- ABATES (linha do tempo) ---")
+	local fightSum, fightN, hpSum, hpN = 0, 0, 0, 0
 	for _, k in report.Kills do
-		add(("%6.1fs  %s [%s] <- %s [%s] (%s)"):format(k.t, k.victim, k.victimKind, k.killer or "ambiente", k.killerKind or "Env", k.cause or "?"))
+		local extra = ""
+		if k.fight then extra ..= (" luta %.1fs"):format(k.fight); fightSum += k.fight; fightN += 1 end
+		if k.killerHp then extra ..= (" | matador com %.0f de vida"):format(k.killerHp); hpSum += k.killerHp; hpN += 1 end
+		add(("%6.1fs  %s [%s] <- %s [%s] (%s)%s"):format(k.t, k.victim, k.victimKind, k.killer or "ambiente", k.killerKind or "Env", k.cause or "?", extra))
 	end
 	if #report.Kills == 0 then add("(nenhum abate)") end
+	if fightN > 0 or hpN > 0 then
+		add(("Média: luta %s s | vida de quem matou %s"):format(fightN > 0 and ("%.1f"):format(fightSum / fightN) or "-",
+			hpN > 0 and ("%.0f"):format(hpSum / hpN) or "-"))
+	end
 
 	if #report.Zone > 0 then
 		add("")

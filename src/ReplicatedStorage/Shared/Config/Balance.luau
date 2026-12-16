@@ -2,7 +2,12 @@
 return {
 	Slots = 3,
 
-	Health = { Max = 100 },
+	Health = {
+		Max = 100,
+		-- Regeneração natural BEM sutil, para quem está quase morto não ficar sem saída. Não substitui consumíveis nem o
+		-- Vampirismo: só volta vida depois de DelayAfterCombat s sem levar NEM causar dano, e para em MaxFraction da vida máxima.
+		PassiveRegen = { Enabled = true, PerSecond = 0.5, DelayAfterCombat = 10, MaxFraction = 0.4, TickSeconds = 1 },
+	},
 	-- recuperação lenta de propósito: 100 de energia voltam em ~40 s (era ~29 s, no começo 17 s) e só começam a voltar 2 s depois do último poder
 	Energy = { Max = 100, RegenPerSecond = 2.5, RegenDelayAfterCast = 2.0 },
 	Movement = { WalkSpeed = 16, JumpHeight = 7.2, SprintMultiplier = 1.4 }, -- correr: 16 -> 22.4 studs/s

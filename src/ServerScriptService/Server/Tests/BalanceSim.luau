@@ -1,224 +1,189 @@
--- Simulador de balanceamento: avalia TODAS as combinações de 3 poderes (e todas as escolhas de evolução) em 30 s
--- contra um alvo único, com energia, recarga, tempo de conjuração, DR de controle e fadiga de defesa.
--- Compara com Balance.Targets e lista as combinações fora da meta.
---   local r = require(...BalanceSim).Run(); print(r.Report); print(table.concat(r.Issues, "\n"))
+-- Simulador de balanceamento (1 contra 1, alvo parado, TODO golpe acerta e ninguém bloqueia = teto teórico).
+-- Simula o combo leve (Config/Melee) + os poderes atuais (Projétil de Fogo, Punho Elétrico, Singularidade) com energia,
+-- recarga e tempo de conjuração, em todos os níveis e escolhas de evolução, e compara com Balance.Targets.
+--   local r = require(game.ServerScriptService.Server.Tests.BalanceSim).Run(); print(r.Report); print(table.concat(r.Issues, "\n"))
+-- O raio em cadeia do Punho Elétrico só acerta OUTRO inimigo (perto do alvo): aparece à parte, em "raio em outros".
 local RS = game:GetService("ReplicatedStorage")
 local Balance = require(RS.Shared.Config.Balance)
+local Melee = require(RS.Shared.Config.Melee)
 local PowerRegistry = require(RS.Shared.Config.PowerRegistry)
 local PowerStats = require(RS.Shared.Utilities.PowerStats)
 
 local BalanceSim = {}
 
-local HORIZON, DT = 30, 0.1
-local HIT_PROJECTILE, HIT_AREA_AIM, HIT_AREA_SELF, HIT_OTHER = 0.75, 0.7, 0.9, 0.9
+local HORIZON, DT = 30, 0.05
+local ORDER = { "Singularity", "Fireball", "ElectricFist" } -- prioridade de uso quando mais de um está pronto
 
-local function resolved(def, level, choiceIndex)
-	local choices = {}
-	if level >= 2 and def.Choices and def.Choices[2] then
-		choices[2] = def.Choices[2][choiceIndex].Id
-	end
-	local stats, flags = PowerStats.Resolve(def, level, choices)
-	return { Def = def, Stats = stats, Flags = flags }
+local function resolve(id: string, level: number, choiceId: string?)
+	local def = PowerRegistry.Get(id)
+	if not def then return nil end
+	local stats, flags = PowerStats.Resolve(def, level, choiceId and { [2] = choiceId } or {})
+	return { Id = id, Stats = stats, Flags = flags }
 end
 
-local function hitFactor(p)
-	local a, s = p.Def.Archetype, p.Stats
-	if a == "Projectile" then return HIT_PROJECTILE end
-	if a == "AreaBurst" then return s.CenteredOn == "Aim" and HIT_AREA_AIM or HIT_AREA_SELF end
-	return HIT_OTHER
-end
-
--- Simula uma build (lista de 3 poderes resolvidos). Retorna métricas.
+-- build: { [id] = poder resolvido }. Retorna métricas de um combate de HORIZON segundos.
 local function simulate(build)
-	local energy, maxEnergy = Balance.Energy.Max, Balance.Energy.Max
-	local regen, delay = Balance.Energy.RegenPerSecond, Balance.Energy.RegenDelayAfterCast
-	local blockedUntil, castingUntil = 0, 0
+	local energy = Balance.Energy.Max
+	local busyUntil = 0           -- ocupado (conjurando ou no meio de um golpe)
+	local energyBlockedUntil = 0
 	local ready = {}
-	for i = 1, #build do ready[i] = 0 end
+	local damage, burst5, chainOther = 0, 0, 0
+	local killAt = {}             -- [vida] = instante em que o dano acumulado passou dessa vida
+	local events = {}             -- { At, Amount }
+	local comboStep = 1
+	local fist = nil              -- { Until, Bonus, Chain, ChainEvery, Fraction, Charges, NextDash }
 
-	local damage, burst5, controlSec, defenseSec, absorb = 0, 0, 0, 0, 0
-	local defenseLockedUntil = 0
-	local drCount, drEnd, immuneUntil = 0, 0, 0
-	local mobilityDist, lastMobility = 0, {}
+	local function deal(at: number, amount: number)
+		table.insert(events, { At = at, Amount = amount })
+	end
 
-	local pending = {}
 	local t = 0
 	while t < HORIZON do
-		if t >= blockedUntil then energy = math.min(maxEnergy, energy + regen * DT) end
+		if t >= energyBlockedUntil then energy = math.min(Balance.Energy.Max, energy + Balance.Energy.RegenPerSecond * DT) end
+		if fist and t >= fist.Until then fist = nil end
 
-		-- efeitos que terminam a conjuração agora
-		for i = #pending, 1, -1 do
-			local e = pending[i]
-			if t >= e.At then
-				local s, d = e.P.Stats, e.P.Def
-				local h = hitFactor(e.P)
-				if (s.Damage or 0) > 0 then
-					local dealt = s.Damage * h
-					damage += dealt
-					if e.At <= 5 then burst5 += dealt end
-				end
-				if s.ControlKind == "Root" or s.ControlKind == "Stun" then
-					if t >= immuneUntil then
-						if t > drEnd then drCount = 0 end
-						drCount += 1
-						drEnd = t + Balance.Control.DRWindow
-						local mult = Balance.Control.DiminishingReturns[math.min(drCount, #Balance.Control.DiminishingReturns)]
-						local applied = math.min((s.ControlDuration or 0) * mult, Balance.Control.MaxDuration)
-						controlSec += applied * h
-						immuneUntil = t + applied + Balance.Control.ImmunityAfter
-					end
-				end
-				if d.Category == "Defense" then
-					defenseSec += s.Duration or 0
-					absorb += s.Absorb or 0
-				end
-				table.remove(pending, i)
-			end
-		end
-
-		if t >= castingUntil then
-			-- prioridade: ataque (dano/energia), controle, defesa; mobilidade só se causar dano
-			local best, bestScore
-			for i, p in build do
-				local s, cat = p.Stats, p.Def.Category
-				if t >= ready[i] and energy >= (s.EnergyCost or 0) and not (cat == "Defense" and t < defenseLockedUntil) then
-					local score
-					if cat == "Attack" then score = 1000 + (s.Damage or 0) / math.max(1, s.EnergyCost)
-					elseif cat == "Control" then score = 500
-					elseif cat == "Defense" then score = 200
-					elseif (s.Damage or 0) > 0 then score = 300
-					end
-					if score and (not bestScore or score > bestScore) then best, bestScore = i, score end
+		if t >= busyUntil then
+			local cast = nil
+			for _, id in ORDER do
+				local p = build[id]
+				if p and t >= (ready[id] or 0) and energy >= (p.Stats.EnergyCost or 0) and not (id == "ElectricFist" and fist) then
+					cast = p
+					break
 				end
 			end
-			if best then
-				local p = build[best]
-				local s = p.Stats
+			if cast then
+				local s = cast.Stats
 				energy -= s.EnergyCost or 0
-				blockedUntil = t + delay
-				ready[best] = t + (s.Cooldown or 0)
-				if p.Def.Category == "Defense" then defenseLockedUntil = t + (s.Duration or 0) + math.max(Balance.Defense.FatigueSeconds, (s.Duration or 0) * Balance.Defense.FatigueFactor) end
-				castingUntil = t + (s.CastTime or 0)
-				table.insert(pending, { P = p, At = t + (s.CastTime or 0) })
+				energyBlockedUntil = t + Balance.Energy.RegenDelayAfterCast
+				ready[cast.Id] = t + s.Cooldown
+				local at = t + (s.CastTime or 0)
+				busyUntil = at
+				if cast.Id == "Fireball" then
+					deal(at, s.Damage)
+				elseif cast.Id == "Singularity" then
+					local ticks = math.floor(s.Duration / s.TickEvery + 1e-6)
+					for i = 1, ticks do deal(at + i * s.TickEvery, s.TickDamage) end
+					deal(at + s.Duration, s.Damage)
+				elseif cast.Id == "ElectricFist" then
+					fist = {
+						Until = at + s.Duration, Bonus = s.Damage, Chain = s.ChainDamage, ChainEvery = cast.Flags.ChainEvery == true,
+						Fraction = s.ChainEveryFraction or 1, Charges = math.max(1, math.floor(s.DashCharges + 0.01)), NextDash = at,
+						DashDamage = s.DashDamage,
+					}
+				end
+			elseif fist and fist.Charges > 0 and t >= fist.NextDash then
+				-- descarga no dash (atravessa o alvo)
+				fist.Charges -= 1
+				fist.NextDash = t + Melee.Dash.Cooldown
+				deal(t + Melee.Dash.Duration, fist.DashDamage)
+				busyUntil = t + Melee.Dash.Duration
+			else
+				local hit = Melee.Hits[comboStep]
+				local at = t + hit.HitTime
+				deal(at, hit.Damage)
+				local final = comboStep == #Melee.Hits
+				if fist and at < fist.Until then
+					deal(at, fist.Bonus)
+					if final then chainOther += fist.Chain
+					elseif fist.ChainEvery then chainOther += fist.Chain * fist.Fraction end
+				end
+				busyUntil = t + hit.Recovery + (final and Melee.EndLag or 0)
+				comboStep = final and 1 or comboStep + 1
 			end
 		end
 		t += DT
 	end
 
-	-- mobilidade: casts possíveis limitados pelo orçamento de distância por janela
-	for _, p in build do
-		if p.Def.Category == "Mobility" then
-			local casts = math.floor(HORIZON / p.Stats.Cooldown) + 1
-			local perWindow = math.floor(Balance.Mobility.MaxDistancePerWindow / math.max(1, p.Stats.Range))
-			mobilityDist += math.min(casts, math.max(1, perWindow) * math.ceil(HORIZON / Balance.Mobility.WindowSeconds)) * p.Stats.Range
+	table.sort(events, function(a, b) return a.At < b.At end)
+	local acc = 0
+	for _, ev in events do
+		if ev.At <= HORIZON then
+			acc += ev.Amount
+			if ev.At <= 5 then burst5 += ev.Amount end
+			for _, hp in { 100, 120 } do
+				if not killAt[hp] and acc >= hp then killAt[hp] = ev.At end
+			end
 		end
 	end
-
+	damage = acc
 	return {
-		Damage = damage, DPS = damage / HORIZON, Burst5 = burst5, AbsorbPerSecond = absorb / HORIZON,
-		ControlUptime = controlSec / HORIZON, DefenseUptime = defenseSec / HORIZON, Absorb = absorb, Mobility = mobilityDist,
+		Damage = damage, DPS = damage / HORIZON, Burst5 = burst5, ChainOther = chainOther,
+		TTK100 = killAt[100] or math.huge, TTK120 = killAt[120] or math.huge,
 	}
 end
 
-local function combos(list)
+-- Todas as variantes de um poder num nível (uma por escolha de nível 2).
+local function variants(id: string, level: number)
+	local def = PowerRegistry.Get(id)
+	if not def then return {} end
+	if level < 2 or not (def.Choices and def.Choices[2]) then return { { P = resolve(id, level, nil), Label = "" } } end
 	local out = {}
-	for i = 1, #list do
-		for j = i + 1, #list do
-			for k = j + 1, #list do
-				table.insert(out, { list[i], list[j], list[k] })
-			end
-		end
-	end
+	for _, c in def.Choices[2] do table.insert(out, { P = resolve(id, level, c.Id), Label = c.Id }) end
 	return out
 end
 
-local function median(values)
-	table.sort(values)
-	return values[math.ceil(#values / 2)]
+-- Avalia um conjunto de poderes num nível: devolve a pior variante (maior dano em 5 s / menor TTK) entre as escolhas.
+local function evaluate(ids: { string }, level: number)
+	local lists = {}
+	for _, id in ids do table.insert(lists, variants(id, level)) end
+	local worst, worstLabel = nil, ""
+	local function rec(i: number, build, labels)
+		if i > #lists then
+			local m = simulate(build)
+			if not worst or m.Burst5 > worst.Burst5 or (m.Burst5 == worst.Burst5 and m.TTK100 < worst.TTK100) then
+				worst, worstLabel = m, table.concat(labels, ",")
+			end
+			return
+		end
+		for _, v in lists[i] do
+			build[ids[i]] = v.P
+			if v.Label ~= "" then table.insert(labels, ids[i] .. "/" .. v.Label) end
+			rec(i + 1, build, labels)
+			if v.Label ~= "" then table.remove(labels) end
+			build[ids[i]] = nil
+		end
+	end
+	rec(1, {}, {})
+	return worst, worstLabel
 end
 
--- profile: "Base" (nível 1) | "Max" (nível 3, pior caso entre as escolhas)
-function BalanceSim.EvaluateProfile(profile: string)
-	local defs = PowerRegistry.All()
-	local rows = {}
-	for _, trio in combos(defs) do
-		local worst = { Damage = 0, DPS = 0, Burst5 = 0, ControlUptime = 0, DefenseUptime = 0, Absorb = 0, Mobility = 0, AbsorbPerSecond = 0 }
-		local choiceCombos = 1
-		if profile == "Max" then
-			-- todas as escolhas de nível 2 dos 3 poderes
-			for ci = 1, 3 do
-				for cj = 1, 3 do
-					for ck = 1, 3 do
-						local build = { resolved(trio[1], 3, ci), resolved(trio[2], 3, cj), resolved(trio[3], 3, ck) }
-						local m = simulate(build)
-						for k, v in m do if v > worst[k] then worst[k] = v end end
-					end
-				end
-			end
-		else
-			local m = simulate({ resolved(trio[1], 1, 1), resolved(trio[2], 1, 1), resolved(trio[3], 1, 1) })
-			worst = m
-		end
-		worst.Names = trio[1].Id .. "+" .. trio[2].Id .. "+" .. trio[3].Id
-		table.insert(rows, worst)
-	end
-	return rows
+local BUILDS = {
+	{ Name = "Só soco", Ids = {} },
+	{ Name = "Soco + Fogo", Ids = { "Fireball" } },
+	{ Name = "Soco + Punho", Ids = { "ElectricFist" } },
+	{ Name = "Soco + Singularidade", Ids = { "Singularity" } },
+	{ Name = "Os 3 poderes", Ids = { "Fireball", "ElectricFist", "Singularity" } },
+}
+
+local function fmtTTK(x: number): string
+	return x == math.huge and ">30" or ("%.1f"):format(x)
 end
 
 function BalanceSim.Run()
 	local issues, lines = {}, {}
 	local targets = Balance.Targets
-	for _, profile in { "Base", "Max" } do
-		local rows = BalanceSim.EvaluateProfile(profile)
-		local dmgs = {}
-		for _, r in rows do table.insert(dmgs, r.Damage) end
-		local med = median(table.clone(dmgs))
-		table.sort(rows, function(a, b) return a.Damage > b.Damage end)
-		local best = rows[1]
-		local p90 = rows[math.max(2, math.ceil(#rows * 0.1))].Damage
-		table.insert(lines, ("== Perfil %s: %d combinações; dano em 30s: mediana %.0f, p90 %.0f, melhor %.0f (%s) razão/p90 %.2f"):format(profile, #rows, med, p90, best.Damage, best.Names, best.Damage / p90))
-		for i = 1, 3 do
-			local r = rows[i]
-			table.insert(lines, ("  top%d dano %.0f DPS %.1f burst5 %.0f | %s"):format(i, r.Damage, r.DPS, r.Burst5, r.Names))
-		end
-
-		local maxCtrl, maxDef, minTTK = rows[1], rows[1], math.huge
-		local ctrlRow, defRow, ttkRow = rows[1], rows[1], rows[1]
-		for _, r in rows do
-			if r.ControlUptime > ctrlRow.ControlUptime then ctrlRow = r end
-			if r.DefenseUptime > defRow.DefenseUptime then defRow = r end
-			local ttk = r.DPS > 0 and 100 / r.DPS or math.huge
-			if ttk < minTTK then minTTK, ttkRow = ttk, r end
-		end
-		table.insert(lines, ("  maior controle %.0f%% (%s); maior defesa %.0f%% (%s); menor TTK sustentado %.1fs (%s)"):format(
-			ctrlRow.ControlUptime * 100, ctrlRow.Names, defRow.DefenseUptime * 100, defRow.Names, minTTK, ttkRow.Names))
-
-		if best.Damage / p90 > targets.MaxDamageRatio then
-			table.insert(issues, ("%s: combinação dominante em dano: %s (%.2fx o p90, meta %.2f)"):format(profile, best.Names, best.Damage / p90, targets.MaxDamageRatio))
-		end
-		local maxAbs, maxBurst = rows[1], rows[1]
-		for _, r in rows do
-			if r.AbsorbPerSecond > maxAbs.AbsorbPerSecond then maxAbs = r end
-			if r.Burst5 > maxBurst.Burst5 then maxBurst = r end
-		end
-		table.insert(lines, ("  maior absorção %.1f/s (%s); maior burst em 5s %.0f (%s)"):format(maxAbs.AbsorbPerSecond, maxAbs.Names, maxBurst.Burst5, maxBurst.Names))
-		if maxAbs.AbsorbPerSecond > targets.MaxAbsorbPerSecond then
-			table.insert(issues, ("%s: absorção excessiva: %s (%.1f/s > %d/s)"):format(profile, maxAbs.Names, maxAbs.AbsorbPerSecond, targets.MaxAbsorbPerSecond))
-		end
-		if maxBurst.Burst5 > targets.MaxBurst5 then
-			table.insert(issues, ("%s: burst excessivo: %s (%.0f > %d em 5s)"):format(profile, maxBurst.Names, maxBurst.Burst5, targets.MaxBurst5))
-		end
-		if ctrlRow.ControlUptime > targets.MaxControlUptime then
-			table.insert(issues, ("%s: controle excessivo: %s (%.0f%% > %.0f%%)"):format(profile, ctrlRow.Names, ctrlRow.ControlUptime * 100, targets.MaxControlUptime * 100))
-		end
-		if defRow.DefenseUptime > targets.MaxDefenseUptime then
-			table.insert(issues, ("%s: defesa excessiva: %s (%.0f%% > %.0f%%)"):format(profile, defRow.Names, defRow.DefenseUptime * 100, targets.MaxDefenseUptime * 100))
-		end
-		if minTTK < targets.MinTimeToKill then
-			table.insert(issues, ("%s: dano sustentado alto demais: %s (TTK %.1fs < %.1fs)"):format(profile, ttkRow.Names, minTTK, targets.MinTimeToKill))
+	table.insert(lines, "Teto teórico 1x1 em 30 s (tudo acerta, sem bloqueio). TTK = segundos para tirar 100 / 120 de vida.")
+	for _, level in { 1, 2, 3 } do
+		table.insert(lines, ("== Nível %d dos poderes =="):format(level))
+		for _, b in BUILDS do
+			local m, label = evaluate(b.Ids, level)
+			if m then
+				table.insert(lines, ("  %-22s dano30 %4.0f | DPS %4.1f | 5s %4.0f | TTK %5s / %5s | raio em outros %3.0f%s"):format(
+					b.Name, m.Damage, m.DPS, m.Burst5, fmtTTK(m.TTK100), fmtTTK(m.TTK120), m.ChainOther,
+					label ~= "" and ("  (pior: " .. label .. ")") or ""))
+				if m.Burst5 > targets.MaxBurst5 then
+					table.insert(issues, ("N%d %s: dano em 5 s %.0f > meta %d"):format(level, b.Name, m.Burst5, targets.MaxBurst5))
+				end
+				if m.TTK100 < targets.MinTimeToKill then
+					table.insert(issues, ("N%d %s: mata 100 de vida em %.1f s < meta %.1f s"):format(level, b.Name, m.TTK100, targets.MinTimeToKill))
+				end
+			end
 		end
 	end
 	return { Issues = issues, Report = table.concat(lines, "\n") }
 end
+
+BalanceSim.Simulate = simulate
+BalanceSim.Resolve = resolve
 
 return BalanceSim

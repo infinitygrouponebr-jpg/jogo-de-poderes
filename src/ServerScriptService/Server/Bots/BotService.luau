@@ -24,6 +24,7 @@ local BotAnim = require(script.Parent.BotAnim)
 local BotDrop = require(script.Parent.BotDrop)
 local BotCombat = require(script.Parent.BotCombat)
 local BotBrain = require(script.Parent.BotBrain)
+local PlayerData = require(script.Parent.Parent.PlayerData.PlayerData)
 
 local BotService = {}
 
@@ -186,7 +187,45 @@ local function createBody(name: string): Model?
 	return model
 end
 
-local function makeBot(rng: Random): any?
+-- Perfil de experiência de um jogador real: "Novice", "Struggling" ou "Normal" (Config.Adaptive).
+function BotService.SkillProfile(player: Player): string
+	local A = Config.Adaptive
+	local data = PlayerData.Get(player)
+	if not data or not data.Stats then return "Novice" end -- dados ainda não carregados: trata como novo (mais seguro)
+	if (data.Stats.Matches or 0) < A.NoviceMatches then return "Novice" end
+	local S = A.Struggling
+	local history = data.History or {}
+	local n, kills = 0, 0
+	for i = 1, math.min(S.Recent, #history) do
+		local h = history[i]
+		n += 1
+		kills += tonumber(h.Kills) or 0
+		if (tonumber(h.Placement) or math.huge) <= S.GoodPlacement or h.Winner then return "Normal" end
+	end
+	if n >= S.Recent and kills < S.MaxKills then return "Struggling" end
+	return "Normal"
+end
+
+-- Pesos de dificuldade dos bots desta partida + o perfil usado (o do jogador real mais iniciante).
+function BotService.TierWeights(): ({ [string]: { Weight: number } }, string)
+	local A = Config.Adaptive
+	local profile = "Normal"
+	if A and A.Enabled then
+		local rank = { Novice = 3, Struggling = 2, Normal = 1 }
+		for _, p in Players:GetPlayers() do
+			local pr = BotService.SkillProfile(p)
+			if rank[pr] > rank[profile] then profile = pr end
+		end
+	end
+	local src = if profile == "Novice" then A.Novice elseif profile == "Struggling" then A.Struggling.Weights else nil
+	local out = {}
+	for name, t in Config.Tiers do
+		out[name] = { Weight = if src then (src[name] or 0) else t.Weight }
+	end
+	return out, profile
+end
+
+local function makeBot(rng: Random, tierWeights): any?
 	local name = makeName(rng)
 	local model = createBody(name)
 	if not model then return nil end
@@ -194,7 +233,8 @@ local function makeBot(rng: Random): any?
 	if not e then model:Destroy() return nil end
 	e.IsBot = true
 
-	local tierName, tier = weighted(rng, Config.Tiers)
+	local tierName = weighted(rng, tierWeights or Config.Tiers)
+	local tier = Config.Tiers[tierName]
 	local persName, pers = weighted(rng, Config.Personalities)
 	e.BotInfo = { Tier = tierName, Personality = persName } -- só para o MatchLog (servidor)
 	local bot = {
@@ -244,8 +284,10 @@ function BotService.Fill(real: number)
 	BotService.Clear()
 	local rng = Random.new()
 	local list = {}
+	local tierWeights, profile = BotService.TierWeights()
+	BotService.LastProfile = profile
 	for _ = 1, BotService.CountFor(real) do
-		local bot = makeBot(rng)
+		local bot = makeBot(rng, tierWeights)
 		if bot then table.insert(list, bot.Entity) end
 	end
 	running = #bots > 0

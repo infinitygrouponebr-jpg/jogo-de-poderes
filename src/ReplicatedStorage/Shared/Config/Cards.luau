@@ -6,7 +6,7 @@ return {
 
 	-- Tetos de acúmulo (somados de todas as cartas, o excedente é descartado)
 	Caps = {
-		Health = 0.30,      -- +30% vida máxima
+		Health = 0.20,      -- +20% vida máxima
 		Resist = 0.20,      -- -20% dano recebido
 		Speed = 0.10,       -- +10% velocidade
 		Energy = 0.30,      -- +30% energia máxima
@@ -32,7 +32,7 @@ return {
 	},
 
 	Cards = {
-		Vitality   = { Name = "Vitalidade",   Stat = "Health",    Values = { Common = 0.06, Rare = 0.09, Epic = 0.12 } },
+		Vitality   = { Name = "Vitalidade",   Stat = "Health",    Values = { Common = 0.04, Rare = 0.06, Epic = 0.08 } },
 		Resistance = { Name = "Resistência",  Stat = "Resist",    Values = { Common = 0.04, Rare = 0.06, Epic = 0.08 } },
 		Agility    = { Name = "Agilidade",    Stat = "Speed",     Values = { Common = 0.02, Rare = 0.03, Epic = 0.04 } },
 		Energy     = { Name = "Energia",      Stat = "Energy",    Values = { Common = 0.07, Rare = 0.10, Epic = 0.14 } },

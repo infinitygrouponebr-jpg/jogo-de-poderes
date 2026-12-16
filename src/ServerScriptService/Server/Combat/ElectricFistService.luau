@@ -20,7 +20,7 @@ function ElectricFistService.Activate(e, s, flags)
 	local fist = {
 		Until = Clock.Now() + s.Duration, Bonus = s.Damage, Chain = s.ChainDamage, ChainRange = s.ChainRange,
 		DashDamage = s.DashDamage, Charges = math.max(1, math.floor(s.DashCharges + 0.01)), Width = s.AreaRadius,
-		ChainEvery = flags and flags.ChainEvery or false,
+		ChainEvery = flags and flags.ChainEvery or false, ChainEveryFraction = s.ChainEveryFraction or 1,
 	}
 	e.Fist = fist
 	e.Model:SetAttribute("ElectricFistUntil", Workspace:GetServerTimeNow() + s.Duration)
@@ -64,7 +64,7 @@ function ElectricFistService.OnHit(e, t, strong: boolean)
 	if strong or f.ChainEvery then
 		local o = nearestOther(e, t, f.ChainRange)
 		if o then
-			CombatService.ApplyDamage(o, f.Chain, { Source = e, PowerId = POWER })
+			CombatService.ApplyDamage(o, if strong then f.Chain else f.Chain * f.ChainEveryFraction, { Source = e, PowerId = POWER })
 			if o.Alive then StatusService.ApplyControl(o, "Stun", 0.35) end
 			Feedback.Broadcast("FistChain", { From = t.Root.Position, To = o.Root.Position })
 			Feedback.Broadcast("FistHit", { Position = o.Root.Position })
