@@ -1,5 +1,24 @@
 # Histórico de mudanças
 
+## 2026-12-20 (5) (escalada dos bots igual à do jogador; Troca: agachar de verdade, braço e VFX)
+- **Bots sobem telhados como o jogador** (`Bots/BotParkour`): pulo → chute na parede (Wall Jump Flip) → pulo duplo (Flip Spin) → escalada de borda
+  (Ledge Vault), com as alturas do `MovementConfig` (7,2 + 6 + 7 + borda de 5,6) e os mesmos clipes publicados. Antes subiam a fachada reto como aranha (17 studs/s).
+  Agora só sobem telhados de até 24 studs (o que um jogador sem gancho alcança): 38 de 313 pontos de telhado (antes iam até 75).
+  O plano mede a fachada em 3 alturas (usa a face mais saliente: prédios MeshPart têm colisão em caixa) e testa a coluna com uma esfera do tamanho do corpo.
+  Durante a subida só a raiz do bot colide (grupo `BotClimb`): os mortais encostavam cabeça/tronco na parede e o atrito comia o pulo duplo.
+- **Troca: agachar agacha de verdade** (`Crouching`, BindableEvent `SwapCrouch`, teclado e botão do celular): o personagem abaixa na hora, a troca acontece no fim
+  da ativação (1 s) já agachado, e ele levanta sozinho 1,15 s depois.
+- **Troca: animação de disparo no braço**: a mesma animação de arremesso de uma mão da Bola de Fogo (`CastAnimations.Swap`), no ritmo do CastTime 0,35 s; o disparo
+  sai da mão (`Behaviors/Projectile.HandOrigin`).
+- **Troca: VFX novo do disparo** (`SwapVFX.Build/Impact`, estilo do pack): núcleo turquesa com borda escura, vórtice turquesa e preto girando em sentidos opostos,
+  faíscas sugadas, anel de dobra, rastro e luz; impacto pequeno (anel, vento preto, faíscas). **Distorção sutil depois da troca** nos dois pontos: bolha de vidro que
+  refrata o fundo e some + casca de campo de força turquesa fraca + linhas de luz puxadas. (O vidro é ligado depois de entrar no mundo: o ZoneVisuals troca vidro
+  novo por plástico na partida.) `VFXManager` passa a direção do voo para `Build` (a cauda da Bola de Fogo também passa a seguir o voo).
+- **Testes (Play):** BotParkourTests 7/7 (9/9 subidas de 12 a 24 studs, 9/9 descidas, cérebro buscou orbe de telhado pela escalada); nenhum bot ficou no grupo
+  `BotClimb`. Troca: agachar pelo evento real abaixa em 0,1 s, troca em ~1,0 s, levanta em ~1,2 s; disparo nasce na mão (1,46; 0,83; −3,76); Build/Impact/Done sem erro
+  (7 emissores no Alto, 6 no Baixo), bolha continua vidro durante a partida. **Não visto:** o visual em si (capturas pretas), a animação tocando nos outros clientes,
+  tecla/botão físicos (usei o evento que eles chamam), celular. Bots que usam a Troca não agacham (só trocam).
+
 ## 2026-12-20 (4) (Troca refeita: disparo de marca + agachar + tempo de ativação)
 - **A marca agora é um DISPARO** (projétil turquesa, 75 studs/s, alcance 55, conjuração 0,35 s, 12 de energia, recarga 1 s) que precisa ACERTAR o alvo:
   jogador/bot ou objeto solto. Errou = nada marcado. A marca dura 6 s e é vista por todos.

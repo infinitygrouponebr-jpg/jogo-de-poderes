@@ -115,7 +115,9 @@ local function stand(force: boolean?)
 	tweenCam(0, 0.25)
 end
 
+local swapCrouchId = 0
 local function toggle()
+	swapCrouchId += 1 -- agachar/levantar à mão cancela o levantar automático da Troca
 	if isCrouching then stand() else crouch() end
 end
 
@@ -123,6 +125,29 @@ local Toggle = Instance.new("BindableEvent")
 Toggle.Name = "CrouchToggle"
 Toggle.Parent = script
 Toggle.Event:Connect(toggle)
+
+-- poder Troca: com um alvo marcado, agachar = trocar você com ele. Pede a troca ao servidor e AGACHA de verdade: a troca só
+-- acontece no fim do tempo de ativação (ActivationDelay do servidor, 1 s), com o personagem já abaixado; logo depois dela,
+-- levanta sozinho (se foi a troca que agachou). Teclado e botão AGACHAR do celular (BindableEvent "SwapCrouch") passam aqui.
+local SWAP_STAND_AFTER = 1.15
+local function swapCrouch()
+	local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
+	local ev = remotes and remotes:FindFirstChild("SwapActivate")
+	if ev then ev:FireServer() end
+	if isCrouching then return end
+	debounce = true
+	crouch()
+	if not isCrouching then return end
+	swapCrouchId += 1
+	local id = swapCrouchId
+	task.delay(SWAP_STAND_AFTER, function()
+		if id == swapCrouchId and isCrouching then stand() end
+	end)
+end
+local SwapCrouch = Instance.new("BindableEvent")
+SwapCrouch.Name = "SwapCrouch"
+SwapCrouch.Parent = script
+SwapCrouch.Event:Connect(swapCrouch)
 
 -- a tecla é a da ação "Agachar" (configurável em Configurações > Controles); sem o módulo, cai no X padrão
 local okKeys, Keybinds = pcall(function()
@@ -133,11 +158,9 @@ UIS.InputBegan:Connect(function(input, typing)
 	local want = okKeys and Keybinds.Get("Crouch") or CONFIG.CrouchKey
 	if input.KeyCode ~= want then return end
 	if plr:GetAttribute("MovementLock") == true then return end -- queda do primeiro spawn: essa tecla MERGULHA (DropController)
-	-- poder Troca: com um alvo marcado, agachar = trocar você com ele (não agacha)
+	-- poder Troca: com um alvo marcado, agachar = trocar você com ele (agacha e troca no fim da ativação)
 	if Character:GetAttribute("SwapMarks") == 1 then
-		local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
-		local ev = remotes and remotes:FindFirstChild("SwapActivate")
-		if ev then ev:FireServer() end
+		swapCrouch()
 		return
 	end
 	local rift = RootPart:GetAttribute("RiftState")

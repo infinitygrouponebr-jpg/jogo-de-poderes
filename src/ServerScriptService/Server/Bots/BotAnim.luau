@@ -37,7 +37,10 @@ function BotAnim.Attach(bot)
 		Walk = load(animator, pub("Base/walk v3"), Enum.AnimationPriority.Movement, true),
 		Run = load(animator, pub("Base/run v4"), Enum.AnimationPriority.Movement, true),
 		Fall = load(animator, pub("Base/fall"), Enum.AnimationPriority.Movement, true),
-		Climb = load(animator, pub("Base/Climbing"), Enum.AnimationPriority.Action, true),
+		-- parkour (BotParkour): os mesmos clipes que o LXSTRZG_Movement toca no jogador
+		WallKick = load(animator, pub("Rift/WallKick"), Enum.AnimationPriority.Action, false),
+		DoubleJump = load(animator, pub("Rift/DoubleJump"), Enum.AnimationPriority.Action, false),
+		Mantle = load(animator, pub("Rift/Mantle"), Enum.AnimationPriority.Action, false),
 		Jump = load(animator, pub("Base/jump"), Enum.AnimationPriority.Movement, false),
 		Lights = {}, Heavies = {},
 		Current = nil, AirSince = nil,
@@ -102,19 +105,39 @@ function BotAnim.Update(bot, flatSpeed: number, airborne: boolean)
 	end
 end
 
--- Subida de parede (BotParkour): o clipe de escalada é o mesmo que o jogador usa.
+-- Subida (BotParkour): durante a sequência a locomoção para e cada impulso toca o seu clipe.
+local PARKOUR = { "Jump", "WallKick", "DoubleJump", "Mantle" }
+
 function BotAnim.SetClimb(bot, on: boolean)
 	local A = bot.Anim
-	if not A or not A.Climb then return end
+	if not A then return end
 	if on then
 		local prev = A.Current and A[A.Current]
 		if prev and prev.IsPlaying then prev:Stop(0.1) end
-		A.Current = "Climb"
-		A.Climb:Play(0.15)
-	else
-		A.Climb:Stop(0.2)
 		A.Current = nil
+	else
+		for _, n in PARKOUR do
+			local t = A[n]
+			if t and t.IsPlaying and n ~= "Mantle" then t:Stop(0.2) end
+		end
+		A.Current = nil
+		A.AirSince = nil
 	end
+end
+
+-- Toca um clipe do parkour; `fit` (s): acelera o clipe para caber nesse tempo (como o Mantle do jogador faz).
+function BotAnim.PlayParkour(bot, name: string, fit: number?)
+	local A = bot.Anim
+	if not A then return end
+	for _, n in PARKOUR do
+		local t = A[n]
+		if t and t.IsPlaying and n ~= name then t:Stop(0.08) end
+	end
+	local track = A[name]
+	if not track then return end
+	local speed = 1
+	if fit and track.Length > 0 then speed = track.Length / fit end
+	track:Play(0.05, 1, speed)
 end
 
 local function playMove(bot, entry, hitTime: number, recovery: number)

@@ -7,4 +7,6 @@ return {
 	Fireball = { AnimId = 100983672966684, Release = 0.50, Hands = "Right", HandOffset = Vector3.new(1.46, 0.83, -3.76) },
 	Singularity = { AnimId = 109790356583010, Release = 0.70, Hands = "Right" },
 	ElectricFist = { AnimId = 98724016873721, Release = 0.45, Hands = "Both", Clap = 0.36 },
+	-- Troca: o mesmo arremesso de uma mão da Bola de Fogo (o disparo de marca sai da mão direita)
+	Swap = { AnimId = 100983672966684, Release = 0.50, Hands = "Right", HandOffset = Vector3.new(1.46, 0.83, -3.76) },
 }

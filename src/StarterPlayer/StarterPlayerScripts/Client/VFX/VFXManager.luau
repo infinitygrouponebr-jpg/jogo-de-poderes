@@ -162,7 +162,7 @@ function defaults.ProjectileSpawn(d)
 		p.Position = d.Origin
 	end
 	if style.Build then
-		style.Build(p, size, Settings.EffectsQuality)
+		style.Build(p, size, Settings.EffectsQuality, d.Direction)
 	elseif style.Trail and Settings.EffectsQuality == "High" then
 		local e = Instance.new("ParticleEmitter")
 		e.Color = ColorSequence.new(style.Color)

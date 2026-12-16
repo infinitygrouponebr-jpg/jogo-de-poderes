@@ -12,6 +12,7 @@ local EntityService = require(script.Parent.Parent.Parent.Combat.EntityService)
 local CombatService = require(script.Parent.Parent.Parent.Combat.CombatService)
 local StatusService = require(script.Parent.Parent.Parent.Combat.StatusService)
 local ProjectileService = require(script.Parent.Parent.Parent.Combat.ProjectileService)
+local ProjectileBehavior = require(script.Parent.Projectile)
 local Feedback = require(script.Parent.Parent.Parent.Core.Feedback)
 local Remotes = require(script.Parent.Parent.Parent.Core.Remotes)
 local RateLimiter = require(script.Parent.Parent.Parent.AntiExploit.RateLimiter)
@@ -194,7 +195,8 @@ end
 function Swap.Execute(ctx)
 	local caster, s, flags = ctx.Caster, ctx.Stats, ctx.Flags
 	local slotIndex, slotRef = ctx.SlotIndex, ctx.Slot
-	local origin = caster.Root.Position + Vector3.new(0, 1.5, 0) + ctx.Dir * 2
+	local default = caster.Root.Position + Vector3.new(0, 1.5, 0) + ctx.Dir * 2
+	local origin = ProjectileBehavior.HandOrigin(caster, ctx.Def.Id, ctx.Dir, default) -- sai da mão (Config/CastAnimations)
 	ProjectileService.Spawn({
 		Owner = caster, PowerId = ctx.Def.Id, Origin = origin, Direction = ctx.Dir,
 		Speed = s.ProjectileSpeed, Radius = s.ProjectileRadius or 1, Range = s.Range, Damage = 0, AreaRadius = 0,

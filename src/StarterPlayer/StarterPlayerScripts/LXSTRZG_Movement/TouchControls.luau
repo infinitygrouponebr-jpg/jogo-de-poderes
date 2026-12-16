@@ -180,10 +180,16 @@ function TouchControls:press(name: string, down: boolean)
 	elseif name == "Crouch" then
 		local char0 = player.Character
 		if down and char0 and char0:GetAttribute("SwapMarks") == 1 then
-			-- poder Troca: com um alvo marcado, AGACHAR vira TROCAR (você troca de lugar com o marcado)
-			local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
-			local ev = remotes and remotes:FindFirstChild("SwapActivate")
-			if ev then ev:FireServer() end
+			-- poder Troca: com um alvo marcado, AGACHAR vira TROCAR (você agacha e troca de lugar com o marcado; Crouching)
+			local cs = char0:FindFirstChild("Crouching")
+			local ev = cs and cs:FindFirstChild("SwapCrouch")
+			if ev then
+				ev:Fire()
+			else
+				local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
+				local rem = remotes and remotes:FindFirstChild("SwapActivate")
+				if rem then rem:FireServer() end
+			end
 			return
 		end
 		if down then

@@ -29,6 +29,7 @@ local function handOrigin(caster, powerId: string, dir: Vector3, default: Vector
 end
 
 return {
+	HandOrigin = handOrigin, -- (Swap também lança da mão)
 	Execute = function(ctx)
 		local s = ctx.Stats
 		local caster = ctx.Caster
