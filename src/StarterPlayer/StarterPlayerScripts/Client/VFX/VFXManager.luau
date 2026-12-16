@@ -353,6 +353,10 @@ function defaults.SingularityOpen(d)
 	SingularityVFX.Open(d, folder, Settings.EffectsQuality)
 end
 function defaults.SingularityCollapse(d) SingularityVFX.Collapse(d, folder, Settings.EffectsQuality) end
+local SwapVFX = require(script.Parent.SwapVFX)
+function defaults.SwapMark(d) SwapVFX.Mark(d, folder) end
+function defaults.SwapMarkEnd(d) SwapVFX.MarkEnd(d) end
+function defaults.SwapDone(d) SwapVFX.Done(d, folder, Settings.EffectsQuality) end
 
 Remotes:WaitForChild("CombatFeedback").OnClientEvent:Connect(function(kind, data)
 	if type(kind) ~= "string" or type(data) ~= "table" then return end

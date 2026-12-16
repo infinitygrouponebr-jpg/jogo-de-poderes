@@ -16,6 +16,7 @@ local ConsumableController = require(script.Parent.Parent.Controllers.Consumable
 local CapsuleIcon = require(script.Parent.CapsuleIcon)
 local LayoutManager = require(script.Parent.LayoutManager)
 local TouchStyle = require(script.Parent.TouchStyle)
+local SwapVFX = require(script.Parent.Parent.VFX.SwapVFX)
 local Remotes = RS:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
@@ -351,6 +352,11 @@ RunService.RenderStepped:Connect(function()
 				ui.cdText.Text = ""
 			end
 			ui.btn.BackgroundColor3 = (e < s.EnergyCost) and SLOT_BG_NO_ENERGY or SLOT_BG
+			if s.Id == "Swap" then
+				-- Troca: o ícone mostra o que o próximo aperto faz (marcar / trocar / trocar os dois)
+				local img = Icons.Get(SwapVFX.ButtonIconKey())
+				if ui.icon.Image ~= img then ui.icon.Image = img end
+			end
 		else
 			ui.cd.Size = UDim2.fromScale(1, 0)
 			ui.cdText.Text = ""

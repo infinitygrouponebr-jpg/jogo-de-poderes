@@ -201,6 +201,9 @@ local function defaultStyle(color: Color3)
 	end }
 end
 
+-- TROCA: estilo padrão em turquesa (a cor do ícone)
+STYLES.Swap = defaultStyle(Color3.fromRGB(32, 224, 208))
+
 -- Controlador ----------------------------------------------------------------------------------------------------
 local visualsFolder = Instance.new("Folder")
 visualsFolder.Name = "LootOrbVisuals" -- só existe neste cliente

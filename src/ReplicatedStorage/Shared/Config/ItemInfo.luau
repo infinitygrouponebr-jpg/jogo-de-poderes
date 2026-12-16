@@ -13,6 +13,7 @@ return {
 		Projectile = { Name = "Projétil", Text = "Sai da sua mão em linha reta e atinge o primeiro alvo no caminho. Dá para desviar." },
 		ElectricFist = { Name = "Corpo a corpo", Text = "Fortalece os seus golpes e a sua esquiva por um tempo." },
 		Singularity = { Name = "Zona de gravidade", Text = "Abre uma zona que puxa tudo para o centro e depois explode." },
+		Swap = { Name = "Troca de lugar", Text = "Marca um alvo e, no segundo toque, troca de lugar com ele. Mire em outro jogador para trocar os dois." },
 		AreaBurst = { Name = "Explosão em área", Text = "Atinge todos dentro de um círculo." },
 		Blink = { Name = "Salto curto", Text = "Leva você instantaneamente para a frente." },
 		Dash = { Name = "Investida", Text = "Lança você para a frente em linha reta." },

@@ -17,5 +17,6 @@ return {
 	EnergyBarrier = { Color = C(90, 230, 130), Shape = "Ball", Scale = 1, Trail = false, ImpactSize = 8, CastSize = 6,
 		Shield = EnergyBarrierVFX.Start, Break = EnergyBarrierVFX.Break },
 	Singularity = { Color = C(150, 70, 255), Shape = "Ball", Scale = 1, Trail = false, ImpactSize = 8, CastSize = 6 },
+	Swap = { Color = C(32, 224, 208), Shape = "Ball", Scale = 1, Trail = false, ImpactSize = 6, CastSize = 5 },
 	Meteor = { Color = C(255, 80, 40), Shape = "Ball", Scale = 1, Trail = false, ImpactSize = 14, CastSize = 8 },
 }

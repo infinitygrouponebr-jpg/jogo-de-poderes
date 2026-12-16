@@ -66,7 +66,7 @@ function PowerService.Sync(entity)
 		local s = entity.Slots[i]
 		slots[i] = s and {
 			Id = s.Id, Level = s.Level, ReadyAt = s.ReadyAt,
-			Cooldown = s.Stats.Cooldown, EnergyCost = s.Stats.EnergyCost,
+			Cooldown = s.CooldownLen or s.Stats.Cooldown, EnergyCost = s.Stats.EnergyCost,
 			Category = PowerRegistry.Get(s.Id).Category,
 			XP = s.XP, XPNext = EvoConfig.Thresholds[s.Level + 1] or false, Choice2 = s.Choices[2],
 		} or false
@@ -216,15 +216,27 @@ local function tryCast(entity, slotIndex: number, aimDir: Vector3, declaredOrigi
 		if used + (s.Range or 0) > Balance.Mobility.MaxDistancePerWindow then return false, "MobilityBudget" end
 	end
 
+	-- Poderes com custo variável (ex.: Troca): o comportamento decide energia/recarga/conjuração deste uso num "plano".
+	local behavior = Behaviors[def.Archetype]
+	local plan = nil
+	if behavior.Plan then
+		local why
+		plan, why = behavior.Plan(entity, s, slot.Flags, aimDir.Unit, def, slot)
+		if not plan then return false, why or "NoTarget" end
+	end
+	local energyCost = plan and plan.EnergyCost or s.EnergyCost or 0
+	local cooldown = plan and plan.Cooldown or s.Cooldown or 0
+
 	-- estado anterior, para devolver os custos se a preparação for cancelada por uma interrupção válida
 	local prevReadyAt, prevBlocked, prevDefenseLock = slot.ReadyAt, entity.EnergyBlockedUntil, entity.DefenseLockedUntil
-	if not EntityService.SpendEnergy(entity, s.EnergyCost or 0) then return false, "Energy" end
+	if not EntityService.SpendEnergy(entity, energyCost) then return false, "Energy" end
 
 	-- Confirmado: aplica custos e recarga.
-	slot.ReadyAt = now + (s.Cooldown or 0)
+	slot.ReadyAt = now + cooldown
+	slot.CooldownLen = cooldown
 	entity.LastCastAt = now
 	entity.MatchStats.PowersUsed[def.Id] = true
-	MatchLog.Cast(entity, def.Id, slotIndex, slot.Level, s.EnergyCost)
+	MatchLog.Cast(entity, def.Id, slotIndex, slot.Level, energyCost)
 	local mobilityRecord = nil
 	if def.Category == "Mobility" then
 		mobilityRecord = { t = now, d = s.Range or 0 }
@@ -233,17 +245,16 @@ local function tryCast(entity, slotIndex: number, aimDir: Vector3, declaredOrigi
 		entity.DefenseLockedUntil = now + (s.Duration or 0) + math.max(Balance.Defense.FatigueSeconds, (s.Duration or 0) * Balance.Defense.FatigueFactor)
 	end
 
-	local ctx = { Caster = entity, Def = def, Stats = s, Flags = slot.Flags, Dir = aimDir.Unit, SlotIndex = slotIndex }
-	local behavior = Behaviors[def.Archetype]
+	local ctx = { Caster = entity, Def = def, Stats = s, Flags = slot.Flags, Dir = aimDir.Unit, SlotIndex = slotIndex, Plan = plan, Slot = slot }
 	local prep = behavior.Prepare and behavior.Prepare(ctx) or nil
 
-	local castTime = s.CastTime or 0
+	local castTime = if plan and plan.CastTime then plan.CastTime else (s.CastTime or 0)
 	if castTime > 0 then
 		local token = { Interruptible = s.Interruptible == true, PowerId = def.Id }
 		-- devolve o que a preparação custou (energia, recarga do slot, orçamento de mobilidade, trava de defesa)
 		token.Refund = function()
 			local cur = EntityService.GetEnergy(entity)
-			entity.Energy = math.min(entity.EnergyMax, cur + (s.EnergyCost or 0))
+			entity.Energy = math.min(entity.EnergyMax, cur + energyCost)
 			entity.EnergyStamp = Clock.Now()
 			entity.EnergyBlockedUntil = prevBlocked
 			if entity.Slots[slotIndex] == slot then slot.ReadyAt = prevReadyAt end

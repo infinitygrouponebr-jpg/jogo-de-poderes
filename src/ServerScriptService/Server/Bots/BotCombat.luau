@@ -14,6 +14,34 @@ local StaminaService = require(script.Parent.Parent.Combat.StaminaService)
 local StatusService = require(script.Parent.Parent.Combat.StatusService)
 local PowerService = require(script.Parent.Parent.Powers.PowerService)
 local BotAnim = require(script.Parent.BotAnim)
+local SwapBehavior = require(script.Parent.Parent.Powers.Behaviors.Swap)
+
+-- Troca (fuga): objeto solto a 20+ studs do bot, mais longe do inimigo do que o bot está, com linha livre. nil se não houver.
+local function swapEscapeTarget(bot, target, s): BasePart?
+	local e = bot.Entity
+	local pos = e.Root.Position
+	local op = OverlapParams.new()
+	op.FilterType = Enum.RaycastFilterType.Exclude
+	op.FilterDescendantsInstances = { e.Model, target.Model }
+	op.MaxParts = 250
+	local myDist = (pos - target.Root.Position).Magnitude
+	local best, bestScore = nil, -math.huge
+	for _, p in workspace:GetPartBoundsInRadius(pos, s.Range * 0.95, op) do
+		local d = (p.Position - pos).Magnitude
+		if d >= 20 and SwapBehavior.IsSwappableObject(p, s) then
+			local away = (p.Position - target.Root.Position).Magnitude
+			if away > myDist + 10 and away > bestScore then
+				local rp = RaycastParams.new()
+				rp.FilterType = Enum.RaycastFilterType.Exclude
+				rp.FilterDescendantsInstances = { e.Model, p }
+				if not workspace:Raycast(pos + Vector3.new(0, 1.5, 0), p.Position - (pos + Vector3.new(0, 1.5, 0)), rp) then
+					best, bestScore = p, away
+				end
+			end
+		end
+	end
+	return best
+end
 
 local BotCombat = {}
 
@@ -78,6 +106,20 @@ local function tryPowers(bot, target, dist: number, visible: boolean, now: numbe
 			elseif arch == "Singularity" then
 				speed = s.ProjectileSpeed or 65
 				use = visible and dist >= 12 and dist <= (s.Range or 55) * 0.95
+			elseif arch == "Swap" then
+				-- Troca: só para FUGIR (pouca vida e inimigo perto): marca um objeto solto longe e, com a marca ativa, troca com ele
+				local mark = e.SwapMark
+				local dir
+				if mark and mark.Kind == "Object" and mark.Target.Parent then
+					dir = mark.Target.Position - (e.Root.Position + Vector3.new(0, 1.5, 0))
+				elseif not mark and e.Humanoid.Health / e.Humanoid.MaxHealth < 0.35 and dist < 18 then
+					local obj = swapEscapeTarget(bot, target, s)
+					if obj then dir = obj.Position - (e.Root.Position + Vector3.new(0, 1.5, 0)) end
+				end
+				if dir and dir.Magnitude > 0.5 then
+					local ok = PowerService.TryCast(e, i, dir.Unit)
+					if ok then return true end
+				end
 			end
 			if use then
 				local point = aimPoint(bot, target, speed)

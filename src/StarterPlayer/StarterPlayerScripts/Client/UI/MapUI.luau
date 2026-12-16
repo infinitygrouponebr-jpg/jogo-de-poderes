@@ -34,6 +34,7 @@ local POWER_COLORS = {
 	Fireball = Color3.fromRGB(255, 120, 50),
 	ElectricFist = Color3.fromRGB(110, 185, 255),
 	Singularity = Color3.fromRGB(184, 104, 255),
+	Swap = Color3.fromRGB(70, 255, 170), -- (verde-menta: o ciano do mapa é "você")
 }
 local FALLBACK_COLOR = Color3.fromRGB(255, 255, 255)
 local CRATE_COLOR = Color3.fromRGB(255, 205, 90) -- caixas de suprimentos
@@ -409,7 +410,7 @@ local north = label(panel, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.n
 local legend = Instance.new("Frame")
 legend.Name = "Legend"
 legend.AnchorPoint = Vector2.new(0, 0)
-legend.Size = UDim2.fromOffset(176, 100)
+legend.Size = UDim2.fromOffset(176, 118)
 legend.BackgroundColor3 = Color3.fromRGB(10, 12, 22)
 legend.BackgroundTransparency = 0.25
 legend.BorderSizePixel = 0
@@ -418,7 +419,7 @@ legend.Visible = false
 legend.Parent = gui
 corner(legend, 0.08)
 do
-	local order = { "Fireball", "ElectricFist", "Singularity" }
+	local order = { "Fireball", "ElectricFist", "Singularity", "Swap" }
 	for i, id in order do
 		local name = id
 		local ok, def = pcall(function() return require(RS.Shared.Config.Powers[id]) end)
@@ -436,11 +437,11 @@ do
 		label(legend, { Position = UDim2.fromOffset(28, y), Size = UDim2.fromOffset(156, 17), TextSize = 12, ZIndex = 701,
 			TextXAlignment = Enum.TextXAlignment.Left, Text = name })
 	end
-	label(legend, { Position = UDim2.fromOffset(10, 62), Size = UDim2.fromOffset(176, 16), TextSize = 11, ZIndex = 701,
+	label(legend, { Position = UDim2.fromOffset(10, 80), Size = UDim2.fromOffset(176, 16), TextSize = 11, ZIndex = 701,
 		TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamMedium, TextColor3 = Color3.fromRGB(190, 205, 225),
 		Text = "Roxo: gás  •  Ciano: você" })
 	local ad = Instance.new("Frame")
-	ad.Position = UDim2.fromOffset(10, 86)
+	ad.Position = UDim2.fromOffset(10, 104)
 	ad.Size = UDim2.fromOffset(9, 9)
 	ad.BackgroundColor3 = ALERT_RED
 	ad.BorderSizePixel = 0
@@ -448,7 +449,7 @@ do
 	ad.Parent = legend
 	corner(ad, 0.5)
 	stroke(ad, Color3.new(1, 1, 1), 1, 0.1)
-	label(legend, { Position = UDim2.fromOffset(28, 82), Size = UDim2.fromOffset(156, 17), TextSize = 12, ZIndex = 701,
+	label(legend, { Position = UDim2.fromOffset(28, 100), Size = UDim2.fromOffset(156, 17), TextSize = 12, ZIndex = 701,
 		TextXAlignment = Enum.TextXAlignment.Left, Text = "Alguém coletando" })
 end
 

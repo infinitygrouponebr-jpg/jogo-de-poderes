@@ -22,6 +22,9 @@ local ids = {
 	TouchHook = "rbxassetid://100565180205494", ElectricFist = "rbxassetid://78828144664547", Singularity = "rbxassetid://100635283596891",
 	-- arte colorida dos 3 poderes (assets/power-icons/*.png): NÃO tingir (ver Icons.PowerTint)
 	PowerFireball = "rbxassetid://129872037762519", PowerElectricFist = "rbxassetid://111867381453860", PowerSingularity = "rbxassetid://131786675162901",
+	-- Troca (assets/power-icons/Swap*.png, ver Swap-ids.md): ícone, botão "confirmar", botão "trocar os dois" e a marca sobre o alvo
+	PowerSwap = "rbxassetid://105684204293215", PowerSwapConfirm = "rbxassetid://114493830418710", PowerSwapPair = "rbxassetid://116971779209644",
+	SwapMark = "rbxassetid://99176569177569",
 }
 
 -- Carta completa de cada atributo (assets/card-art/cards/*.png, 768x1052, montada por tools/make_card_frames.py a partir das artes em
@@ -35,10 +38,11 @@ local cardArt = {
 
 local powerIcons = {
 	ElectricFist = "PowerElectricFist", ElectricDash = "Mobility", Fireball = "PowerFireball", Singularity = "PowerSingularity",
+	Swap = "PowerSwap",
 }
 
 -- poderes com arte colorida própria (não recebem tinta de categoria)
-local coloredPowerIcons = { Fireball = true, ElectricFist = true, Singularity = true }
+local coloredPowerIcons = { Fireball = true, ElectricFist = true, Singularity = true, Swap = true }
 
 local statIcons = {
 	Health = "Heart", Resist = "Defense", Speed = "Shoe", Energy = "Lightning", Regen = "Upgrade", Precision = "Target", Lifesteal = "BrokenHeart",

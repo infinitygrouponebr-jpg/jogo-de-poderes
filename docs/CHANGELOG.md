@@ -1,5 +1,19 @@
 # Histórico de mudanças
 
+## 2026-12-20 (3) (novo poder: Troca, protótipo)
+- **Troca** (`Config/Powers/Swap`, `Behaviors/Swap`, Controle, Rara): 1º aperto MARCA um jogador/bot ou objeto solto (até 45 studs, com linha de visão; marca visível
+  para todos por 4 s); 2º aperto troca de lugar com ele. Com a marca num jogador, apertar MIRANDO OUTRO jogador troca os dois entre si. Sem dano.
+  Custos: marcar grátis; você↔objeto 10 de energia/4 s; você↔jogador 20/10 s (conjuração 0,3 s); par 30/14 s (0,3 s). Marca vencida: 1,5 s de recarga.
+  Objetos: peças sem âncora (fora de personagens/loot, sem juntas) e o entulho da Singularidade; tamanho 1,5–30. Pode trocar alguém para o gás ou para o alto (decisão).
+  Evolução: nível 2 custa 15% menos (escolhas: alcance +30%, recargas −20% ou a troca atordoa 0,3 s); nível 3: trocar com quem você acabou de socar devolve 40% da recarga.
+- **PowerService**: comportamento pode ter `Plan()` que decide energia/recarga/conjuração de cada uso; o HUD mostra a recarga real do último uso (`CooldownLen`).
+- **Cliente**: `VFX/SwapVFX` (marca girando sobre o alvo, clarão turquesa com camada escura nos dois pontos e faixa entre eles); o botão troca de ícone sozinho
+  (marcar → confirmar → trocar os dois quando a mira está noutro personagem). Ícones em `assets/power-icons/Swap*.png` (ids em `Swap-ids.md`). Cor no mapa: verde-menta.
+- **Bots**: usam a Troca só para fugir (vida < 35% e inimigo a menos de 18 studs): marcam um objeto solto a 20+ studs, mais longe do inimigo, e trocam.
+- **Testes (Play, script temporário):** lint ok; sem alvo recusa; marcar grátis; você↔boneco inverte as posições (20 de energia, 10 s); par inverte os dois (30, 14 s);
+  você↔caixa solta (10, 4 s); marca vencida some e deixa 1,5 s. Cliente: ícone mudou para "confirmar" e a marca apareceu sobre o alvo.
+  **Não testado:** ícone "trocar os dois" (precisa mirar com a câmera), bots usando a Troca, o visual (as capturas de tela saem pretas), celular de verdade.
+
 ## 2026-12-20 (2) (balanceamento aprovado: cura, Punho, Singularidade, bots para iniciantes, cartas, simulador)
 - **Mais cura nas caixas** (`Config/Loot`): pesos Carta 50→40, Fragmento 20→15, Vida 10→25 (Energia 20). ~7–8 consumíveis de vida por partida em vez de ~3.
 - **Regeneração natural bem sutil** (`Balance.Health.PassiveRegen`, laço em `CombatService`): 0,5 de vida/s, só depois de 10 s sem levar **nem causar** dano, e só até 40% da vida
