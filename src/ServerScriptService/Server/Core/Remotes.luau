@@ -17,6 +17,7 @@ local NAMES = {
 	"Block",          -- C→S (boolean)
 	"BasicDash",      -- C→S (direção desejada)
 	"FistDash",       -- C→S (direção): esquiva com o Punho Elétrico ativo vira descarga
+	"SwapActivate",   -- C→S (sem argumentos): agachar com um alvo marcado pela Troca = trocar você com ele
 	"StaminaUse",     -- C→S (tipo: "Dodge" | "AirDash" | "DoubleJump"): o servidor cobra o custo dele
 	"StateSync",      -- S→C (inventário, energia)
 	"CombatFeedback", -- S→C (eventos para VFX/UI)

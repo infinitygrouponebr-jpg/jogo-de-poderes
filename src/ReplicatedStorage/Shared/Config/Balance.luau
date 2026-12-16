@@ -34,6 +34,7 @@ return {
 		Block = { 8, 1 },
 		BasicDash = { 3, 1 },
 		FistDash = { 3, 1 },
+		SwapActivate = { 3, 1 },
 		FallDamage = { 3, 1 },
 		StaminaUse = { 8, 1 },
 	},

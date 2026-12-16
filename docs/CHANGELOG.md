@@ -1,5 +1,19 @@
 # Histórico de mudanças
 
+## 2026-12-20 (4) (Troca refeita: disparo de marca + agachar + tempo de ativação)
+- **A marca agora é um DISPARO** (projétil turquesa, 75 studs/s, alcance 55, conjuração 0,35 s, 12 de energia, recarga 1 s) que precisa ACERTAR o alvo:
+  jogador/bot ou objeto solto. Errou = nada marcado. A marca dura 6 s e é vista por todos.
+- **2º disparo em outro alvo** → os dois marcados trocam de lugar (ex.: inimigo ↔ objeto). **Agachar com um alvo marcado** → VOCÊ troca com ele
+  (tecla de agachar no PC; no celular o botão AGACHAR vira TROCAR em turquesa). Remote novo `SwapActivate` (limite 3/s).
+- **Tempo de ativação de 1 s** (`ActivationDelay`): os dois alvos piscam com a marca girando rápido; a troca usa a posição de cada um no fim. Não dá para
+  disparar de novo durante esse tempo. Recarga ao ativar: você↔objeto 4 s, você↔jogador 10 s, alvo↔alvo 14 s; marca vencida 2 s.
+- `ProjectileService`: projétil pode ter `OnHit` (efeito em vez de dano). HUD: com marca, o ícone vira "trocar os dois" e o nome "Agache: trocar".
+- Bots: com pouca vida e inimigo perto, disparam num objeto solto longe e "agacham" para trocar com ele.
+- **Testes (Play, plataforma limpa criada só para o teste):** lint ok; disparo no céu não marca (gasta 12); marcar + agachar troca só depois de 1 s
+  (recarga ~10); dois disparos trocam boneco ↔ caixa depois de 1 s (recarga ~14); 3º disparo durante a ativação recusado; marca vence; agachar pelo
+  cliente (remote) troca; ícone do botão muda. **Não testado:** apertar a tecla/botão de agachar de verdade (testei o remote que eles chamam), bots usando,
+  o visual (capturas pretas), celular. Na cidade, paredes bloqueiam o disparo (esperado).
+
 ## 2026-12-20 (3) (novo poder: Troca, protótipo)
 - **Troca** (`Config/Powers/Swap`, `Behaviors/Swap`, Controle, Rara): 1º aperto MARCA um jogador/bot ou objeto solto (até 45 studs, com linha de visão; marca visível
   para todos por 4 s); 2º aperto troca de lugar com ele. Com a marca num jogador, apertar MIRANDO OUTRO jogador troca os dois entre si. Sem dano.

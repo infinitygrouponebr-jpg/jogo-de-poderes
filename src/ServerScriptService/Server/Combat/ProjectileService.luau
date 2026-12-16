@@ -40,6 +40,8 @@ end
 
 -- spec: Owner, PowerId, Origin, Direction, Speed, Radius, Range, Damage, ControlKind?, ControlDuration?,
 --       AreaRadius, Flags, ReflectMult?
+--       OnHit?(entity?, instance?, position): projétil "de efeito" (ex.: marca da Troca). Substitui dano/explosão/reflexo:
+--       chamado uma vez quando acerta uma entidade (aliados inclusive), um objeto (entity nil) ou acaba o alcance (os dois nil).
 function ProjectileService.Spawn(spec)
 	if count >= Balance.Projectile.MaxActive then return nil end
 	if (perOwner[spec.Owner] or 0) >= Balance.Projectile.MaxPerOwner then return nil end
@@ -99,6 +101,11 @@ end
 
 -- Retorna true se o projétil terminou.
 local function hitEntity(p, ent, position: Vector3): boolean
+	if p.OnHit then
+		finish(p, position)
+		task.spawn(p.OnHit, ent, ent.Model, position)
+		return true
+	end
 	if EntityService.AreAllies(p.Owner, ent) then
 		local list = table.clone(p.Excluded)
 		table.insert(list, ent.Model)
@@ -161,6 +168,11 @@ RunService.Heartbeat:Connect(function(dt)
 					setExcluded(p, list)
 				end
 			else
+				if p.OnHit then
+					finish(p, result.Position)
+					task.spawn(p.OnHit, nil, result.Instance, result.Position)
+					continue
+				end
 				if p.Flags and p.Flags.Explode and p.AreaRadius > 0 then explode(p, result.Position, nil) end
 				finish(p, result.Position)
 			end
@@ -168,6 +180,11 @@ RunService.Heartbeat:Connect(function(dt)
 			p.Position += p.Direction * step
 			p.Traveled += step
 			if p.Traveled >= p.Range - 0.01 then
+				if p.OnHit then
+					finish(p, p.Position)
+					task.spawn(p.OnHit, nil, nil, p.Position)
+					continue
+				end
 				if p.Flags and p.Flags.Explode and p.AreaRadius > 0 then explode(p, p.Position, nil) end
 				finish(p, p.Position)
 			end

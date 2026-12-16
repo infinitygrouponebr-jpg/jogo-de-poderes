@@ -178,6 +178,14 @@ function TouchControls:press(name: string, down: boolean)
 			input:press("dodge")
 		end
 	elseif name == "Crouch" then
+		local char0 = player.Character
+		if down and char0 and char0:GetAttribute("SwapMarks") == 1 then
+			-- poder Troca: com um alvo marcado, AGACHAR vira TROCAR (você troca de lugar com o marcado)
+			local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
+			local ev = remotes and remotes:FindFirstChild("SwapActivate")
+			if ev then ev:FireServer() end
+			return
+		end
 		if down then
 			if self:_canSlide() then -- correr + agachar = deslizar (segurar mantém: o jato/slide-hop do Slide)
 				self.sliding = true
@@ -216,10 +224,11 @@ function TouchControls:_step()
 		local root = char and char:FindFirstChild("HumanoidRootPart")
 		local crouched = root ~= nil and root:GetAttribute("IsCrouching") == true
 		local slide = not crouched and (self.sliding == true or self:_canSlide())
-		if crouched ~= self.crouched or slide ~= self.slideReady then
-			self.crouched, self.slideReady = crouched, slide
-			TouchStyle.Tint(self.crouch, if crouched then TouchStyle.Colors.CrouchOn elseif slide then TouchStyle.Colors.Slide else TouchStyle.Colors.Crouch)
-			self.crouchCaption.Text = if crouched then "LEVANTAR" elseif slide then "DESLIZAR" else "AGACHAR"
+		local swap = char ~= nil and char:GetAttribute("SwapMarks") == 1 -- poder Troca com alvo marcado: o botão vira TROCAR
+		if crouched ~= self.crouched or slide ~= self.slideReady or swap ~= self.swapReady then
+			self.crouched, self.slideReady, self.swapReady = crouched, slide, swap
+			TouchStyle.Tint(self.crouch, if swap then Color3.fromRGB(32, 224, 208) elseif crouched then TouchStyle.Colors.CrouchOn elseif slide then TouchStyle.Colors.Slide else TouchStyle.Colors.Crouch)
+			self.crouchCaption.Text = if swap then "TROCAR" elseif crouched then "LEVANTAR" elseif slide then "DESLIZAR" else "AGACHAR"
 		end
 		local locked = player:GetAttribute("ShiftLocked") == true
 		if locked ~= self.locked then

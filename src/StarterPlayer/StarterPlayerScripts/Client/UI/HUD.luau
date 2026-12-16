@@ -353,9 +353,12 @@ RunService.RenderStepped:Connect(function()
 			end
 			ui.btn.BackgroundColor3 = (e < s.EnergyCost) and SLOT_BG_NO_ENERGY or SLOT_BG
 			if s.Id == "Swap" then
-				-- Troca: o ícone mostra o que o próximo aperto faz (marcar / trocar / trocar os dois)
-				local img = Icons.Get(SwapVFX.ButtonIconKey())
+				-- Troca: com um alvo marcado o ícone vira "trocar os dois" e o nome lembra que agachar troca você
+				local key = SwapVFX.ButtonIconKey()
+				local img = Icons.Get(key)
 				if ui.icon.Image ~= img then ui.icon.Image = img end
+				local label = if key == "PowerSwapPair" then "Agache: trocar" else "Troca"
+				if ui.name.Text ~= label then ui.name.Text = label end
 			end
 		else
 			ui.cd.Size = UDim2.fromScale(1, 0)

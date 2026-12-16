@@ -133,6 +133,13 @@ UIS.InputBegan:Connect(function(input, typing)
 	local want = okKeys and Keybinds.Get("Crouch") or CONFIG.CrouchKey
 	if input.KeyCode ~= want then return end
 	if plr:GetAttribute("MovementLock") == true then return end -- queda do primeiro spawn: essa tecla MERGULHA (DropController)
+	-- poder Troca: com um alvo marcado, agachar = trocar você com ele (não agacha)
+	if Character:GetAttribute("SwapMarks") == 1 then
+		local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
+		local ev = remotes and remotes:FindFirstChild("SwapActivate")
+		if ev then ev:FireServer() end
+		return
+	end
 	local rift = RootPart:GetAttribute("RiftState")
 	-- correndo (run/sprint, em velocidade de deslize) + agachar = DESLIZAR (Moves/Slide, pelo MoveSet): não agacha
 	if rift == "Sliding" then return end

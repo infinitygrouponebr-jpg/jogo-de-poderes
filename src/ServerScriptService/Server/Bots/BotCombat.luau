@@ -107,12 +107,13 @@ local function tryPowers(bot, target, dist: number, visible: boolean, now: numbe
 				speed = s.ProjectileSpeed or 65
 				use = visible and dist >= 12 and dist <= (s.Range or 55) * 0.95
 			elseif arch == "Swap" then
-				-- Troca: só para FUGIR (pouca vida e inimigo perto): marca um objeto solto longe e, com a marca ativa, troca com ele
-				local mark = e.SwapMark
+				-- Troca: só para FUGIR (pouca vida e inimigo perto): dispara a marca num objeto solto longe e, com ele marcado,
+				-- "agacha" (Swap.Activate) para trocar de lugar com ele
+				local st = e.SwapState
 				local dir
-				if mark and mark.Kind == "Object" and mark.Target.Parent then
-					dir = mark.Target.Position - (e.Root.Position + Vector3.new(0, 1.5, 0))
-				elseif not mark and e.Humanoid.Health / e.Humanoid.MaxHealth < 0.35 and dist < 18 then
+				if st and not st.Pending and st.First.Kind == "Object" then
+					if SwapBehavior.Activate(e) then return true end
+				elseif not st and e.Humanoid.Health / e.Humanoid.MaxHealth < 0.35 and dist < 18 then
 					local obj = swapEscapeTarget(bot, target, s)
 					if obj then dir = obj.Position - (e.Root.Position + Vector3.new(0, 1.5, 0)) end
 				end
