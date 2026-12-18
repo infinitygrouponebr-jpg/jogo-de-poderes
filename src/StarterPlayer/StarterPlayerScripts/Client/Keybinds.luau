@@ -21,6 +21,7 @@ Keybinds.Actions = {
 	{ Id = "Crouch", Label = "Agachar / Deslizar", Default = K.X },
 	{ Id = "Run", Label = "Correr", Default = K.LeftShift },
 	{ Id = "Hook", Label = "Gancho", Default = K.G },
+	{ Id = "Heavy", Label = "Golpe pesado", Default = K.V },
 	{ Id = "Block", Label = "Defender", Default = K.F },
 	{ Id = "Loot", Label = "Coletar (segurar)", Default = K.F },
 	{ Id = "Map", Label = "Mapa (ampliar)", Default = K.M },

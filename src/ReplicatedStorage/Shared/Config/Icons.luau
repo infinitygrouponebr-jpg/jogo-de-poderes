@@ -25,6 +25,7 @@ local ids = {
 	-- Troca (assets/power-icons/Swap*.png, ver Swap-ids.md): ícone, botão "confirmar", botão "trocar os dois" e a marca sobre o alvo
 	PowerSwap = "rbxassetid://105684204293215", PowerSwapConfirm = "rbxassetid://114493830418710", PowerSwapPair = "rbxassetid://116971779209644",
 	SwapMark = "rbxassetid://99176569177569",
+	PowerChain = "rbxassetid://117939509863283", -- Corrente (assets/power-icons/Chain.png, 512x512 recortado por dentro da moldura)
 }
 
 -- Carta completa de cada atributo (assets/card-art/cards/*.png, 768x1052, montada por tools/make_card_frames.py a partir das artes em
@@ -38,11 +39,11 @@ local cardArt = {
 
 local powerIcons = {
 	ElectricFist = "PowerElectricFist", ElectricDash = "Mobility", Fireball = "PowerFireball", Singularity = "PowerSingularity",
-	Swap = "PowerSwap",
+	Swap = "PowerSwap", Chain = "PowerChain",
 }
 
 -- poderes com arte colorida própria (não recebem tinta de categoria)
-local coloredPowerIcons = { Fireball = true, ElectricFist = true, Singularity = true, Swap = true }
+local coloredPowerIcons = { Fireball = true, ElectricFist = true, Singularity = true, Swap = true, Chain = true }
 
 local statIcons = {
 	Health = "Heart", Resist = "Defense", Speed = "Shoe", Energy = "Lightning", Regen = "Upgrade", Precision = "Target", Lifesteal = "BrokenHeart",

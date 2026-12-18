@@ -66,9 +66,23 @@ local function velocityOf(e): Vector3
 end
 
 -- Ponto para onde mirar: o alvo + a velocidade dele x o tempo de voo, na medida da qualidade de previsão do bot.
+-- velocidade do alvo ESTIMADA pelo bot (deslocamento a cada 0,25 s), não a velocidade exata: arranca/para/vira pega o bot de surpresa
+local function estimatedVelocity(bot, target, now: number): Vector3
+	local s = bot.VelSample
+	if not s or s.Target ~= target or now - s.T > 0.8 then
+		bot.VelSample = { Target = target, Pos = target.Root.Position, T = now, V = Vector3.zero }
+		return Vector3.zero
+	end
+	if now - s.T >= 0.25 then
+		s.V = flat(target.Root.Position - s.Pos) / (now - s.T)
+		s.Pos, s.T = target.Root.Position, now
+	end
+	return s.V
+end
+
 local function aimPoint(bot, target, projSpeed: number?): Vector3
 	local pos = target.Root.Position
-	local v = flat(velocityOf(target))
+	local v = estimatedVelocity(bot, target, Clock.Now())
 	local dist = (pos - bot.Root.Position).Magnitude
 	local t = projSpeed and (dist / projSpeed) or 0.15
 	return pos + v * t * bot.Tier.Lead
@@ -138,7 +152,18 @@ local function tryPowers(bot, target, dist: number, visible: boolean, now: numbe
 	return false
 end
 
--- Guarda: levanta quando o inimigo está golpeando de frente (depois do tempo de reação); solta logo depois.
+local function raiseGuard(bot, e, now: number)
+	MeleeService.SetBlocking(e, true)
+	if e.Melee and e.Melee.Blocking then
+		BotAnim.Block(bot, true)
+		bot.BlockUntil = Clock.Now() + bot.Rng:NextNumber(0.5, 1.0)
+	end
+end
+
+-- Guarda, com as MESMAS regras do jogador (sem hitlock não levanta, cooldown de guarda, defesa perfeita só por timing):
+--   * reação: vê um golpe novo do inimigo e só reage depois do tempo de reação (mínimo 0,25 s desde o começo do golpe), então não
+--     defende o 1º golpe leve (acerta em 0,18 s), mas pode aparar um pesado (que demora mais) e golpes seguintes do combo;
+--   * antecipação: com o inimigo perto e virado para ele, às vezes já fica de guarda (como um jogador), sem ler nada.
 local function handleBlock(bot, target, dist: number, now: number)
 	local e = bot.Entity
 	local m = e.Melee
@@ -150,20 +175,28 @@ local function handleBlock(bot, target, dist: number, now: number)
 		end
 		return
 	end
+	if now < bot.BlockCooldown or (m and m.AttackUntil and m.AttackUntil > now) or StaminaService.Get(e) <= 25 then return end
 	local tm = target.Melee
 	local swinging = tm and tm.AttackUntil and tm.AttackUntil > now
-	if swinging and dist < 8.5 and now > bot.BlockCooldown and not (m and m.AttackUntil and m.AttackUntil > now) then
-		bot.BlockCooldown = now + bot.Rng:NextNumber(1.2, 2.4)
-		if bot.Rng:NextNumber() < bot.Tier.Block and StaminaService.Get(e) > 25 then
-			task.delay(bot.Rng:NextNumber(bot.Tier.ReactMin * 0.4, bot.Tier.ReactMax * 0.5), function()
-				if e.Alive and not e.Casting then
-					MeleeService.SetBlocking(e, true)
-					if e.Melee and e.Melee.Blocking then
-						BotAnim.Block(bot, true)
-						bot.BlockUntil = Clock.Now() + bot.Rng:NextNumber(0.5, 1.0)
-					end
-				end
-			end)
+	if swinging and dist < 8.5 then
+		if bot.SeenSwing ~= tm.LastAt then -- golpe novo à vista: sorteia se vai tentar defender e quando
+			bot.SeenSwing = tm.LastAt
+			bot.BlockReactAt = tm.LastAt + math.max(0.25, bot.Rng:NextNumber(bot.Tier.ReactMin * 0.7, bot.Tier.ReactMax * 0.7))
+			bot.BlockDecide = bot.Rng:NextNumber() < bot.Tier.Block
+		end
+		if bot.BlockDecide and now >= bot.BlockReactAt then
+			bot.BlockDecide = false
+			bot.BlockCooldown = now + bot.Rng:NextNumber(1.2, 2.4)
+			raiseGuard(bot, e, now)
+		end
+	elseif not swinging and dist < 7.5 and now >= (bot.NextGuardRoll or 0) then
+		-- antecipação: de vez em quando fica de guarda perto do inimigo
+		bot.NextGuardRoll = now + bot.Rng:NextNumber(0.6, 1.4)
+		local toMe = flat(e.Root.Position - target.Root.Position)
+		local facingMe = toMe.Magnitude > 0.1 and toMe.Unit:Dot(flat(target.Root.CFrame.LookVector)) > 0.5
+		if facingMe and bot.Rng:NextNumber() < bot.Tier.Block * 0.6 then
+			bot.BlockCooldown = now + bot.Rng:NextNumber(1.2, 2.4)
+			raiseGuard(bot, e, now)
 		end
 	end
 end
@@ -178,7 +211,7 @@ local function handleDodge(bot, target, dist: number, now: number)
 			local toTarget = flat(target.Root.Position - bot.Root.Position)
 			if toTarget.Magnitude > 0.1 then
 				local side = toTarget.Unit:Cross(Vector3.yAxis) * (bot.Rng:NextNumber() < 0.5 and 1 or -1)
-				task.delay(bot.Rng:NextNumber(0.12, 0.3), function()
+				task.delay(bot.Rng:NextNumber(math.max(0.2, bot.Tier.ReactMin * 0.6), math.max(0.3, bot.Tier.ReactMax * 0.8)), function()
 					if bot.Entity.Alive then MeleeService.Dash(bot.Entity, side) end
 				end)
 			end
@@ -205,12 +238,16 @@ function BotCombat.Step(bot, target, visible: boolean, now: number, dt: number)
 		if not blocking then
 			if tryPowers(bot, target, dist, visible, now) then
 				bot.Sprint = false
-			elseif dist <= 6.8 and facing(bot, dir) < 38 and math.abs(tpos.Y - pos.Y) < 5 and not e.Casting then
+			elseif dist <= 6.8 and facing(bot, dir) < 38 and math.abs(tpos.Y - pos.Y) < 5 and not e.Casting and now >= (bot.RestUntil or 0) then
 				-- golpe: combo leve, pesado de vez em quando (a cadência é do MeleeService)
 				local heavy = false
 				local idx = e.Melee and e.Melee.Index or 0
 				if idx >= 2 and bot.Rng:NextNumber() < 0.28 then heavy = true end
-				if MeleeService.Attack(e, heavy) then bot.LastSwingAt = now end
+				if MeleeService.Attack(e, heavy) then
+					bot.LastSwingAt = now
+					-- depois do finalizador ou de um pesado o bot fica aberto: recua e não ataca por um instante (dá abertura de contra-ataque)
+					if heavy or (e.Melee and e.Melee.Index >= 5) then bot.RestUntil = now + bot.Rng:NextNumber(0.6, 1.0) end
+				end
 			end
 		end
 	end
@@ -248,6 +285,8 @@ function BotCombat.Step(bot, target, visible: boolean, now: number, dt: number)
 		local side = dir:Cross(Vector3.yAxis) * bot.StrafeDir
 		if blocking then
 			bot.MoveDir = side * 0.4
+		elseif now < (bot.RestUntil or 0) then
+			bot.MoveDir = -dir * 0.6 + side * 0.5
 		elseif prefersRange and dist < 11 and e.Slots then
 			bot.MoveDir = (-dir * 0.7 + side * 0.7)
 		elseif dist > 5 then

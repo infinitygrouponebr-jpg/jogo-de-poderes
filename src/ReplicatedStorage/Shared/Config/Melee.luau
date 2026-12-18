@@ -27,12 +27,19 @@ Melee.ComboReset = 0.9        -- sem atacar por esse tempo, o combo volta ao gol
 Melee.EndLag = 0.55           -- pausa extra depois do 5º golpe (não dá para emendar infinito)
 Melee.HitstunFactor = 0.35    -- velocidade do alvo durante o hitstun
 Melee.AttackMoveFactor = 0.55 -- velocidade de quem ataca durante o golpe
-Melee.Tolerance = 0.06        -- folga de latência na cadência validada pelo servidor
+Melee.Tolerance = 0.12        -- folga de latência na cadência validada pelo servidor
+Melee.Buffer = 0.22           -- golpe pedido até este tempo ANTES de poder sair fica na fila e sai assim que der (cliente e servidor)
+Melee.HitLock = 0.4           -- quem leva um golpe leve (sem empurrão/atordoamento) não ataca nem levanta a guarda por este tempo: o combo é real
+Melee.AimAssist = 1.5         -- largura extra da hitbox (studs) e, se o alvo saiu da frente, usa a direção do clique
 
 Melee.Block = {
 	DamageFraction = 0.15, -- dano que passa pelo bloqueio (só golpes corpo a corpo; poderes não são bloqueados)
 	MoveFactor = 0.45,     -- velocidade enquanto bloqueia
-	FacingDot = 0.1,       -- só bloqueia golpes vindos da frente; pelas costas a guarda QUEBRA
+	FacingDot = 0.5,       -- só bloqueia golpes vindos da frente (cone de 120°); pelas costas/lado a guarda QUEBRA
+	PerfectWindow = 0.15,  -- defesa perfeita: o golpe chega até este tempo depois de levantar a guarda. Anula (até golpe que quebra guarda), atordoa quem bateu
+	PerfectStun = 0.6,     -- atordoamento de quem bateu na defesa perfeita
+	PerfectRefund = 10,    -- stamina devolvida na defesa perfeita
+	RaiseCooldown = 0.35,  -- depois de baixar a guarda, só dá para levantar de novo depois disto (sem spam de guarda)
 	GuardBreakStun = 0.9,  -- atordoamento quando a guarda quebra (golpe que quebra guarda, pelas costas ou sem stamina)
 }
 

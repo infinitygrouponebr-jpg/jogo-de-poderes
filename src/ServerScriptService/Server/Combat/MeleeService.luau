@@ -25,7 +25,7 @@ MeleeService.CombatGate = function(): boolean return true end
 local function state(e)
 	local m = e.Melee
 	if not m then
-		m = { Index = 0, LastAt = -math.huge, NextAt = 0, AttackUntil = 0, Blocking = false, DashReadyAt = 0 }
+		m = { Index = 0, LastAt = -math.huge, NextAt = 0, AttackUntil = 0, Blocking = false, DashReadyAt = 0, BlockAt = -math.huge, BlockReadyAt = 0, HitLockUntil = 0 }
 		e.Melee = m
 	end
 	return m
@@ -44,8 +44,10 @@ end
 function MeleeService.SetBlocking(e, on: boolean)
 	if not e or not e.Alive then return end
 	local m = state(e)
-	if on and not canAct(e) then on = false end
+	local now = Clock.Now()
+	if on and (not canAct(e) or now < m.HitLockUntil or now < m.BlockReadyAt) then on = false end
 	if m.Blocking == on then return end
+	if on then m.BlockAt = now else m.BlockReadyAt = now + Melee.Block.RaiseCooldown end
 	-- levantar a guarda custa stamina (bonecos de treino não pagam)
 	if on and (e.Player or e.IsBot) and not StaminaService.Spend(e, Balance.Stamina.BlockStart) then return end
 	m.Blocking = on
@@ -56,13 +58,23 @@ end
 
 -- Hitstun silencioso: lentidão curta sem o evento "Control" (que tocaria som/efeito a cada soco) e sem DR,
 -- para o combo de 5 golpes funcionar. Interrompe conjuração que pode ser interrompida.
-local function hitstun(t, duration: number)
+-- lock = golpe leve sem empurrão: a vítima também fica sem atacar e sem levantar a guarda por Melee.HitLock (combo garantido;
+-- quem bateu primeiro vence a troca). O atributo HitLocked avisa o cliente (para não tocar animação que o servidor vai recusar).
+local function hitstun(t, duration: number, lock: boolean?)
 	local now = Clock.Now()
 	local cur = t.Status.Slow
 	t.Status.Slow = { Until = math.max(cur and cur.Until or 0, now + duration), Factor = math.min(cur and cur.Factor or 1, Melee.HitstunFactor) }
 	StatusService.Refresh(t)
 	task.delay(duration + 0.05, StatusService.Refresh, t)
 	StatusService.Interrupt(t)
+	if lock then
+		local m = state(t)
+		m.HitLockUntil = now + Melee.HitLock
+		t.Model:SetAttribute("HitLocked", true)
+		task.delay(Melee.HitLock + 0.02, function()
+			if t.Melee and Clock.Now() >= t.Melee.HitLockUntil then t.Model:SetAttribute("HitLocked", nil) end
+		end)
+	end
 end
 
 -- O alvo está bloqueando E virado para quem bate?
@@ -75,76 +87,103 @@ local function blocks(target, attacker): boolean
 	return tm ~= nil and tm.Blocking and facingBlock(target, attacker)
 end
 -- Resultado do golpe contra quem está na guarda:
---   "none"  = não está bloqueando;  "block" = defendeu (pela frente, pagou a stamina do golpe);
---   "break" = guarda quebrada (golpe pelas COSTAS, golpe que quebra guarda, ou sem stamina para segurar o golpe)
+--   "none"    = não está bloqueando;  "block" = defendeu (pela frente, pagou a stamina do golpe);
+--   "perfect" = defesa perfeita (guarda levantada há menos de PerfectWindow, de frente): anula o golpe, mesmo os que quebram guarda
+--   "break"   = guarda quebrada (golpe pelas COSTAS/LADO, golpe que quebra guarda, ou sem stamina para segurar o golpe)
 local function guardResult(t, e, hit): string
 	local tm = t.Melee
 	if not tm or not tm.Blocking then return "none" end
-	if hit.GuardBreak or not facingBlock(t, e) then return "break" end
-	if t.Player and not StaminaService.Spend(t, Balance.Stamina.BlockHit) then return "break" end
+	if not facingBlock(t, e) then return "break" end
+	if Clock.Now() - (tm.BlockAt or -math.huge) <= Melee.Block.PerfectWindow then return "perfect" end
+	if hit.GuardBreak then return "break" end
+	if (t.Player or t.IsBot) and not StaminaService.Spend(t, Balance.Stamina.BlockHit) then return "break" end
 	return "block"
 end
 
--- hit = entrada de Melee.Hits ou Melee.Heavies; last = último acerto do golpe (só ele empurra).
-local function resolveHit(e, hit, index: number, heavy: boolean, last: boolean)
+-- Inimigos dentro da hitbox do golpe, na direção `dir`.
+local function enemiesIn(e, hit, dir: Vector3, params: OverlapParams): { any }
+	local root = e.Root
+	local center = CFrame.lookAt(root.Position, root.Position + dir) * CFrame.new(0, 0, -(hit.Range / 2 + 0.5))
+	local out, seen = {}, {}
+	for _, part in Workspace:GetPartBoundsInBox(center, Vector3.new(hit.Width + Melee.AimAssist, 6, hit.Range), params) do
+		local t = EntityService.GetFromInstance(part)
+		if t and not seen[t] and t ~= e and t.Alive and not EntityService.AreAllies(e, t) then
+			seen[t] = true
+			table.insert(out, t)
+		end
+	end
+	return out
+end
+
+-- hit = entrada de Melee.Hits ou Melee.Heavies; last = último acerto do golpe (só ele empurra); look0 = direção no clique.
+local function resolveHit(e, hit, index: number, heavy: boolean, last: boolean, look0: Vector3?)
 	if not e.Alive or not StatusService.CanCast(e) then return end
+	if e.Melee and Clock.Now() < e.Melee.HitLockUntil then return end -- levou golpe durante o seu: o seu é cancelado
 	local root = e.Root
 	local look = flat(root.CFrame.LookVector)
+	if look == Vector3.zero then look = look0 or Vector3.zero end
 	if look == Vector3.zero then return end
-	local center = CFrame.lookAt(root.Position, root.Position + look) * CFrame.new(0, 0, -(hit.Range / 2 + 0.5))
 
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { e.Model }
-	local parts = Workspace:GetPartBoundsInBox(center, Vector3.new(hit.Width, 6, hit.Range), params)
+	local list = enemiesIn(e, hit, look, params)
+	-- ninguém na frente de agora: tenta a direção em que o golpe foi pedido (o alvo não escapa só por você girar um pouco)
+	if #list == 0 and look0 and look0 ~= Vector3.zero and look0:Dot(look) < 0.99 then
+		list = enemiesIn(e, hit, look0, params)
+		if #list > 0 then look = look0 end
+	end
 
-	local seen = {}
 	local pressed = false
 	local nHit, nBlocked, nBroke = 0, 0, 0
-	for _, part in parts do
-		local t = EntityService.GetFromInstance(part)
-		if t and not seen[t] and t ~= e and t.Alive and not EntityService.AreAllies(e, t) then
-			seen[t] = true
-			local pos = t.Root.Position
-			local knock = last and hit.Knockback or nil
-			local guard = guardResult(t, e, hit)
-			if guard == "block" then
-				nBlocked += 1
-				CombatService.ApplyDamage(t, hit.Damage * Melee.Block.DamageFraction, { Source = e, Tag = "Blocked" })
-				MotionService.Move(t, look * 8, 0.1) -- pequeno recuo de quem defendeu
-				if not pressed then
-					-- quem ataca acompanha o recuo (pressão): mantém a distância e o combo no alcance
-					pressed = true
-					MotionService.Move(e, look * 8, 0.1)
-				end
-				Feedback.Broadcast("MeleeHit", { Model = t.Model, Position = pos, Index = index, Heavy = heavy or nil, Blocked = true })
-			else
-				local broke = guard == "break"
-				nHit += 1
-				if broke then nBroke += 1 end
-				if broke then
-					MeleeService.SetBlocking(t, false)
-					StatusService.ApplyControl(t, "Stun", Melee.Block.GuardBreakStun)
-				end
-				CombatService.ApplyDamage(t, hit.Damage, { Source = e, Tag = heavy and "Heavy" or "Light" })
-				ElectricFistService.OnHit(e, t, (heavy or index >= #Melee.Hits) and true or false) -- forte: golpe pesado ou 5º golpe
-				if t.Alive then
-					if hit.Stun then
-						StatusService.ApplyControl(t, "Stun", hit.Stun)
-					elseif not broke then
-						hitstun(t, hit.Hitstun or 0.45)
-					end
-					if knock then
-						MotionService.Move(t, look * knock + Vector3.new(0, 18, 0), 0.22)
-					end
-				end
-				Feedback.Broadcast("MeleeHit", {
-					Model = t.Model, Position = pos, Index = index, Heavy = heavy or nil,
-					Final = (knock ~= nil or heavy) or nil, -- impacto forte (VFX/som)
-					Knock = knock ~= nil or nil,              -- arremessado (reação de knockback)
-					GuardBreak = broke or nil,
-				})
+	for _, t in list do
+		local pos = t.Root.Position
+		local knock = last and hit.Knockback or nil
+		local guard = guardResult(t, e, hit)
+		if guard == "perfect" then
+			nBlocked += 1
+			t.Model:SetAttribute("PerfectBlockAt", Clock.Now())
+			StatusService.ApplyControl(e, "Stun", Melee.Block.PerfectStun)
+			local em = state(e)
+			em.Index, em.NextAt = 0, math.max(em.NextAt, Clock.Now() + Melee.Block.PerfectStun)
+			StaminaService.Give(t, Melee.Block.PerfectRefund)
+			Feedback.Broadcast("MeleeHit", { Model = t.Model, Position = pos, Index = index, Heavy = heavy or nil, Blocked = true, Perfect = true })
+		elseif guard == "block" then
+			nBlocked += 1
+			CombatService.ApplyDamage(t, hit.Damage * Melee.Block.DamageFraction, { Source = e, Tag = "Blocked" })
+			MotionService.Move(t, look * 8, 0.1) -- pequeno recuo de quem defendeu
+			if not pressed then
+				-- quem ataca acompanha o recuo (pressão): mantém a distância e o combo no alcance
+				pressed = true
+				MotionService.Move(e, look * 8, 0.1)
 			end
+			Feedback.Broadcast("MeleeHit", { Model = t.Model, Position = pos, Index = index, Heavy = heavy or nil, Blocked = true })
+		else
+			local broke = guard == "break"
+			nHit += 1
+			if broke then nBroke += 1 end
+			if broke then
+				MeleeService.SetBlocking(t, false)
+				StatusService.ApplyControl(t, "Stun", Melee.Block.GuardBreakStun)
+			end
+			CombatService.ApplyDamage(t, hit.Damage, { Source = e, Tag = heavy and "Heavy" or "Light" })
+			ElectricFistService.OnHit(e, t, (heavy or index >= #Melee.Hits) and true or false) -- forte: golpe pesado ou 5º golpe
+			if t.Alive then
+				if hit.Stun then
+					StatusService.ApplyControl(t, "Stun", hit.Stun)
+				elseif not broke then
+					hitstun(t, hit.Hitstun or 0.45, knock == nil)
+				end
+				if knock then
+					MotionService.Move(t, look * knock + Vector3.new(0, 18, 0), 0.22)
+				end
+			end
+			Feedback.Broadcast("MeleeHit", {
+				Model = t.Model, Position = pos, Index = index, Heavy = heavy or nil,
+				Final = (knock ~= nil or heavy) or nil, -- impacto forte (VFX/som)
+				Knock = knock ~= nil or nil,              -- arremessado (reação de knockback)
+				GuardBreak = broke or nil,
+			})
 		end
 	end
 	MatchLog.SwingResolved(e, heavy, index, nHit, nBlocked, nBroke)
@@ -154,9 +193,23 @@ end
 function MeleeService.Attack(e, heavy: boolean?): boolean
 	if not canAct(e) or e.Casting or not MeleeService.CombatGate() then return false end
 	local m = state(e)
-	if m.Blocking then return false end
 	local now = Clock.Now()
-	if now < m.NextAt - Melee.Tolerance then return false end
+	if now < m.HitLockUntil then return false end
+	if now < m.NextAt - Melee.Tolerance then
+		-- cedo demais: dentro da janela de buffer, o golpe fica na fila e sai assim que a cadência deixar
+		local wait = m.NextAt - now
+		if wait <= Melee.Buffer and not m.Queued then
+			m.Queued = true
+			task.delay(wait + 0.01, function()
+				m.Queued = nil
+				if e.Alive then MeleeService.Attack(e, heavy) end
+			end)
+			return true
+		end
+		return false
+	end
+	if m.Blocking then MeleeService.SetBlocking(e, false) end -- atacar da guarda: a guarda cai e o golpe sai
+	local look0 = flat(e.Root.CFrame.LookVector)
 
 	local chained = now - m.LastAt <= Melee.ComboReset and m.Index < #Melee.Hits
 	local index, hit, times
@@ -181,7 +234,7 @@ function MeleeService.Attack(e, heavy: boolean?): boolean
 	MatchLog.Swing(e, heavy == true, index)
 	Feedback.Broadcast("MeleeSwing", { Model = e.Model, Index = index, Heavy = heavy or nil })
 	for i, t in times do
-		task.delay(t, resolveHit, e, hit, index, heavy == true, i == #times)
+		task.delay(t, resolveHit, e, hit, index, heavy == true, i == #times, look0)
 	end
 	return true
 end

@@ -55,6 +55,13 @@ function StaminaService.Drain(e, n: number): boolean
 	return e.Stamina > 0
 end
 
+-- devolve stamina (defesa perfeita)
+function StaminaService.Give(e, n: number)
+	init(e)
+	e.Stamina = math.min(cfg.Max, e.Stamina + n)
+	write(e)
+end
+
 function StaminaService.Refill(e)
 	init(e)
 	e.Stamina = cfg.Max

@@ -1,5 +1,5 @@
--- Entrada do combate corpo a corpo. PC: clique esquerdo = golpe leve (segurar = golpe pesado),
--- botão direito ou F (segurar) = bloquear. (C = esquiva do movimento LXSTRZG) Celular: GOLPE, PESADO, DEFESA (segurar) e DASH, móveis no editor de layout.
+-- Entrada do combate corpo a corpo. PC: clique esquerdo = golpe leve (sai NO CLIQUE), V = golpe pesado,
+-- botão direito ou F (segurar) = bloquear (atacar com a guarda levantada derruba a guarda e bate). (C = esquiva do movimento LXSTRZG) Celular: GOLPE, PESADO, DEFESA (segurar) e DASH, móveis no editor de layout.
 -- Combos: 5 leves seguidos, ou N leves + pesado (o pesado muda conforme N). Golpes do MMA Animation Pack (R6).
 -- O cliente toca a animação na hora (resposta imediata) e só PEDE ao servidor; dano/hitbox/combo são do servidor.
 local Players = game:GetService("Players")
@@ -25,6 +25,9 @@ local dashTrack: AnimationTrack? = nil
 local current: AnimationTrack? = nil
 local comboIndex, lastAttackAt, nextAttackAt, dashReadyAt = 0, -math.huge, 0, 0
 local variant = "A" -- alterna A/B a cada nova sequência
+local blockKeys = 0 -- F e botão direito podem ser segurados juntos
+local blockReadyAt = 0 -- depois de baixar a guarda, só levanta de novo depois de Melee.Block.RaiseCooldown (o servidor também confere)
+local queuedAttack = false -- golpe pedido um pouco cedo fica na fila (Melee.Buffer)
 
 local function humanoid(): Humanoid?
 	local c = player.Character
@@ -120,14 +123,32 @@ end
 
 local function canAct(): boolean
 	local hum = humanoid()
-	return hum ~= nil and hum.Health > 0 and hum.WalkSpeed > 0 -- WalkSpeed 0 = atordoado/enraizado pelo servidor
+	local char = player.Character
+	-- WalkSpeed 0 = atordoado/enraizado pelo servidor; HitLocked = acabou de levar um golpe (o servidor recusaria o ataque)
+	return hum ~= nil and hum.Health > 0 and hum.WalkSpeed > 0 and not (char and char:GetAttribute("HitLocked"))
 end
 
 -- Mesma regra do servidor (só para escolher a animação; o servidor decide o golpe de verdade).
 function CombatController.Attack(heavy: boolean?)
-	if not canAct() or CombatController.Blocking then return end
+	if not canAct() then return end
 	local now = os.clock()
-	if now < nextAttackAt then return end
+	if now < nextAttackAt then
+		-- cedo demais: dentro da janela de buffer o golpe fica na fila e sai assim que der (o servidor faz o mesmo)
+		if nextAttackAt - now <= Melee.Buffer and not queuedAttack then
+			queuedAttack = true
+			task.delay(nextAttackAt - now + 0.01, function()
+				queuedAttack = false
+				CombatController.Attack(heavy)
+			end)
+		end
+		return
+	end
+	if CombatController.Blocking then
+		-- atacar da guarda: ela cai (o servidor derruba junto com o golpe) e o golpe sai
+		CombatController.Blocking = false
+		if blockTrack then blockTrack:Stop(0.1) end
+		blockReadyAt = now + Melee.Block.RaiseCooldown
+	end
 	local chained = now - lastAttackAt <= Melee.ComboReset and comboIndex < #Melee.Hits
 	if not chained or comboIndex == 0 then
 		-- nova sequência: alterna as variações dos golpes leves
@@ -157,6 +178,14 @@ end
 function CombatController.SetBlocking(on: boolean)
 	if on and not canAct() then on = false end
 	if on == CombatController.Blocking then return end
+	if on and os.clock() < blockReadyAt then
+		-- guarda recém-baixada: se o botão continuar apertado, levanta quando liberar
+		task.delay(blockReadyAt - os.clock() + 0.02, function()
+			if blockKeys > 0 and not CombatController.Blocking then CombatController.SetBlocking(true) end
+		end)
+		return
+	end
+	if not on then blockReadyAt = os.clock() + Melee.Block.RaiseCooldown end
 	CombatController.Blocking = on
 	if blockTrack then
 		if on then
@@ -189,41 +218,27 @@ function CombatController.Dash()
 end
 
 -- PC -----------------------------------------------------------------------------------------------------------------------
--- clique esquerdo: solto antes de PC_HOLD = golpe leve; segurado até PC_HOLD = golpe pesado (sai sozinho)
-local PC_HOLD = 0.32
-local mouseHeld, mouseToken = false, 0
-local blockKeys = 0 -- F e botão direito podem ser segurados juntos
+-- clique esquerdo = golpe leve (sai no clique); V = golpe pesado
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or Settings.IsTouch then return end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then
-		mouseHeld = true
-		mouseToken += 1
-		local token = mouseToken
-		task.delay(PC_HOLD, function()
-			if mouseHeld and mouseToken == token then
-				mouseHeld = false
-				CombatController.Heavy()
-			end
-		end)
+		CombatController.Attack()
+	elseif Keybinds.Matches("Heavy", input) then
+		CombatController.Heavy()
 	elseif input.UserInputType == Enum.UserInputType.MouseButton2 or Keybinds.Matches("Block", input) then
 		blockKeys += 1
 		CombatController.SetBlocking(true)
 	end
 end)
 UserInputService.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 then
-		if mouseHeld then
-			mouseHeld = false
-			CombatController.Attack()
-		end
-	elseif input.UserInputType == Enum.UserInputType.MouseButton2 or input.UserInputType == Enum.UserInputType.Keyboard then
+	if input.UserInputType == Enum.UserInputType.MouseButton2 or input.UserInputType == Enum.UserInputType.Keyboard then
 		-- (a tecla pode ter sido trocada com a defesa segurada: soltar qualquer tecla que não seja a de defesa não conta)
 		if input.UserInputType == Enum.UserInputType.Keyboard and not Keybinds.Matches("Block", input) then return end
 		blockKeys = math.max(0, blockKeys - 1)
 		if blockKeys == 0 then CombatController.SetBlocking(false) end
 	end
 end)
-UserInputService.WindowFocusReleased:Connect(function() blockKeys = 0; mouseHeld = false; CombatController.SetBlocking(false) end)
+UserInputService.WindowFocusReleased:Connect(function() blockKeys = 0; CombatController.SetBlocking(false) end)
 
 player.CharacterAdded:Connect(onCharacter)
 if player.Character then task.spawn(onCharacter, player.Character) end

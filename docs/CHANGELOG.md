@@ -1,5 +1,24 @@
 # Histórico de mudanças
 
+## 2026-12-21 (combate corpo a corpo: consistência, defesa com leitura, bots justos; ícone da Corrente)
+- **Golpe do jogador:** o golpe leve sai NO CLIQUE (antes só ao soltar, por causa do segurar-para-pesado). O pesado agora é a tecla
+  **V** ("Golpe pesado", configurável); no celular continua segurar o GOLPE. Golpe pedido até 0,22 s antes de poder sair fica na fila
+  (cliente e servidor), e a tolerância de latência subiu de 0,06 s para 0,12 s: acabou o soco animado que o servidor recusava.
+  A hitbox ficou 1,5 stud mais larga e, se o alvo saiu da frente no instante do impacto, vale a direção do clique.
+- **Hitstun real:** quem leva um golpe leve (sem empurrão/atordoamento) fica 0,4 s sem atacar e sem levantar a guarda
+  (atributo `HitLocked`, o cliente nem toca a animação). O combo é garantido e quem bate primeiro vence a troca (o golpe em andamento de
+  quem foi atingido é cancelado). Finalizador e pesados continuam empurrando.
+- **Guarda:** cone de 120° (era ~170°); depois de baixar, só levanta de novo após 0,35 s; atacar com a guarda levantada derruba a guarda e
+  bate (sem soltar o botão). **Defesa perfeita:** golpe que chega até 0,15 s depois de levantar a guarda é anulado (até pesado/finalizador
+  que quebram guarda), atordoa quem bateu por 0,6 s e devolve 10 de stamina.
+- **Bots mais justos:** pagam a stamina de cada golpe defendido (antes só o jogador pagava: guarda infinita); só reagem ao que veem (não
+  "ouvem" golpe através de parede); a guarda reage só 0,25 s depois do início do golpe (não pega o 1º leve, pode aparar pesado) ou por
+  antecipação; a esquiva leva no mínimo 0,2 s; a mira usa a velocidade ESTIMADA do alvo (a cada 0,25 s) e não a real; depois do
+  finalizador ou de um pesado o bot recua e fica aberto por 0,6–1 s.
+- **Ícone da Corrente** (assets/power-icons/Chain.png, rbxassetid://117939509863283) ligado em `Icons.luau`.
+- Testado no Play (servidor): hitlock, buffer, defesa perfeita (leve e pesado), defesa normal (dano 15% e stamina), lado quebra a guarda,
+  pesado quebra, atacar da guarda, direção do clique; BotTests 19/19. Não testado: sensação real com ping, celular, animações/VFX.
+
 ## 2026-12-20 (7) (Corrente: balanço sem arrastar; orbes da Troca e da Corrente com arte própria)
 - **Corrente (balanço):** ao largar do chão o corpo é erguido e ganha impulso para cima (antes o atrito do chão o arrastava);
   nos primeiros 0,5 s há uma subida mínima, a gravidade pesa só 30% por 1,5 s (voo reto ao ponto, mesmo no nível do chão) e

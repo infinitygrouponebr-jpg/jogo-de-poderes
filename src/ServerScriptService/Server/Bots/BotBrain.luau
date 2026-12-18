@@ -128,8 +128,7 @@ local function scan(bot, now: number)
 			local d = (o.Root.Position - pos).Magnitude
 			local seen = d <= S.SightRange and canSee(bot, o, now)
 			-- ouvir: poderes sendo preparados por perto, golpes ao lado
-			local heard = d <= S.HearCastRange and (o.Casting ~= nil)
-				or (d <= S.CloseRange and o.Melee ~= nil and o.Melee.AttackUntil > now)
+			local heard = d <= S.HearCastRange and (o.Casting ~= nil) -- (só poder sendo preparado se ouve; golpe de perto só se vê)
 			if seen or heard then
 				local m = memory[o]
 				if not m or now - m.Time > S.MemorySeconds then
