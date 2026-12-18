@@ -126,10 +126,17 @@ Toggle.Name = "CrouchToggle"
 Toggle.Parent = script
 Toggle.Event:Connect(toggle)
 
--- poder Troca: com um alvo marcado, agachar = trocar você com ele. Pede a troca ao servidor e AGACHA de verdade: a troca só
--- acontece no fim do tempo de ativação (ActivationDelay do servidor, 1 s), com o personagem já abaixado; logo depois dela,
--- levanta sozinho (se foi a troca que agachou). Teclado e botão AGACHAR do celular (BindableEvent "SwapCrouch") passam aqui.
-local SWAP_STAND_AFTER = 1.15
+-- poder Troca: com um alvo marcado, agachar = trocar você com ele. Pede a troca ao servidor e AGACHA de verdade: a troca
+-- acontece no meio do agachar (SelfActivationDelay do servidor, 0,3 s); logo depois dela levanta sozinho (se foi a troca que
+-- agachou). Teclado e botão AGACHAR do celular (BindableEvent "SwapCrouch") passam aqui.
+local SWAP_STAND_AFTER = 0.65
+do
+	local okCfg, swapCfg = pcall(function()
+		return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Powers"):WaitForChild("Swap"))
+	end)
+	local d = okCfg and type(swapCfg) == "table" and swapCfg.Stats and swapCfg.Stats.SelfActivationDelay
+	if type(d) == "number" then SWAP_STAND_AFTER = d + 0.35 end
+end
 local function swapCrouch()
 	local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
 	local ev = remotes and remotes:FindFirstChild("SwapActivate")

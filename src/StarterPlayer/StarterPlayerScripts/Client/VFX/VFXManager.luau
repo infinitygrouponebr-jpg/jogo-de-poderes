@@ -358,6 +358,14 @@ function defaults.SwapMark(d) SwapVFX.Mark(d, folder) end
 function defaults.SwapMarkEnd(d) SwapVFX.MarkEnd(d) end
 function defaults.SwapDone(d) SwapVFX.Done(d, folder, Settings.EffectsQuality) end
 function defaults.SwapCharge(d) SwapVFX.Charge(d, folder, Settings.EffectsQuality) end
+function defaults.SwapFail(d) SwapVFX.Fail(d) end
+
+local ChainVFX = require(script.Parent.ChainVFX)
+function defaults.ChainFire(d) ChainVFX.Fire(d, folder, Settings.EffectsQuality) end
+function defaults.ChainAttach(d) ChainVFX.Attach(d, folder, Settings.EffectsQuality) end
+function defaults.ChainPull(d) ChainVFX.Pull(d, folder, Settings.EffectsQuality) end
+function defaults.ChainStun(d) ChainVFX.Stun(d, folder, Settings.EffectsQuality) end
+function defaults.ChainEnd(d) ChainVFX.End(d) end
 
 Remotes:WaitForChild("CombatFeedback").OnClientEvent:Connect(function(kind, data)
 	if type(kind) ~= "string" or type(data) ~= "table" then return end

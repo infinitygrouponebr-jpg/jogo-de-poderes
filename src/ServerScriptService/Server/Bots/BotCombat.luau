@@ -99,7 +99,7 @@ local function tryPowers(bot, target, dist: number, visible: boolean, now: numbe
 			local s = slot.Stats
 			local arch = def.Archetype
 			local use, speed = false, s.ProjectileSpeed
-			if arch == "Projectile" then
+			if arch == "Projectile" or arch == "Chain" then
 				use = visible and dist >= 7 and dist <= (s.Range or 60) * 0.95
 			elseif arch == "ElectricFist" then
 				use = dist <= 22 and not electricActive(e)

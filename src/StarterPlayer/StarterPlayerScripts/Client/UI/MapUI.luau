@@ -35,6 +35,7 @@ local POWER_COLORS = {
 	ElectricFist = Color3.fromRGB(110, 185, 255),
 	Singularity = Color3.fromRGB(184, 104, 255),
 	Swap = Color3.fromRGB(70, 255, 170), -- (verde-menta: o ciano do mapa é "você")
+	Chain = Color3.fromRGB(255, 80, 100),
 }
 local FALLBACK_COLOR = Color3.fromRGB(255, 255, 255)
 local CRATE_COLOR = Color3.fromRGB(255, 205, 90) -- caixas de suprimentos
@@ -410,7 +411,7 @@ local north = label(panel, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.n
 local legend = Instance.new("Frame")
 legend.Name = "Legend"
 legend.AnchorPoint = Vector2.new(0, 0)
-legend.Size = UDim2.fromOffset(176, 118)
+legend.Size = UDim2.fromOffset(176, 136)
 legend.BackgroundColor3 = Color3.fromRGB(10, 12, 22)
 legend.BackgroundTransparency = 0.25
 legend.BorderSizePixel = 0
@@ -419,7 +420,7 @@ legend.Visible = false
 legend.Parent = gui
 corner(legend, 0.08)
 do
-	local order = { "Fireball", "ElectricFist", "Singularity", "Swap" }
+	local order = { "Fireball", "ElectricFist", "Singularity", "Swap", "Chain" }
 	for i, id in order do
 		local name = id
 		local ok, def = pcall(function() return require(RS.Shared.Config.Powers[id]) end)

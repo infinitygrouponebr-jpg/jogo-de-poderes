@@ -6,6 +6,7 @@ local FireballVFX = require(script.Parent.FireballVFX)
 local ElectricDashVFX = require(script.Parent.ElectricDashVFX)
 local EnergyBarrierVFX = require(script.Parent.EnergyBarrierVFX)
 local SwapVFX = require(script.Parent.SwapVFX)
+local ChainVFX = require(script.Parent.ChainVFX)
 
 return {
 	-- Build/Impact: VFX em camadas (FireballVFX). Os demais poderes usam os efeitos temporários padrão.
@@ -20,5 +21,7 @@ return {
 	Singularity = { Color = C(150, 70, 255), Shape = "Ball", Scale = 1, Trail = false, ImpactSize = 8, CastSize = 6 },
 	Swap = { Color = C(32, 224, 208), Shape = "Ball", Scale = 1, Trail = false, ImpactSize = 6, CastSize = 5,
 		Build = SwapVFX.Build, Impact = SwapVFX.Impact },
+	Chain = { Color = C(255, 70, 90), Shape = "Ball", Scale = 1, Trail = false, ImpactSize = 7, CastSize = 5,
+		Build = ChainVFX.Build, Impact = ChainVFX.Impact },
 	Meteor = { Color = C(255, 80, 40), Shape = "Ball", Scale = 1, Trail = false, ImpactSize = 14, CastSize = 8 },
 }

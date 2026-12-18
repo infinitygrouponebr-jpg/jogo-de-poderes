@@ -14,6 +14,7 @@ return {
 		ElectricFist = { Name = "Corpo a corpo", Text = "Fortalece os seus golpes e a sua esquiva por um tempo." },
 		Singularity = { Name = "Zona de gravidade", Text = "Abre uma zona que puxa tudo para o centro e depois explode." },
 		Swap = { Name = "Troca de lugar", Text = "Lança um disparo que marca o que acertar. Acerte outro alvo para os dois trocarem de lugar, ou agache para você trocar com o marcado." },
+		Chain = { Name = "Corrente", Text = "Lança uma corrente. Em uma superfície ou objeto, você se pendura e balança (um ponto alto leva você até ele; solte com o botão do poder ou pulando). Em um inimigo, ele é puxado até você e fica atordoado por um instante." },
 		AreaBurst = { Name = "Explosão em área", Text = "Atinge todos dentro de um círculo." },
 		Blink = { Name = "Salto curto", Text = "Leva você instantaneamente para a frente." },
 		Dash = { Name = "Investida", Text = "Lança você para a frente em linha reta." },

@@ -1,7 +1,11 @@
 -- Troca (Config/Powers/Swap). O poder LANÇA um disparo de marca (ProjectileService com OnHit, sem dano).
 --   1º acerto  -> marca o alvo (jogador/bot ou objeto solto) por MarkDuration s.
 --   2º acerto em OUTRO alvo -> ativação: ActivationDelay s depois os dois marcados trocam de lugar.
---   Agachar com 1 marca (remote SwapActivate / Swap.Activate) -> ativação: ActivationDelay s depois VOCÊ troca com o marcado.
+--   Agachar com 1 marca (remote SwapActivate / Swap.Activate) -> ativação: SelfActivationDelay s depois VOCÊ troca com o marcado
+--   (sem limite de distância enquanto a marca durar). Se não der, o dono recebe SwapFail { Reason } (aviso na tela).
+-- Posições: cada um vai para a BASE do outro. Base de objeto = fundo da caixa do objeto no mundo (peça tombada também); quem vai para o
+-- lugar de um objeto pisa no chão que estiver embaixo dele (raio que ignora o próprio objeto e o entulho que não colide com corpos).
+-- Sem chão embaixo do destino de uma entidade (vazio) -> a troca é cancelada.
 -- Tudo no servidor; os clientes só desenham (SwapMark / SwapMarkEnd / SwapCharge / SwapDone). Estado na entidade (e.SwapState) e,
 -- para a interface do dono, no atributo SwapMarks (1 = tem um alvo marcado) do modelo dele.
 local Workspace = game:GetService("Workspace")
@@ -93,15 +97,62 @@ local function teleport(e, pos: Vector3)
 	e.Root.AssemblyLinearVelocity = Vector3.zero
 end
 
--- base (pés) de cada alvo; cada um vai para a base do outro: entidades pelo quadril, objetos apoiados no chão
+-- meia altura da caixa da peça no mundo (vale para peça tombada: o Size.Y local não é a altura dela)
+local function halfHeight(p: BasePart): number
+	local cf, sz = p.CFrame, p.Size
+	return 0.5 * (math.abs(cf.XVector.Y) * sz.X + math.abs(cf.YVector.Y) * sz.Y + math.abs(cf.ZVector.Y) * sz.Z)
+end
+
+local VOID_CHECK = 600 -- studs: sem chão até aqui embaixo = vazio
+local FLOOR_BELOW_OBJECT = 14 -- até onde procura o chão embaixo de um objeto que está no alto (entulho caindo, peça pendurada)
+
+-- chão embaixo de `from` (o que um corpo pisaria: respeita o grupo de colisão dos personagens), ignorando `ignore`
+local function floorBelow(from: Vector3, depth: number, ignore: { Instance }): RaycastResult?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	params.IgnoreWater = false
+	params.RespectCanCollide = true
+	params.CollisionGroup = MapInteraction.CharacterGroup()
+	for _ = 1, 6 do
+		local r = Workspace:Raycast(from, Vector3.new(0, -depth, 0), params)
+		if not r then return nil end
+		local m = r.Instance:FindFirstAncestorOfClass("Model")
+		if m and m:FindFirstChildOfClass("Humanoid") then
+			table.insert(ignore, m) -- corpo de alguém: atravessa
+			params.FilterDescendantsInstances = ignore
+		else
+			return r
+		end
+	end
+	return nil
+end
+
+-- base (pés) de cada alvo: entidades pelo quadril, objetos pelo fundo da caixa
 local function feetOf(t): Vector3
 	if t.Kind == "Entity" then
 		local e = t.Entity
 		local hip = (e.Humanoid and e.Humanoid.HipHeight or 2) + e.Root.Size.Y * 0.5
 		return e.Root.Position - Vector3.new(0, hip, 0)
 	end
-	return t.Part.Position - Vector3.new(0, t.Part.Size.Y * 0.5, 0)
+	return t.Part.Position - Vector3.new(0, halfHeight(t.Part), 0)
 end
+
+-- onde a entidade fica quando vai para o lugar de `other`: no lugar de um objeto, pisa no chão embaixo dele (se o objeto estiver no
+-- alto, até FLOOR_BELOW_OBJECT abaixo do fundo dele; senão fica na altura do fundo, como estaria em cima de algo). nil = vazio.
+local function entityDestination(other, ignore: { Instance }): Vector3?
+	local base = feetOf(other)
+	if other.Kind == "Object" then
+		local top = other.Part.Position + Vector3.new(0, halfHeight(other.Part) + 1, 0)
+		local depth = (top.Y - base.Y) + FLOOR_BELOW_OBJECT
+		local hit = floorBelow(top, depth, ignore)
+		if hit then return Vector3.new(base.X, hit.Position.Y, base.Z) end
+	end
+	-- não achou chão perto: confere que há algum chão lá embaixo (não manda ninguém para o vazio)
+	if not floorBelow(base + Vector3.new(0, 1, 0), VOID_CHECK, ignore) then return nil end
+	return base
+end
+
 local function placeAt(t, feet: Vector3)
 	if t.Kind == "Entity" then
 		local e = t.Entity
@@ -109,15 +160,32 @@ local function placeAt(t, feet: Vector3)
 		teleport(e, feet + Vector3.new(0, hip + 0.2, 0))
 	else
 		local p = t.Part
+		-- o servidor assume a física da peça (perto de um jogador ela é simulada pelo cliente dele e a posição nova "voltava")
+		if not p.Anchored then pcall(function() p:SetNetworkOwner(nil) end) end
 		p.AssemblyLinearVelocity = Vector3.zero
 		p.AssemblyAngularVelocity = Vector3.zero
-		p.CFrame = (p.CFrame - p.Position) + feet + Vector3.new(0, p.Size.Y * 0.5 + 0.05, 0)
+		p.CFrame = (p.CFrame - p.Position) + feet + Vector3.new(0, halfHeight(p) + 0.05, 0)
+		if MapInteraction.IsDisplaced(p) then
+			MapInteraction.Release(p, 0.1) -- entulho: religa a física para assentar no lugar novo (e congelar de novo)
+		elseif not p.Anchored then
+			task.delay(3, function()
+				if p.Parent and not p.Anchored then pcall(function() p:SetNetworkOwnershipAuto() end) end
+			end)
+		end
 	end
 end
 
--- executa a troca entre dois alvos (posições de agora)
-local function doSwap(caster, s, flags, a, b)
+local function notify(caster, reason: string)
+	if caster.Player then Feedback.To(caster.Player, "SwapFail", { Reason = reason }) end
+end
+
+-- executa a troca entre dois alvos (posições de agora). Devolve false se não deu (destino no vazio).
+local function doSwap(caster, s, flags, a, b): boolean
+	local ignore = { targetInstance(a), targetInstance(b) }
 	local fa, fb = feetOf(a), feetOf(b)
+	if a.Kind == "Entity" then fb = entityDestination(b, table.clone(ignore)) end
+	if b.Kind == "Entity" then fa = entityDestination(a, table.clone(ignore)) end
+	if not fa or not fb then return false end
 	local pa, pb = targetPos(a), targetPos(b)
 	placeAt(a, fb)
 	placeAt(b, fa)
@@ -131,22 +199,31 @@ local function doSwap(caster, s, flags, a, b)
 			end
 		end
 	end
+	return true
 end
 
--- começa a ativação: avisa os clientes, espera ActivationDelay e troca (se os dois ainda existirem)
-local function activate(caster, st, a, b, cooldown: number)
+-- começa a ativação: avisa os clientes, espera `delay` s e troca (se os dois ainda existirem)
+local function activate(caster, st, a, b, cooldown: number, delay: number)
 	local s = st.Stats
 	st.Pending = true
 	setMarksAttr(caster, nil)
 	setCooldown(caster, st.SlotIndex, st.Slot, cooldown)
-	Feedback.Broadcast("SwapCharge", { Caster = caster.Model, A = targetInstance(a), B = targetInstance(b), Delay = s.ActivationDelay, PowerId = POWER })
-	task.delay(s.ActivationDelay, function()
+	Feedback.Broadcast("SwapCharge", { Caster = caster.Model, A = targetInstance(a), B = targetInstance(b), Delay = delay, PowerId = POWER })
+	task.delay(delay, function()
 		if caster.SwapState ~= st then return end
 		caster.SwapState = nil
 		Feedback.Broadcast("SwapMarkEnd", { Caster = caster.Model, Reason = "Used" })
-		if not (caster.Alive and targetAlive(a) and targetAlive(b)) then return end
+		if not caster.Alive then return end
+		if not (targetAlive(a) and targetAlive(b)) then
+			notify(caster, "Lost")
+			setCooldown(caster, st.SlotIndex, st.Slot, s.MarkExpireCooldown) -- o alvo sumiu: recarga curta, não a da troca
+			return
+		end
 		if not powerService().CombatGate() then return end
-		doSwap(caster, s, st.Flags, a, b)
+		if not doSwap(caster, s, st.Flags, a, b) then
+			notify(caster, "Void")
+			setCooldown(caster, st.SlotIndex, st.Slot, s.MarkExpireCooldown) -- não aconteceu: recarga curta, não a da troca
+		end
 	end)
 end
 
@@ -179,7 +256,7 @@ local function onHit(caster, s, flags, slotIndex, slotRef, ent, inst)
 	end
 	if sameTarget(st.First, t) then return end -- acertou o mesmo de novo: nada muda
 	Feedback.Broadcast("SwapMark", { Caster = caster.Model, Target = targetInstance(t), Duration = s.ActivationDelay + 0.2, PowerId = POWER, Second = true })
-	activate(caster, st, st.First, t, s.PairCooldown)
+	activate(caster, st, st.First, t, s.PairCooldown, s.ActivationDelay)
 end
 
 local Swap = {}
@@ -207,26 +284,28 @@ end
 -- Agachar com uma marca: você troca com o marcado (depois do tempo de ativação). Retorna ok, motivo.
 function Swap.Activate(caster)
 	local st = caster.SwapState
-	if not st or st.Pending then return false, "NoMark" end
+	if not st then return false, "NoMark" end
+	if st.Pending then return false, "Busy" end
 	if not caster.Alive or caster.Dropping then return false, "Dead" end
 	if not StatusService.CanCast(caster) then return false, "Stunned" end
 	if not powerService().CombatGate() then return false, "CombatDisabled" end
 	local s = st.Stats
 	if Clock.Now() > st.Until or not targetAlive(st.First) then clear(caster, "Lost") return false, "Lost" end
-	if (targetPos(st.First) - caster.Root.Position).Magnitude > s.Range * s.SelfRangeMult then return false, "OutOfRange" end
 	local cd = if st.First.Kind == "Object" then s.SelfObjectCooldown else s.SelfPlayerCooldown
 	local lh = caster.SwapLastHit
 	if st.Flags and st.Flags.HitRefund and st.First.Kind == "Entity" and lh and lh.Target == st.First.Entity and Clock.Now() - lh.T <= s.HitRefundWindow then
 		cd *= 1 - s.HitRefundFraction
 	end
-	activate(caster, st, { Kind = "Entity", Entity = caster }, st.First, cd)
+	activate(caster, st, { Kind = "Entity", Entity = caster }, st.First, cd, s.SelfActivationDelay or s.ActivationDelay)
 	return true
 end
 
 Remotes.SwapActivate.OnServerEvent:Connect(function(player: Player)
 	if not RateLimiter.Check(player, "SwapActivate") then return end
 	local e = EntityService.GetFromPlayer(player)
-	if e then Swap.Activate(e) end
+	if not e then return end
+	local ok, why = Swap.Activate(e)
+	if not ok and why ~= "CombatDisabled" then notify(e, why) end
 end)
 
 -- morte / reset: a marca (e a troca pendente) some

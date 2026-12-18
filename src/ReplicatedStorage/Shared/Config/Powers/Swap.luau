@@ -1,6 +1,7 @@
 -- Troca: LANÇA um disparo de marca. O que ele acertar (jogador, bot ou objeto solto) fica marcado (visível para todos).
 --   * Um 2º disparo que acerte OUTRO alvo -> depois de ActivationDelay s os dois marcados trocam de lugar entre si.
---   * Com um alvo marcado, AGACHAR -> depois de ActivationDelay s VOCÊ troca de lugar com ele.
+--   * Com um alvo marcado, AGACHAR -> SelfActivationDelay s depois (no meio do agachar) VOCÊ troca de lugar com ele, de
+--     qualquer distância enquanto a marca durar.
 -- A troca usa a posição de cada um no FIM do tempo de ativação (os dois pontos brilham enquanto isso). Sem dano.
 -- Cada disparo gasta EnergyCost e tem recarga curta (Cooldown). Quando a troca é ativada, a recarga do poder vira a do tipo:
 -- você<->objeto SelfObjectCooldown, você<->jogador SelfPlayerCooldown, alvo<->alvo PairCooldown.
@@ -13,7 +14,7 @@ return {
 	Stats = {
 		Range = 55, ProjectileSpeed = 75, ProjectileRadius = 1.3,
 		Cooldown = 1, EnergyCost = 12, CastTime = 0.35, Interruptible = true,
-		MarkDuration = 6, ActivationDelay = 1, SelfRangeMult = 1.3,
+		MarkDuration = 6, ActivationDelay = 1, SelfActivationDelay = 0.3,
 		ObjectMinSize = 1.5, ObjectMaxSize = 30,
 		SelfObjectCooldown = 4, SelfPlayerCooldown = 10, PairCooldown = 14, MarkExpireCooldown = 2,
 		StaggerStun = 0.3, HitRefundWindow = 2, HitRefundFraction = 0.4,

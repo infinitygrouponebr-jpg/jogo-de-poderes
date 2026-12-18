@@ -59,6 +59,11 @@ function MapInteraction.RubbleCount(): number
 	return rubbleCount
 end
 
+-- grupo de colisão dos corpos (raios "onde um corpo pisaria" usam este grupo e ignoram o entulho que atravessa personagens)
+function MapInteraction.CharacterGroup(): string
+	return Config.CharacterGroup
+end
+
 function MapInteraction.IsDisplaced(p: BasePart): boolean
 	return displaced[p] ~= nil
 end

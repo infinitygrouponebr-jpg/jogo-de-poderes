@@ -1,5 +1,23 @@
 # Histórico de mudanças
 
+## 2026-12-20 (6) (novo poder: Corrente + correção da Troca)
+- **Corrente** (`Config/Powers/Chain`, `Behaviors/Chain`, Controle, Rara, 15 de energia): lança uma corrente (projétil de efeito, 70 studs).
+  **Superfície/objeto** → o dono fica pendurado e balança (pêndulo + guincho de 75 studs/s², a corda encurta 14 studs/s, direcional lateral;
+  um ponto alto leva o jogador até ele; solta com o botão do poder de novo, pulo, ao chegar, ao tocar o chão ou em 6 s). A física roda no cliente
+  (`Client/Controllers/ChainController`, LinearVelocity); o servidor decide ponto, tempo máximo, graça do anti-trapaça e recarga.
+  **Jogador/bot/entidade** → é puxado até o dono (85 studs/s, até 1,3 s) e leva stun de 0,5 s ao chegar (aliados são só puxados). Bots usam como projétil (puxam).
+  Recargas: errou 1 s; balanço 1,5 s (conta ao soltar); puxão 6 s (conta no acerto). Evolução: nível 2 −15% energia (escolhas: alcance +30%,
+  recargas menores, puxão com 8 de dano); nível 3 stun +40%. Remote novo `ChainRelease` (4/s). Mesma animação de arremesso da Bola de Fogo.
+- **VFX** (`VFX/ChainVFX`, estilo do pack): elos de metal de verdade (peças alternadas) numa curva da mão até a ponta, com ondulação ao ser lançada, folga que some ao
+  esticar, feixe de energia carmesim com camada preta por baixo, gancho de 3 garras com núcleo e luz; clarão na mão; vento atrás de quem balança; impacto
+  (anéis claro/escuro, vento preto, faíscas, fumaça); puxão com bolha de vidro (distorção sutil) e linhas de velocidade; stun com flash, anel e estrelas girando.
+  Versão Alta/Baixa. Ícone provisório (estrela): prompt em `assets/power-icons/Chain-prompt.md`.
+- **Troca (correção)**: agachar troca você em 0,3 s (no meio do agachar), sem limite de distância enquanto a marca durar; aviso na tela (`SwapFail`) quando falha;
+  altura certa de objetos tombados e destino pisando no chão embaixo do objeto; sem chão no destino = troca cancelada; objetos soltos passam para o servidor.
+- **Testes (Play, plataforma limpa):** puxão: boneco a 30 studs chegou a 2,6 studs do dono, eventos ChainFire/Pull/Stun/End, recarga ~6 s; balanço: subiu 26,8 studs
+  até 7,9 do ponto (primeira versão não saía do chão: sem guincho a gravidade ganhava). **Não visto:** o visual (capturas pretas), soltar por tecla/pulo de verdade,
+  celular (soltar = pulo; sem botão), bots balançando (só puxam), a Troca corrigida (não retestada: só carregou sem erro).
+
 ## 2026-12-20 (5) (escalada dos bots igual à do jogador; Troca: agachar de verdade, braço e VFX)
 - **Bots sobem telhados como o jogador** (`Bots/BotParkour`): pulo → chute na parede (Wall Jump Flip) → pulo duplo (Flip Spin) → escalada de borda
   (Ledge Vault), com as alturas do `MovementConfig` (7,2 + 6 + 7 + borda de 5,6) e os mesmos clipes publicados. Antes subiam a fachada reto como aranha (17 studs/s).

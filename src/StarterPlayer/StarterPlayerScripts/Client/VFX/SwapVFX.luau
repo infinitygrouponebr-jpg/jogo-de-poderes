@@ -343,6 +343,49 @@ function SwapVFX.Impact(position: Vector3, radius: number, folder: Instance, qua
 	return true
 end
 
+-- a troca pedida pelo jogador local não aconteceu: aviso curto no meio da tela
+local FAIL_TEXT = {
+	Lost = "Troca falhou: a marca acabou ou o alvo sumiu",
+	Stunned = "Troca falhou: você está atordoado",
+	Dead = "Troca falhou",
+	Busy = "Troca já em andamento",
+	NoMark = "Nada marcado para trocar",
+	Void = "Troca cancelada: sem chão no destino",
+}
+local failGui: ScreenGui? = nil
+function SwapVFX.Fail(d)
+	local text = FAIL_TEXT[d and d.Reason] or "Troca falhou"
+	local pg = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if not pg then return end
+	if failGui then failGui:Destroy() end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "SwapFail"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 20
+	local label = Instance.new("TextLabel")
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.fromScale(0.5, 0.68)
+	label.Size = UDim2.fromScale(0.6, 0.045)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(150, 255, 245)
+	label.TextStrokeTransparency = 0.3
+	label.Text = text
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize = 26
+	cap.Parent = label
+	label.Parent = gui
+	gui.Parent = pg
+	failGui = gui
+	task.delay(1.4, function()
+		if gui.Parent then
+			TweenService:Create(label, TweenInfo.new(0.3), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			Debris:AddItem(gui, 0.35)
+		end
+	end)
+end
+
 function SwapVFX.Done(d, folder: Instance, quality: string)
 	local from, to = d.From, d.To
 	if typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" then return end

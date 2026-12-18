@@ -204,6 +204,9 @@ end
 -- TROCA: estilo padrão em turquesa (a cor do ícone)
 STYLES.Swap = defaultStyle(Color3.fromRGB(32, 224, 208))
 
+-- CORRENTE: estilo padrão em carmesim (a cor da energia da corrente)
+STYLES.Chain = defaultStyle(Color3.fromRGB(255, 70, 90))
+
 -- Controlador ----------------------------------------------------------------------------------------------------
 local visualsFolder = Instance.new("Folder")
 visualsFolder.Name = "LootOrbVisuals" -- só existe neste cliente
