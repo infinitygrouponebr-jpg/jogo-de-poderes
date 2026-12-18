@@ -1,5 +1,14 @@
 # Histórico de mudanças
 
+## 2026-12-20 (7) (Corrente: balanço sem arrastar; orbes da Troca e da Corrente com arte própria)
+- **Corrente (balanço):** ao largar do chão o corpo é erguido e ganha impulso para cima (antes o atrito do chão o arrastava);
+  nos primeiros 0,5 s há uma subida mínima, a gravidade pesa só 30% por 1,5 s (voo reto ao ponto, mesmo no nível do chão) e
+  perto do ponto (22 studs) a trajetória se curva para ele (antes passava direto). Só solta no chão depois de ter saído dele.
+  Chegada a 7 studs do ponto.
+- **Orbes:** Troca = duas esferas (turquesa e violeta) que trocam de lado, casco pulsante, anéis encolhendo, sucção em
+  espiral e flash a cada troca. Corrente = argola de elos de aço girando com energia carmesim correndo pelos elos.
+- Testado no Play (lógica e posições); visuais não vistos (screenshot renderiza o 3D preto).
+
 ## 2026-12-20 (6) (novo poder: Corrente + correção da Troca)
 - **Corrente** (`Config/Powers/Chain`, `Behaviors/Chain`, Controle, Rara, 15 de energia): lança uma corrente (projétil de efeito, 70 studs).
   **Superfície/objeto** → o dono fica pendurado e balança (pêndulo + guincho de 75 studs/s², a corda encurta 14 studs/s, direcional lateral;

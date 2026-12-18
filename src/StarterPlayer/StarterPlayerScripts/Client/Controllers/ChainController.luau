@@ -12,7 +12,7 @@ local Keybinds = require(script.Parent.Parent.Keybinds)
 local StateController = require(script.Parent.StateController)
 
 local player = Players.LocalPlayer
-local ARRIVE = 4.5        -- studs do ponto: chegou
+local ARRIVE = 7          -- studs do ponto: chegou
 local MIN_ROPE = 4
 local DRAG = 0.12         -- perda de velocidade por segundo
 local YANK = 26           -- puxão inicial na direção do ponto
@@ -20,6 +20,15 @@ local HOP_ON_JUMP = 20    -- soltar pulando dá um impulso para cima
 local HOP_ON_ARRIVE = 24  -- chegar a um ponto alto sobe num pulo (para passar a borda de um telhado)
 local MIN_HOLD = 0.7      -- antes disto o toque no chão não solta (saindo do chão)
 local WINCH = 75          -- studs/s² de puxão na direção do ponto (dobra no começo)
+local LIFT = 2.6           -- ao sair do chão o corpo é erguido (senão o atrito do chão o arrasta)
+local LAUNCH_UP = 38       -- velocidade vertical mínima na largada
+local CLIMB_TIME = 0.5     -- por este tempo a subida não cai abaixo de CLIMB_UP (arco no ar antes de ir ao ponto)
+local CLIMB_UP = 20
+local ASSIST_TIME = 1.5    -- no começo a gravidade pesa menos: o voo vai reto ao ponto mesmo que ele esteja no nível do chão
+local ASSIST_GRAV = 0.3
+local HOMING_DIST = 22     -- perto do ponto a trajetória se curva para ele
+local HOMING_SPEED = 32
+local HOMING_RATE = 9
 
 local ChainController = {}
 ChainController.Active = false
@@ -70,6 +79,15 @@ local function begin(d: any)
 	}
 	local toward = (cur.P - root.Position)
 	cur.V = root.AssemblyLinearVelocity * 0.5 + (toward.Magnitude > 0.1 and toward.Unit or Vector3.yAxis) * YANK + Vector3.new(0, 6, 0)
+	-- saindo do chão: ergue o corpo e dá um impulso para cima, assim ele já parte no ar em arco (não se arrasta no piso)
+	cur.Air = hum.FloorMaterial == Enum.Material.Air
+	if not cur.Air then
+		local up = rayParams(char)
+		local hit = workspace:Raycast(root.Position, Vector3.new(0, LIFT + 3, 0), up)
+		local lift = hit and math.max(hit.Distance - 3.2, 0) or LIFT
+		root.CFrame += Vector3.new(0, lift, 0)
+		cur.V = Vector3.new(cur.V.X, math.max(cur.V.Y, LAUNCH_UP), cur.V.Z)
+	end
 	ChainController.Active = true
 	att = Instance.new("Attachment")
 	att.Name = "ChainAtt"
@@ -96,7 +114,8 @@ local function begin(d: any)
 		local pos = r.Position
 		local v: Vector3 = c.V
 		-- gravidade e direcional (no plano, pela câmera: W = para onde a câmera olha)
-		v += Vector3.new(0, -c.Grav * dt, 0)
+		local assist = (now - c.Start < ASSIST_TIME and (c.P - pos).Magnitude > 10) and ASSIST_GRAV or 1
+		v += Vector3.new(0, -c.Grav * assist * dt, 0)
 		local move = h.MoveDirection
 		if move.Magnitude > 0.05 then v += Vector3.new(move.X, 0, move.Z) * c.Steer * dt end
 		-- a corda acompanha o corpo e encurta (nunca fica frouxa): leva o jogador até o ponto
@@ -114,6 +133,14 @@ local function begin(d: any)
 			v -= n * math.min((dist - c.L) * 8, 40) -- e traz de volta para dentro do comprimento
 		end
 		v *= 1 - DRAG * dt
+		-- começo: mantém uma subida mínima (o arco) para não raspar o chão antes do guincho pegar força
+		local elapsed = now - c.Start
+		if elapsed < CLIMB_TIME and dist > 14 and v.Y < CLIMB_UP then v = Vector3.new(v.X, CLIMB_UP, v.Z) end
+		-- perto do ponto: a velocidade se curva para ele (não passa direto nem cai antes de chegar)
+		if dist < HOMING_DIST and now - c.Start < c.MaxTime then
+			local want = (-rel / math.max(dist, 0.1)) * math.min(v.Magnitude, math.max(dist * 3.5, HOMING_SPEED))
+			v = v:Lerp(want, math.min(dt * HOMING_RATE, 1))
+		end
 		if v.Magnitude > c.Max then v = v.Unit * c.Max end
 		-- parede à frente: tira a parte da velocidade contra ela (o LinearVelocity empurraria o corpo para dentro)
 		local ahead = v * dt + (v.Magnitude > 0.1 and v.Unit * 1.6 or Vector3.zero)
@@ -127,7 +154,8 @@ local function begin(d: any)
 		c.V = v
 		if lv then lv.VectorVelocity = v end
 		-- chão: encostou depois de um tempo, solta (senão arrastaria pelo chão)
-		if now - c.Start > MIN_HOLD and h.FloorMaterial ~= Enum.Material.Air and v.Y <= 1 then
+		if h.FloorMaterial == Enum.Material.Air then c.Air = true end
+		if c.Air and now - c.Start > (dist > 12 and ASSIST_TIME or MIN_HOLD) and h.FloorMaterial ~= Enum.Material.Air and v.Y <= 1 then
 			stop("Ground")
 		end
 	end)

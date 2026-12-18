@@ -201,11 +201,142 @@ local function defaultStyle(color: Color3)
 	end }
 end
 
--- TROCA: estilo padrão em turquesa (a cor do ícone)
-STYLES.Swap = defaultStyle(Color3.fromRGB(32, 224, 208))
+-- TROCA: duas esferas (turquesa e violeta-branca) giram em lados opostos de uma órbita inclinada e TROCAM de lado
+-- (a órbita vira a cada ciclo), com um casco de vidro que pulsa (distorção do espaço), anéis que encolhem para dentro,
+-- partículas em espiral sendo sugadas e um flash seco a cada troca. Camada escura nos anéis para contraste.
+local SWAP = Color3.fromRGB(32, 224, 208)
+local SWAP2 = Color3.fromRGB(190, 150, 255)
+STYLES.Swap = { Color = SWAP, Build = function(v, low)
+	v.attach(newPart(v.folder, Enum.PartType.Ball, 0.7, Color3.fromRGB(215, 255, 250), Enum.Material.Neon, 0.05), CFrame.new())
+	local shell = newPart(v.folder, Enum.PartType.Ball, 2.1, SWAP, Enum.Material.SmoothPlastic, 0.82)
+	shell.Material = Enum.Material.Glass -- depois de entrar no Workspace (o ZoneVisuals troca o vidro de quem entra antes)
+	shell.Reflectance = 0
+	v.attach(shell, CFrame.new())
+	local flat = Instance.new("Attachment")
+	flat.CFrame = CFrame.Angles(math.rad(62), 0, math.rad(-20))
+	flat.Parent = v.root
+	-- aros que encolhem para o centro (claro + escuro)
+	local ringBase = { Orientation = VP, EmissionDirection = Enum.NormalId.Top, Speed = NumberRange.new(0.01), Rotation = NumberRange.new(0, 360), LockedToPart = true }
+	v.emitter(flat, with(ringBase, { Texture = K.tex(8048608283), Color = K.rgb(32, 224, 208), LightEmission = 1, Brightness = 5,
+		Size = K.ns(0, 4.6, 1, 0.4), Transparency = K.window(0.2, 0.35), Lifetime = NumberRange.new(1.1), RotSpeed = NumberRange.new(-120, 120),
+		Rate = low and 1.2 or 2, ZOffset = 0.5 }))
+	v.emitter(flat, with(ringBase, { Texture = K.tex(8888098483), Color = K.rgb(0, 0, 0), LightEmission = 0, Brightness = 1,
+		Size = K.ns(0, 4.9, 1, 0.5), Transparency = K.window(0.2, 0.35, 0.2), Lifetime = NumberRange.new(1.1), RotSpeed = NumberRange.new(-120, 120),
+		Rate = low and 1.2 or 2, ZOffset = 0.45 }))
+	-- sucção em casca, nos dois tons
+	local suck = newPart(v.folder, Enum.PartType.Ball, 4.6, SWAP, Enum.Material.SmoothPlastic, 1)
+	v.attach(suck, CFrame.new())
+	for i, c in { { 32, 224, 208 }, { 190, 150, 255 } } do
+		local e = v.emitter(suck, { Texture = K.tex(9986395843), Color = K.rgb(c[1], c[2], c[3]), LightEmission = 0.4, Brightness = 7, Orientation = VPar,
+			Size = K.ns(0, 0.3, 1, 0.1), Squash = K.ns(0, 0.12, 1, 3), Transparency = K.window(0.2, 0.25), Lifetime = NumberRange.new(0.9),
+			Speed = NumberRange.new(2.6), Rate = low and 3 or 7, ZOffset = 0.6 })
+		e.Shape, e.ShapeStyle, e.ShapeInOut = Enum.ParticleEmitterShape.Sphere, Enum.ParticleEmitterShapeStyle.Surface, Enum.ParticleEmitterShapeInOut.Inward
+	end
+	local flash = v.emitter(v.att, { Texture = K.tex(4509687978), Color = K.rgb(230, 255, 252), LightEmission = 1, Brightness = 8,
+		Size = K.ns(0, 0.5, 0.25, 3.2, 1, 0.2), Transparency = K.ns(0, 0, 0.3, 0.2, 1, 1), Lifetime = NumberRange.new(0.35), Speed = NumberRange.new(0),
+		Rate = 0, LockedToPart = true, ZOffset = 2 })
+	halo(v, SWAP, 5)
+	local l = light(v, SWAP, 1.2, 11)
+	local orbit = {}
+	local colors = { Color3.fromRGB(60, 240, 225), SWAP2 }
+	for k = 1, 2 do
+		local p = newPart(v.folder, Enum.PartType.Ball, 0.36, colors[k], Enum.Material.Neon, 0)
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		a0.Position, a1.Position = Vector3.new(0, 0.18, 0), Vector3.new(0, -0.18, 0)
+		a0.Parent, a1.Parent = p, p
+		local tr = Instance.new("Trail")
+		tr.Attachment0, tr.Attachment1 = a0, a1
+		tr.Lifetime, tr.MinLength, tr.FaceCamera, tr.LightEmission, tr.LightInfluence = 0.6, 0.05, true, 1, 0
+		tr.Color = ColorSequence.new(colors[k])
+		tr.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+		tr.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) })
+		tr.Parent = p
+		orbit[k] = p
+	end
+	local CYCLE = 2.4
+	local lastCycle = 0
+	v.tick = function(t, cf)
+		local cycle = (t + v.phase) / CYCLE
+		-- as esferas vão e voltam pelo centro: a posição troca de lado a cada ciclo (seno), o raio encolhe ao cruzar
+		local s = math.sin(cycle * math.pi * 2)
+		local w = 0.55 + 0.45 * math.abs(s)
+		for k, p in orbit do
+			local side = (k == 1) and s or -s
+			local up = math.cos(cycle * math.pi * 2) * 0.35 * ((k == 1) and 1 or -1)
+			p.CFrame = CFrame.new(cf.Position) * CFrame.Angles(math.rad(62), v.phase, math.rad(-20)) * CFrame.new(side * 1.35 * w + side * 0.2, up, 0)
+		end
+		local pulse = 1 + 0.18 * math.sin(t * 5 + v.phase)
+		shell.Transparency = 0.8 + 0.08 * math.sin(t * 5 + v.phase)
+		shell.Size = Vector3.one * 2.1 * BODY_SCALE * pulse * (1 - 0.4 * v.drain)
+		if math.floor(cycle * 2) ~= lastCycle then -- cruzam o centro duas vezes por ciclo
+			lastCycle = math.floor(cycle * 2)
+			if v.awake then flash:Emit(1) end
+		end
+		l.Brightness = 1.0 + 0.5 * math.abs(s)
+	end
+end }
 
--- CORRENTE: estilo padrão em carmesim (a cor da energia da corrente)
-STYLES.Chain = defaultStyle(Color3.fromRGB(255, 70, 90))
+-- CORRENTE: uma argola de elos de aço escuro (alternados 90°) gira inclinada em volta de um núcleo carmesim, com energia
+-- correndo pelos elos (brilho que anda), faíscas vermelhas, fagulhas com rastro e um aro escuro de contraste. Os elos
+-- balançam como corrente solta.
+local CHAIN = Color3.fromRGB(255, 70, 90)
+STYLES.Chain = { Color = CHAIN, Build = function(v, low)
+	v.attach(newPart(v.folder, Enum.PartType.Ball, 0.85, Color3.fromRGB(255, 120, 130), Enum.Material.Neon, 0.05), CFrame.new())
+	v.attach(newPart(v.folder, Enum.PartType.Ball, 1.5, CHAIN, Enum.Material.Neon, 0.82), CFrame.new())
+	local flat = Instance.new("Attachment")
+	flat.CFrame = CFrame.Angles(math.rad(70), 0, math.rad(25))
+	flat.Parent = v.root
+	local ringBase = { Orientation = VP, EmissionDirection = Enum.NormalId.Top, Speed = NumberRange.new(0.01), Rotation = NumberRange.new(0, 360), LockedToPart = true }
+	v.emitter(flat, with(ringBase, { Texture = K.tex(8048608283), Color = K.rgb(255, 70, 90), LightEmission = 1, Brightness = 4,
+		Size = K.easeOut(3.2, 0.3, 0.2), Transparency = K.window(0.25, 0.3), Lifetime = NumberRange.new(1.2), Rate = low and 0.8 or 1.4, ZOffset = 0.5 }))
+	v.emitter(flat, with(ringBase, { Texture = K.tex(8888098483), Color = K.rgb(0, 0, 0), LightEmission = 0, Brightness = 1,
+		Size = K.easeOut(3.4, 0.3, 0.2), Transparency = K.window(0.25, 0.3, 0.2), Lifetime = NumberRange.new(1.2), Rate = low and 0.8 or 1.4, ZOffset = 0.45 }))
+	v.emitter(v.att, P.HotSpecks, { Color = K.rgb(255, 80, 95), Size = K.scaleSize(P.HotSpecks.Size, 0.55), Brightness = 70,
+		Speed = NumberRange.new(2, 5), Lifetime = NumberRange.new(0.7, 1.4), Drag = 2, Rate = low and 3 or 8 })
+	if not low then
+		v.emitter(v.att, with(grid(15041986621), { Color = K.rgb(255, 70, 90), LightEmission = 1, Brightness = 7, Size = K.pop(0.6, 2.2, 1, 0.3),
+			Transparency = K.window(0.15, 0.5), Lifetime = NumberRange.new(0.3), Speed = NumberRange.new(0), Rotation = NumberRange.new(-360, 360),
+			SpreadAngle = Vector2.new(360, 360), Rate = 1.6, ZOffset = 1 }))
+	end
+	halo(v, CHAIN, 4.8)
+	local l = light(v, CHAIN, 1.2, 11)
+	local N = low and 6 or 9
+	local links = {}
+	for k = 1, N do
+		local p = Instance.new("Part")
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+		p.Size = Vector3.new(0.34, 0.2, 0.62)
+		p.Color = Color3.fromRGB(58, 60, 72)
+		p.Material = Enum.Material.Metal
+		p.Parent = v.folder
+		local glint = Instance.new("Part")
+		glint.Anchored, glint.CanCollide, glint.CanQuery, glint.CanTouch, glint.CastShadow = true, false, false, false, false
+		glint.Size = Vector3.new(0.12, 0.12, 0.4)
+		glint.Color = CHAIN
+		glint.Material = Enum.Material.Neon
+		glint.Transparency = 1
+		glint.Parent = v.folder
+		links[k] = { part = p, glint = glint }
+	end
+	v.tick = function(t, cf)
+		local base = CFrame.new(cf.Position) * CFrame.Angles(math.rad(70), v.phase, math.rad(25))
+		local spin = t * 0.9
+		local head = (t * 1.6) % 1 -- onde a energia está correndo pela argola
+		for k, o in links do
+			local a = spin + (k - 1) / N * math.pi * 2
+			local r = 1.45 + 0.08 * math.sin(t * 3 + k)
+			local pos = Vector3.new(math.cos(a) * r, math.sin(t * 2 + k * 1.7) * 0.12, math.sin(a) * r)
+			local tangent = CFrame.lookAt(pos, pos + Vector3.new(-math.sin(a), 0, math.cos(a)))
+			local flip = (k % 2 == 0) and math.rad(90) or 0
+			local cfl = base * tangent * CFrame.Angles(0, 0, flip)
+			o.part.CFrame = cfl
+			o.glint.CFrame = cfl
+			local d = math.abs(((k - 1) / N - head + 0.5) % 1 - 0.5) -- distância circular até a cabeça da energia
+			o.glint.Transparency = math.clamp(d * 5, 0, 1)
+		end
+		l.Brightness = 1.0 + 0.4 * math.max(0, math.noise(t * 5, v.phase, 2))
+	end
+end }
 
 -- Controlador ----------------------------------------------------------------------------------------------------
 local visualsFolder = Instance.new("Folder")
