@@ -39,6 +39,7 @@ function StatusService.Refresh(e)
 		ws *= Balance.Movement.SprintMultiplier -- ligado pelo SprintService
 	end
 	if m and m.AttackUntil > Clock.Now() then ws *= Melee.AttackMoveFactor end
+	if e.Carry then ws *= e.Carry.Entry.Desc.MoveFactor end -- carregando um objeto (PropService): mais pesado, mais lento
 	local jump = Balance.Movement.JumpHeight
 	local slow = e.Status.Slow
 	if slow and slow.Until > Clock.Now() then

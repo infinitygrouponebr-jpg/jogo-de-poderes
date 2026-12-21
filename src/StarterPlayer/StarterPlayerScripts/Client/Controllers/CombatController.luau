@@ -13,6 +13,7 @@ local Remotes = RS:WaitForChild("Remotes")
 local MeleeRemote = Remotes:WaitForChild("Melee")
 local BlockRemote = Remotes:WaitForChild("Block")
 local DashRemote = Remotes:WaitForChild("BasicDash")
+local PropController = require(script.Parent.PropController)
 
 local player = Players.LocalPlayer
 local CombatController = { Blocking = false }
@@ -131,6 +132,7 @@ end
 -- Mesma regra do servidor (só para escolher a animação; o servidor decide o golpe de verdade).
 function CombatController.Attack(heavy: boolean?)
 	if not canAct() then return end
+	if PropController.IsCarrying() then PropController.Throw() return end -- com um objeto na mão, atacar = arremessar
 	local now = os.clock()
 	if now < nextAttackAt then
 		-- cedo demais: dentro da janela de buffer o golpe fica na fila e sai assim que der (o servidor faz o mesmo)
@@ -176,6 +178,7 @@ function CombatController.Heavy()
 end
 
 function CombatController.SetBlocking(on: boolean)
+	if on and PropController.IsCarrying() then PropController.Drop() return end -- defesa com objeto na mão = soltar
 	if on and not canAct() then on = false end
 	if on == CombatController.Blocking then return end
 	if on and os.clock() < blockReadyAt then

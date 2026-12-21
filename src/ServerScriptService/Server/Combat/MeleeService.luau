@@ -17,6 +17,7 @@ local ElectricFistService = require(script.Parent.ElectricFistService)
 local MotionService = require(script.Parent.MotionService)
 local StaminaService = require(script.Parent.StaminaService)
 local Balance = require(RS.Shared.Config.Balance)
+local PropService = require(script.Parent.Parent.Props.PropService)
 
 local MeleeService = {}
 -- Ligação com a partida (Main): fora do combate (lobby/queda) não há ataque.
@@ -45,6 +46,7 @@ function MeleeService.SetBlocking(e, on: boolean)
 	if not e or not e.Alive then return end
 	local m = state(e)
 	local now = Clock.Now()
+	if on and e.Carry then PropService.Drop(e) on = false end -- apertar DEFESA com um objeto na mão solta o objeto
 	if on and (not canAct(e) or now < m.HitLockUntil or now < m.BlockReadyAt) then on = false end
 	if m.Blocking == on then return end
 	if on then m.BlockAt = now else m.BlockReadyAt = now + Melee.Block.RaiseCooldown end
@@ -134,6 +136,9 @@ local function resolveHit(e, hit, index: number, heavy: boolean, last: boolean, 
 		if #list > 0 then look = look0 end
 	end
 
+	-- objetos do mapa na frente (cadeira, árvore...): o mais perto leva o golpe (pesado e finalizador valem 2)
+	PropService.OnSwing(e, hit, look, (heavy or index >= #Melee.Hits) and 2 or 1)
+
 	local pressed = false
 	local nHit, nBlocked, nBroke = 0, 0, 0
 	for _, t in list do
@@ -194,6 +199,7 @@ function MeleeService.Attack(e, heavy: boolean?): boolean
 	if not canAct(e) or e.Casting or not MeleeService.CombatGate() then return false end
 	local m = state(e)
 	local now = Clock.Now()
+	if e.Carry then return false end -- com um objeto na mão o ataque é arremessar (PropService)
 	if now < m.HitLockUntil then return false end
 	if now < m.NextAt - Melee.Tolerance then
 		-- cedo demais: dentro da janela de buffer, o golpe fica na fila e sai assim que a cadência deixar

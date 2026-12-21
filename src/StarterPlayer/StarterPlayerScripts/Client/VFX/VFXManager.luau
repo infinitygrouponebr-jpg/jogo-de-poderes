@@ -367,6 +367,13 @@ function defaults.ChainPull(d) ChainVFX.Pull(d, folder, Settings.EffectsQuality)
 function defaults.ChainStun(d) ChainVFX.Stun(d, folder, Settings.EffectsQuality) end
 function defaults.ChainEnd(d) ChainVFX.End(d) end
 
+local PropVFX = require(script.Parent.PropVFX)
+local CarryPose = require(script.Parent.CarryPose)
+function defaults.PropBreak(d) PropVFX.Break(d, folder, Settings.EffectsQuality) end
+function defaults.PropHit(d) PropVFX.Hit(d, folder, Settings.EffectsQuality) end
+function defaults.PropImpact(d) PropVFX.Impact(d, folder, Settings.EffectsQuality) end
+function defaults.PropThrow(d) CarryPose.Throw(d) end
+
 Remotes:WaitForChild("CombatFeedback").OnClientEvent:Connect(function(kind, data)
 	if type(kind) ~= "string" or type(data) ~= "table" then return end
 	local o = data.PowerId and overrides[data.PowerId]

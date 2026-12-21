@@ -1,5 +1,23 @@
 # Histórico de mudanças
 
+## 2026-12-21 (objetos do mapa: quebrar, pegar, arremessar, puxar com a Corrente)
+- **Quebrar:** golpes corpo a corpo quebram objetos leves da cidade (lista em `Config/Props.luau`: cadeira, banco, mesa, árvore, poste,
+  vaso, lixeira...). Quanto maior o objeto, mais golpes (`ceil(maior lado / 2,4)`, 1 a 8; pesado e finalizador valem 2). Ao quebrar, o
+  objeto fica solto (mesma física dos poderes destrutivos: `MapInteraction`, entulho, volta ao lugar no reset).
+- **Pegar:** objeto solto tem prompt "Pegar" (segurar a tecla de coletar por 0,45 s; funciona no PC e no celular). O servidor confere
+  vivo, alcance, estado do objeto e que ninguém o segura. Carregar deixa o jogador mais lento (0,6x–0,92x conforme o peso).
+- **Arremessar:** com o objeto na mão, GOLPE arremessa (câmera define a direção; o servidor limita direção e inclinação). Dano de 6 a 24
+  pelo tamanho, escala com a velocidade, uma vez por alvo, sem aliados; pesados empurram. Objeto arremessado também quebra outros objetos.
+  DEFESA com objeto na mão solta o objeto. Atordoar/morrer solta.
+- **Corrente:** acertar objeto solto (ou entulho pequeno) PUXA o objeto até o jogador (`PropService.Pull`).
+- **Animações:** pose de braços por IK (R6) com 4 estilos de segurar (uma mão, duas mãos, duas mãos baixo, acima da cabeça) e 4 de
+  arremesso (por cima, empurrão, por baixo, impulso) escolhidos pelo tamanho/forma do objeto; VFX de quebra, golpe e impacto.
+- Testado no Play (servidor): quebra por golpes reais (cadeira em 2 golpes efetivos, pinheiro em 5), pegar longe recusado, pegar perto,
+  segundo pegar recusado, lentidão, direção inválida recusada, arremesso causou dano (13 em alvo a 14 studs), volta a solto, Corrente puxa
+  (de 4+ studs até o dono), defesa solta o objeto, RestoreAll limpa soldas/prompts e devolve ao lugar. Cliente: pose dos braços muda e volta.
+  Não testado: visual das poses e dos VFX (captura de tela sai preta), prompt/tecla no celular, ping real, queda ao atordoar/morrer, bots
+  (bots quebram objetos ao bater mas não pegam).
+
 ## 2026-12-21 (combate corpo a corpo: consistência, defesa com leitura, bots justos; ícone da Corrente)
 - **Golpe do jogador:** o golpe leve sai NO CLIQUE (antes só ao soltar, por causa do segurar-para-pesado). O pesado agora é a tecla
   **V** ("Golpe pesado", configurável); no celular continua segurar o GOLPE. Golpe pedido até 0,22 s antes de poder sair fica na fila

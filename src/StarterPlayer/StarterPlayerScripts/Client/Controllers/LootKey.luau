@@ -16,6 +16,9 @@ local function apply(p: ProximityPrompt)
 end
 
 local function applyAll()
+	for _, d in game:GetService("CollectionService"):GetTagged("PropPrompt") do
+		if d:IsA("ProximityPrompt") then apply(d) end
+	end
 	if not root then return end
 	for _, d in root:GetDescendants() do
 		if d:IsA("ProximityPrompt") then apply(d) end
@@ -30,6 +33,13 @@ task.spawn(function()
 	folder.DescendantAdded:Connect(function(d)
 		if d:IsA("ProximityPrompt") then apply(d) end
 	end)
+end)
+
+-- ProximityPrompts dos objetos do mapa (PropService) também seguem a tecla de coletar
+local CollectionService = game:GetService("CollectionService")
+for _, d in CollectionService:GetTagged("PropPrompt") do if d:IsA("ProximityPrompt") then apply(d) end end
+CollectionService:GetInstanceAddedSignal("PropPrompt"):Connect(function(d)
+	if d:IsA("ProximityPrompt") then apply(d) end
 end)
 
 Keybinds.Changed:Connect(function(id)

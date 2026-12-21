@@ -89,6 +89,26 @@ local function placeAllowed(p: BasePart): boolean
 	return inRoot
 end
 
+-- o LUGAR da peça permite soltar? (sem olhar o tamanho; para quem solta modelos inteiros, como o PropService)
+function MapInteraction.PlaceAllowed(p: BasePart): boolean
+	return p:IsDescendantOf(Workspace) and placeAllowed(p)
+end
+
+-- refaz o tempo de efeito de uma peça já solta (Release só aumenta): `seconds` a partir de agora ela começa a assentar
+function MapInteraction.Retime(p: BasePart, seconds: number)
+	local rec = displaced[p]
+	if not rec or rec.State == "Frozen" then return end
+	rec.State = "Active"
+	rec.CalmT = 0
+	rec.ReleaseAt = os.clock() + seconds
+end
+
+-- quem precisa limpar algo antes de tudo voltar ao lugar (RestoreAll) registra aqui
+local restoreHooks: { () -> () } = {}
+function MapInteraction.OnRestore(fn: () -> ())
+	table.insert(restoreHooks, fn)
+end
+
 -- a peça pode ser solta por um poder?
 function MapInteraction.IsDisplaceable(p: Instance, maxSize: number?): boolean
 	if not p:IsA("BasePart") or p:IsA("Terrain") or not p:IsDescendantOf(Workspace) then return false end
@@ -285,6 +305,7 @@ end
 
 -- devolve todas as peças na hora (começo/fim de partida, limpeza)
 function MapInteraction.RestoreAll()
+	for _, fn in restoreHooks do pcall(fn) end
 	-- peças quebradas: apaga os blocos e mostra a original de novo
 	for orig, f in table.clone(fractured) do
 		for _, c in f.Chunks do

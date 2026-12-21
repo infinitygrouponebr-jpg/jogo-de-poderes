@@ -36,6 +36,8 @@ return {
 		FistDash = { 3, 1 },
 		SwapActivate = { 3, 1 },
 		ChainRelease = { 4, 1 },
+		PropThrow = { 3, 1 },
+		PropDrop = { 4, 1 },
 		FallDamage = { 3, 1 },
 		StaminaUse = { 8, 1 },
 	},

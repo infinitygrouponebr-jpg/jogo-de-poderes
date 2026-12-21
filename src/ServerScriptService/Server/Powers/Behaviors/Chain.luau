@@ -15,6 +15,7 @@ local Feedback = require(script.Parent.Parent.Parent.Core.Feedback)
 local Remotes = require(script.Parent.Parent.Parent.Core.Remotes)
 local RateLimiter = require(script.Parent.Parent.Parent.AntiExploit.RateLimiter)
 local MovementValidator = require(script.Parent.Parent.Parent.AntiExploit.MovementValidator)
+local PropService = require(script.Parent.Parent.Parent.Props.PropService)
 
 local POWER = "Chain"
 local PULL_STEP = 0.08
@@ -110,6 +111,19 @@ local function onHit(caster, s, flags, slotIndex, slotRef, ent, inst, pos)
 	local m = inst:FindFirstAncestorOfClass("Model")
 	if m and m:FindFirstChildOfClass("Humanoid") then return end -- corpo de alguém sem entidade: ignora
 	if (pos - caster.Root.Position).Magnitude > s.Range + 6 then return end
+	-- objeto solto (prop quebrado, entulho pequeno): a corrente o PUXA até o dono (recarga de objeto)
+	local target = PropService.PullTarget(inst)
+	if target then
+		local st = { Kind = "PullObject", Stats = s, SlotIndex = slotIndex, Slot = slotRef, Start = Clock.Now() }
+		caster.ChainState = st
+		setCooldown(caster, slotIndex, slotRef, s.ObjectCooldown)
+		if PropService.Pull(caster, target, s.PullSpeed, s.PullMaxTime, s.PullStopDistance + 1, function() finish(caster, st, "Pulled") end) then
+			Feedback.Broadcast("ChainPull", { Caster = caster.Model, Target = target, PowerId = POWER })
+		else
+			caster.ChainState = nil
+		end
+		return
+	end
 	startSwing(caster, s, slotIndex, slotRef, pos)
 end
 

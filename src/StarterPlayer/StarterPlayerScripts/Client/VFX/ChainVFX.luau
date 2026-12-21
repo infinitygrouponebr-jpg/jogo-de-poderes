@@ -24,7 +24,7 @@ local STARS = K.tex(4963436775)
 
 type Chain = {
 	Caster: Model, Folder: Folder, State: string, Start: number, Origin: Vector3, Dir: Vector3, Speed: number, Range: number,
-	Point: Vector3?, Target: Model?, Links: { Part }, Head: Part, HandPart: Part, TipPart: Part, Beam: Beam, BeamDark: Beam,
+	Point: Vector3?, Target: Instance?, Links: { Part }, Head: Part, HandPart: Part, TipPart: Part, Beam: Beam, BeamDark: Beam,
 	Wind: Attachment?, EndAt: number?, RetractFrom: Vector3?, Low: boolean, Quality: string,
 }
 local chains: { [Model]: Chain } = {}
@@ -37,6 +37,15 @@ local function handOf(model: Model): Vector3
 	if arm then return (arm.CFrame * CFrame.new(0, -1.1, 0)).Position end
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	return root and (root.Position + Vector3.new(0, 1, 0)) or Vector3.zero
+end
+
+-- parte "raiz" do alvo do puxão: corpo (HumanoidRootPart), objeto solto (modelo com PrimaryPart) ou pedaço avulso de entulho
+local function rootOf(t: Instance): BasePart?
+	local r = t:FindFirstChild("HumanoidRootPart")
+	if r then return r :: BasePart end
+	if t:IsA("Model") then return t.PrimaryPart end
+	if t:IsA("BasePart") then return t end
+	return nil
 end
 
 local function newPart(parent: Instance, size: Vector3, color: Color3, material: Enum.Material): Part
@@ -118,7 +127,7 @@ local function tipPosition(c: Chain, now: number): Vector3
 	elseif c.State == "Attached" and c.Point then
 		return c.Point
 	elseif c.State == "Pulling" and c.Target then
-		local root = c.Target:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local root = rootOf(c.Target)
 		if root then return root.Position + Vector3.new(0, 0.6, 0) end
 		return c.Point or c.Origin
 	end
@@ -288,7 +297,7 @@ function ChainVFX.Pull(d, folder: Instance, quality: string)
 	local c = typeof(d.Caster) == "Instance" and chains[d.Caster] or nil
 	if not c or typeof(d.Target) ~= "Instance" then return end
 	c.State, c.Target, c.Start = "Pulling", d.Target, os.clock()
-	local root = d.Target:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local root = rootOf(d.Target)
 	if not root then return end
 	local att = Instance.new("Attachment")
 	att.Parent = root
