@@ -6,10 +6,12 @@
 -- Técnica: motor.C0 = C0orig * (pose mesclada) * Transform^-1; assim a pose vale mesmo com as animações de andar mexendo no braço.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local RS = game:GetService("ReplicatedStorage")
+
+local Props = require(RS.Shared.Config.Props)
 
 local CarryPose = {}
 
-local ARM = 1.9        -- alcance do braço R6 (studs, do ombro à mão)
 local THROW_TAIL = 0.3 -- tempo depois da soltura (seguimento)
 
 type ArmState = { motor: Motor6D, c0: CFrame, c1: CFrame }
@@ -32,20 +34,10 @@ local function rotFromTo(a: Vector3, b: Vector3): CFrame
 	return CFrame.fromAxisAngle(axis.Unit, math.acos(dot))
 end
 
--- onde cada mão segura (espaço do tronco). nil = braço livre
+-- onde cada mão segura (espaço do tronco; mesmo cálculo que o servidor usa para POSICIONAR o objeto: as mãos tocam nele). nil = braço livre
 local function holdTargets(style: string, size: Vector3, off: Vector3): (Vector3?, Vector3?)
-	local wide = math.max(size.X, size.Z)
-	local hx = math.clamp(wide / 2, 0.8, 1.5)
-	local z = math.clamp(off.Z + wide / 2, -2.0, -0.7)
-	if style == "OneHand" then
-		return Vector3.new(1.3, off.Y - 0.1, z), nil
-	elseif style == "TwoHandsLow" then
-		local y = off.Y - size.Y / 2 + 0.3
-		return Vector3.new(hx, y, z), Vector3.new(-hx, y, z)
-	elseif style == "Overhead" then
-		return Vector3.new(1.0, 2.5, off.Z), Vector3.new(-1.0, 2.5, off.Z)
-	end
-	return Vector3.new(hx, off.Y, z), Vector3.new(-hx, off.Y, z) -- TwoHands
+	local f = Props.HoldFit(style, size)
+	return f.R, f.L
 end
 
 -- sequências do arremesso: { tempo relativo ao fim do preparo (s), alvo da mão direita, alvo da esquerda }
@@ -114,11 +106,36 @@ local function apply(arm: ArmState, target: Vector3?, w: number)
 		local v = target - shoulder
 		if v.Magnitude > 0.05 then
 			local u = arm.c0.Rotation:Inverse() * v.Unit
-			local down = arm.c1.Rotation:Inverse() * Vector3.new(0, -1, 0)
+			local down = arm.c1:PointToObjectSpace(Vector3.new(0, -1, 0)).Unit -- da junta até a PALMA (o ombro R6 fica no canto do braço)
 			want = x:Lerp(rotFromTo(down, u), w)
 		end
 	end
 	arm.motor.C0 = arm.c0 * want * x:Inverse()
+end
+
+-- onde a palma fica de verdade (o braço só gira: a palma está sempre a HandReach do ombro)
+local function palm(arm: ArmState, target: Vector3): Vector3
+	local s = arm.c0.Position
+	local v = target - s
+	return v.Magnitude > 0.05 and s + v.Unit * Props.HandReach or target
+end
+
+-- o objeto acompanha as mãos: move o C0 da solda "PropHold" só neste cliente (o servidor continua com a posição de segurar)
+local function follow(st, hr: Vector3?, hl: Vector3?, tr: Vector3?, tl: Vector3?)
+	local weld = st.weld
+	if not weld or not weld.Parent then
+		weld = nil
+		local torso = st.arms.R.motor.Part0
+		for _, j in torso and torso:GetJoints() or {} do
+			if j.Name == "PropHold" and j:IsA("Weld") then weld = j break end
+		end
+		st.weld, st.weldC0 = weld, weld and weld.C0
+	end
+	if not weld then return end
+	local sum, n = Vector3.zero, 0
+	if hr and tr then sum += palm(st.arms.R, tr) - palm(st.arms.R, hr) n += 1 end
+	if hl and tl then sum += palm(st.arms.L, tl) - palm(st.arms.L, hl) n += 1 end
+	if n > 0 then weld.C0 = CFrame.new(sum / n) * st.weldC0 end
 end
 
 local function step(dt: number)
@@ -152,6 +169,22 @@ local function step(dt: number)
 						local t = (now - th.start) - th.windup -- 0 = soltura
 						tr, tl = sample(keys, t, 1, hr), sample(keys, t, 2, hl)
 					end
+					-- segurando o botão de arremesso: o braço vai para trás até a pose de preparo (força cheia = tremor de esforço)
+					local chargeAt = char:GetAttribute("CarryChargeAt")
+					if chargeAt and not th then
+						local c = math.clamp((workspace:GetServerTimeNow() - (chargeAt :: number)) / Props.ChargeTime, 0, 1)
+						local keys = throwKeys(st.throwStyle or "Push", 0.3, hr, hl)
+						local cr, cl = sample(keys, 0, 1, hr), sample(keys, 0, 2, hl)
+						local k = smooth(c)
+						if tr and cr then tr = tr:Lerp(cr, k) end
+						if tl and cl then tl = tl:Lerp(cl, k) end
+						if c >= 1 then
+							local j = Vector3.new(math.sin(now * 55), math.cos(now * 47), 0) * 0.05
+							if tr then tr += j end
+							if tl then tl += j end
+						end
+					end
+					if style then follow(st, hr, hl, tr, tl) end
 					apply(st.arms.R, tr, st.w)
 					apply(st.arms.L, tl, st.w)
 					if st.w < 0.002 and not style and not th then

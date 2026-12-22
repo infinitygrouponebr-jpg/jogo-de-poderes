@@ -38,6 +38,7 @@ return {
 		ChainRelease = { 4, 1 },
 		PropThrow = { 3, 1 },
 		PropDrop = { 4, 1 },
+		PropCharge = { 4, 1 },
 		FallDamage = { 3, 1 },
 		StaminaUse = { 8, 1 },
 	},

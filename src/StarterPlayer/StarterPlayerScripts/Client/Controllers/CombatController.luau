@@ -132,7 +132,7 @@ end
 -- Mesma regra do servidor (só para escolher a animação; o servidor decide o golpe de verdade).
 function CombatController.Attack(heavy: boolean?)
 	if not canAct() then return end
-	if PropController.IsCarrying() then PropController.Throw() return end -- com um objeto na mão, atacar = arremessar
+	if PropController.IsCarrying() then return end -- com um objeto na mão o botão de golpe CARREGA o arremesso (PropController.Begin/Release)
 	local now = os.clock()
 	if now < nextAttackAt then
 		-- cedo demais: dentro da janela de buffer o golpe fica na fila e sai assim que der (o servidor faz o mesmo)
@@ -225,7 +225,7 @@ end
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or Settings.IsTouch then return end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then
-		CombatController.Attack()
+		if PropController.IsCarrying() then PropController.Begin() else CombatController.Attack() end
 	elseif Keybinds.Matches("Heavy", input) then
 		CombatController.Heavy()
 	elseif input.UserInputType == Enum.UserInputType.MouseButton2 or Keybinds.Matches("Block", input) then
@@ -234,6 +234,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 end)
 UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then PropController.Release() end
 	if input.UserInputType == Enum.UserInputType.MouseButton2 or input.UserInputType == Enum.UserInputType.Keyboard then
 		-- (a tecla pode ter sido trocada com a defesa segurada: soltar qualquer tecla que não seja a de defesa não conta)
 		if input.UserInputType == Enum.UserInputType.Keyboard and not Keybinds.Matches("Block", input) then return end
@@ -311,6 +312,7 @@ if Settings.IsTouch then
 		if input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
 		if holdInput then return end
 		holdInput, holdStart, heavyFired = input, os.clock(), false
+		if PropController.IsCarrying() then PropController.Begin() end
 		TouchStyle.Press(attack, true)
 		if not LayoutManager.Editing then AttackAim.Begin(input) end
 	end)
@@ -321,11 +323,11 @@ if Settings.IsTouch then
 			TouchStyle.Press(attack, false)
 			charge.Size = UDim2.fromScale(0, 0)
 			attackStroke.Color = TouchStyle.Colors.Attack
-			if not heavyFired then CombatController.Attack() end
+			if PropController.IsCharging() then PropController.Release() elseif not heavyFired then CombatController.Attack() end
 		end
 	end)
 	game:GetService("RunService").RenderStepped:Connect(function()
-		if not holdInput or heavyFired then return end
+		if not holdInput or heavyFired or PropController.IsCharging() then return end
 		if AttackAim.IsDragging() then
 			charge.Size = UDim2.fromScale(0, 0)
 			attackStroke.Color = TouchStyle.Colors.Attack

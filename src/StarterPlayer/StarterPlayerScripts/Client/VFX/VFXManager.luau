@@ -373,6 +373,8 @@ function defaults.PropBreak(d) PropVFX.Break(d, folder, Settings.EffectsQuality)
 function defaults.PropHit(d) PropVFX.Hit(d, folder, Settings.EffectsQuality) end
 function defaults.PropImpact(d) PropVFX.Impact(d, folder, Settings.EffectsQuality) end
 function defaults.PropThrow(d) CarryPose.Throw(d) end
+function defaults.PropFly(d) PropVFX.Fly(d, folder, Settings.EffectsQuality) end
+function defaults.PropShatter(d) PropVFX.Shatter(d, folder, Settings.EffectsQuality) end
 
 Remotes:WaitForChild("CombatFeedback").OnClientEvent:Connect(function(kind, data)
 	if type(kind) ~= "string" or type(data) ~= "table" then return end

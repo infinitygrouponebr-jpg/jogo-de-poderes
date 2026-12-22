@@ -20,6 +20,7 @@ local NAMES = {
 	"SwapActivate",   -- C→S (sem argumentos): agachar com um alvo marcado pela Troca = trocar você com ele
 	"ChainRelease",   -- C→S (sem argumentos): solta o balanço da Corrente
 	"PropThrow",      -- C→S (direção): arremessa o objeto que está na mão (o servidor confere posse, direção e cadência)
+	"PropCharge",     -- C→S (sem argumentos): começou a segurar o botão de arremesso (o servidor mede a força)
 	"PropDrop",       -- C→S (sem argumentos): solta o objeto da mão
 	"StaminaUse",     -- C→S (tipo: "Dodge" | "AirDash" | "DoubleJump"): o servidor cobra o custo dele
 	"StateSync",      -- S→C (inventário, energia)

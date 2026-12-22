@@ -122,7 +122,7 @@ local function createPrompt(en: Entry)
 	prompt.ActionText = "Pegar"
 	prompt.ObjectText = Props.Display[en.Model.Name] or en.Model.Name
 	prompt.HoldDuration = Props.PickupSeconds
-	prompt.MaxActivationDistance = Props.PickupRange
+	prompt.MaxActivationDistance = Props.PickupRange + math.max(en.Size.X, en.Size.Y, en.Size.Z) / 2 -- (o servidor confere a borda)
 	prompt.RequiresLineOfSight = false
 	prompt.KeyboardKeyCode = Enum.KeyCode.F
 	prompt.Exclusivity = Enum.ProximityPromptExclusivity.OnePerButton
@@ -201,26 +201,27 @@ function PropService.OnSwing(e, hit, look: Vector3, hits: number)
 end
 
 -- PEGAR / SOLTAR / ARREMESSAR -----------------------------------------------------------------------------------------------
-local function heldOffset(en: Entry): Vector3
-	local s = en.Size
-	local hold = en.Desc.Hold
-	local depth = math.max(s.X, s.Z) / 2
-	if hold == "OneHand" then return Vector3.new(1.4, 0.3, -1.2)
-	elseif hold == "TwoHandsLow" then return Vector3.new(0, -0.3 + s.Y / 2 - 0.6, -(1.2 + depth))
-	elseif hold == "Overhead" then
-		if s.Y > math.max(s.X, s.Z) * 1.4 then return Vector3.new(0, 2.7, -0.2) end -- comprido: deitado sobre o ombro/mãos
-		return Vector3.new(0, 2.4 + s.Y / 2, -0.4)
+-- o "cabo" do objeto (espaço da caixa): na cabeça = a peça mais baixa (tronco); em pé / uma mão = a peça mais alta (poste, caule)
+local function stemOf(en: Entry, bb: CFrame): Vector3
+	local best, score = Vector3.zero, -math.huge
+	for _, p in en.Parts do
+		local l = bb:ToObjectSpace(p.CFrame)
+		local tall = math.abs(l.UpVector.Y) * p.Size.Y + math.abs(l.RightVector.Y) * p.Size.X + math.abs(l.LookVector.Y) * p.Size.Z
+		local v = en.Desc.Hold == "Overhead" and -(l.Position.Y - tall / 2) or tall
+		if v > score then best, score = l.Position, v end
 	end
-	return Vector3.new(0, 0.2, -(1.1 + depth)) -- TwoHands: na frente do peito
+	return best
 end
 
-local function heldRotation(en: Entry, rootCf: CFrame): CFrame
-	-- Overhead (poste/árvore): deita o objeto para a frente em cima das mãos; os outros ficam como estavam, de frente para o jogador
-	local yaw = CFrame.fromEulerAnglesYXZ(0, select(2, rootCf:ToEulerAnglesYXZ()), 0)
-	if en.Desc.Hold == "Overhead" and en.Size.Y > math.max(en.Size.X, en.Size.Z) * 1.4 then
-		return yaw * CFrame.Angles(math.rad(-80), 0, 0)
+-- onde o centro da caixa do objeto fica, no espaço do tronco (em pé, de frente para quem segura; mesmo cálculo do cliente)
+local function heldCFrame(en: Entry, bb: CFrame): CFrame
+	local fit = Props.HoldFit(en.Desc.Hold, en.Size)
+	local pos = fit.Offset
+	if fit.Stem then
+		local s = stemOf(en, bb)
+		pos = Vector3.new(fit.Stem.X - s.X, pos.Y, fit.Stem.Z - s.Z)
 	end
-	return yaw
+	return CFrame.new(pos)
 end
 
 -- o servidor volta a mandar na física do objeto solto (depois de sair da solda com o corpo)
@@ -240,6 +241,7 @@ local function setCarryAttrs(e, en: Entry?, offset: Vector3?)
 		m:SetAttribute("CarryThrow", nil)
 		m:SetAttribute("CarrySize", nil)
 		m:SetAttribute("CarryOffset", nil)
+		m:SetAttribute("CarryChargeAt", nil)
 	end
 end
 
@@ -248,7 +250,10 @@ function PropService.Pickup(e, model: Model): boolean
 	local en = entries[model]
 	if not en or en.State ~= "Loose" or not en.Root.Parent then return false end
 	if os.clock() < (e.PropReadyAt or 0) then return false end
-	local dist = (en.Root.Position - e.Root.Position).Magnitude - math.max(en.Size.X, en.Size.Y, en.Size.Z) / 2
+	-- distância até a BORDA do objeto (uma árvore caída se pega por qualquer parte)
+	local bb, bs = en.Model:GetBoundingBox()
+	local l = bb:PointToObjectSpace(e.Root.Position)
+	local dist = Vector3.new(math.max(math.abs(l.X) - bs.X / 2, 0), math.max(math.abs(l.Y) - bs.Y / 2, 0), math.max(math.abs(l.Z) - bs.Z / 2, 0)).Magnitude
 	if dist > Props.PickupRange + 3 then return false end
 	-- tira da física do mapa: solta, mas SEM assentar enquanto estiver na mão
 	for _, p in en.Parts do
@@ -257,22 +262,24 @@ function PropService.Pickup(e, model: Model): boolean
 			MapInteraction.Retime(p, 1e9)
 		end
 	end
-	local offset = heldOffset(en)
-	local rootCf = e.Root.CFrame
-	local target = CFrame.new((rootCf * CFrame.new(offset)).Position) * heldRotation(en, rootCf)
+	local offset = heldCFrame(en, bb)
+	local body = (e.Model:FindFirstChild("Torso") or e.Root) :: BasePart
 	for _, p in en.Parts do
 		p.AssemblyLinearVelocity = Vector3.zero
 		p.AssemblyAngularVelocity = Vector3.zero
 	end
 	-- (as peças já estão soldadas entre si: mover a maior leva todas)
-	en.Model:PivotTo(target * en.Model:GetPivot():ToObjectSpace(en.Root.CFrame):Inverse())
+	local rootInBox = bb:ToObjectSpace(en.Root.CFrame)
+	en.Model:PivotTo(body.CFrame * offset * bb:ToObjectSpace(en.Model:GetPivot()))
 	for _, p in en.Parts do
 		p.CanCollide = false
 		p.Massless = true
 	end
-	local w = Instance.new("WeldConstraint")
+	-- Weld (e não WeldConstraint): cada cliente move o C0 para o objeto acompanhar as mãos na carga e no arremesso (CarryPose)
+	local w = Instance.new("Weld")
 	w.Name = "PropHold"
-	w.Part0, w.Part1 = e.Root, en.Root
+	w.C0 = offset * rootInBox
+	w.Part0, w.Part1 = body, en.Root
 	w.Parent = en.Root
 	table.insert(en.Welds, w)
 	en.State = "Held"
@@ -280,7 +287,7 @@ function PropService.Pickup(e, model: Model): boolean
 	en.Model:SetAttribute("PropState", "Held")
 	setPrompt(en, false)
 	e.Carry = { Entry = en, Since = os.clock(), Throwing = false }
-	setCarryAttrs(e, en, offset)
+	setCarryAttrs(e, en, offset.Position)
 	StatusService.Refresh(e)
 	return true
 end
@@ -312,28 +319,136 @@ function PropService.Drop(e)
 	setPrompt(en, true)
 end
 
--- voo do objeto arremessado: o servidor procura os acertos
-local function endFlight(en: Entry)
-	flights[en] = nil
-	if en.State ~= "Flying" then return end
-	makeLoose(en)
-	settle(en, 1.2)
+-- ARREMESSO / QUEBRA NO IMPACTO -----------------------------------------------------------------------------------------------
+-- cancela (quase toda) a gravidade durante o voo: o objeto vai para onde a câmera mirou; passado o alcance da carga, volta a cair
+local function antiGravity(en: Entry, on: boolean)
+	local old = en.Root:FindFirstChild("PropLift")
+	if not on then
+		if old then old:Destroy() end
+		local a = en.Root:FindFirstChild("PropLiftAtt")
+		if a then a:Destroy() end
+		return
+	end
+	if old then return end
+	local att = Instance.new("Attachment")
+	att.Name = "PropLiftAtt"
+	att.Parent = en.Root
+	local vf = Instance.new("VectorForce")
+	vf.Name = "PropLift"
+	vf.Attachment0 = att
+	vf.RelativeTo = Enum.ActuatorRelativeTo.World
+	vf.ApplyAtCenterOfMass = true
+	vf.Force = Vector3.new(0, en.Root.AssemblyMass * Workspace.Gravity * Props.Gravity, 0)
+	vf.Parent = en.Root
 end
 
-local function launch(e, en: Entry, dir: Vector3)
+-- some com o objeto (fica "Gone" até o reset): esconde tudo e guarda o que mudou para o RestoreAll
+local function hide(en: Entry)
+	local saved = {}
+	for _, d in en.Model:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(saved, { d, "Transparency", d.Transparency })
+			table.insert(saved, { d, "CanCollide", d.CanCollide })
+			d.Transparency = 1
+			d.CanCollide = false
+		elseif d:IsA("Decal") or d:IsA("Texture") then
+			table.insert(saved, { d, "Transparency", d.Transparency })
+			d.Transparency = 1
+		elseif d:IsA("Light") or d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Trail") then
+			table.insert(saved, { d, "Enabled", d.Enabled })
+			d.Enabled = false
+		end
+	end
+	en.Hidden = saved
+	for _, p in en.Parts do
+		if p.Parent then
+			p.AssemblyLinearVelocity = Vector3.zero
+			MapInteraction.Retime(p, 0.05) -- assenta e congela (sai da contagem de peças ativas)
+		end
+	end
+end
+
+local function restoreHidden(en: Entry)
+	if en.Root and en.Root.Parent then antiGravity(en, false) end
+	if en.Hidden then
+		for _, r in en.Hidden do pcall(function() r[1][r[2]] = r[3] end) end
+		en.Hidden = nil
+	end
+end
+
+-- cores/tamanhos das maiores peças (o cliente monta os cacos com isto: o objeto some antes do efeito)
+local function palette(en: Entry)
+	local parts = table.clone(en.Parts)
+	table.sort(parts, function(a, b) return a.Size.Magnitude > b.Size.Magnitude end)
+	local list = {}
+	for i = 1, math.min(#parts, 6) do
+		list[i] = { C = parts[i].Color, M = parts[i].Material.Name, S = parts[i].Size }
+	end
+	return list
+end
+
+-- o objeto arremessado se DESMONTA ao bater (alguém, chão, parede ou algo firme) e some até o reset
+local function shatter(en: Entry, pos: Vector3, normal: Vector3, why: string)
+	if en.State == "Gone" then return end
+	flights[en] = nil
+	antiGravity(en, false)
+	en.State = "Gone"
+	en.Holder = nil
+	en.Model:SetAttribute("PropState", "Gone")
+	setPrompt(en, false)
+	Feedback.Broadcast("PropShatter", {
+		Position = pos, Normal = normal, Size = en.Size, Class = en.Desc.Class, Why = why, Parts = palette(en),
+	})
+	hide(en)
+end
+
+-- primeira coisa FIRME do mapa entre dois pontos (ignora corpos, objetos da lista e entulho solto)
+local function solidBetween(from: Vector3, to: Vector3, ignore: { Instance }): RaycastResult?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.RespectCanCollide = true
+	local list = table.clone(ignore)
+	for _ = 1, 6 do
+		params.FilterDescendantsInstances = list
+		local r = Workspace:Raycast(from, to - from, params)
+		if not r then return nil end
+		local m = modelOf(r.Instance)
+		if not EntityService.GetFromInstance(r.Instance) and not MapInteraction.IsDisplaced(r.Instance) and not (m and entryOf(m)) then return r end
+		table.insert(list, r.Instance)
+	end
+	return nil
+end
+
+local function launch(e, en: Entry, dir: Vector3, charge: number)
 	local d = en.Desc
-	local origin = en.Root.Position
-	local v = dir * d.Speed + Vector3.new(0, d.Speed * 0.1, 0)
+	local speed = d.Speed * (Props.SpeedMin + (Props.SpeedMax - Props.SpeedMin) * charge)
+	local range = (Props.RangeMin + (Props.RangeMax - Props.RangeMin) * charge) * (Props.RangeFactor[d.Class] or 1)
 	en.State = "Flying"
 	en.Model:SetAttribute("PropState", "Flying")
+	-- objeto do outro lado de uma parede (jogador encostado nela): quebra ali mesmo, não atravessa
+	local wall = solidBetween(e.Root.Position, en.Root.Position, { e.Model, en.Model })
+	if wall then shatter(en, wall.Position, wall.Normal, "Solid") return end
 	own(en)
-	flights[en] = { Owner = e, Start = Clock.Now(), Hit = {}, Dir = dir }
 	for _, p in en.Parts do
-		MapInteraction.Retime(p, 6)
-		p.AssemblyLinearVelocity = v
+		MapInteraction.Retime(p, 8)
+		p.AssemblyLinearVelocity = dir * speed
 	end
-	en.Root.AssemblyAngularVelocity = Vector3.new(-dir.Z, 0, dir.X) * 4 -- gira um pouco
-	return origin
+	antiGravity(en, true)
+	en.Root.AssemblyAngularVelocity = Vector3.new(-dir.Z, 0, dir.X) * (2 + charge * 6) -- gira mais quando é forte
+	flights[en] = {
+		Owner = e, Start = Clock.Now(), Hit = {}, Dir = dir, Origin = en.Root.Position, MaxRange = range, Speed = speed,
+		Vel = dir * speed, Last = en.Root.Position,
+		DmgScale = Props.DamageMin + (Props.DamageMax - Props.DamageMin) * charge, Lift = true,
+	}
+	Feedback.Broadcast("PropFly", { Model = en.Model, Class = d.Class, Charge = charge, Duration = range / speed + 1.5 })
+end
+
+-- segurar o botão de golpe com um objeto na mão: o servidor começa a contar a força
+function PropService.Charge(e)
+	local c = e and e.Carry
+	if not c or c.Throwing or not e.Alive or not StatusService.CanCast(e) then return end
+	c.ChargeAt = os.clock()
+	e.Model:SetAttribute("CarryChargeAt", Workspace:GetServerTimeNow()) -- os outros clientes puxam o braço para trás
 end
 
 function PropService.Throw(e, dir: Vector3): boolean
@@ -342,26 +457,28 @@ function PropService.Throw(e, dir: Vector3): boolean
 	if os.clock() - c.Since < 0.25 then return false end
 	if typeof(dir) ~= "Vector3" or dir ~= dir or dir.Magnitude < 0.5 or dir.Magnitude > 1.5 then return false end
 	dir = dir.Unit
-	-- não arremessa para trás (o servidor confere contra a frente do corpo) e limita a inclinação
-	local look = e.Root.CFrame.LookVector
-	local flat = Vector3.new(dir.X, 0, dir.Z)
-	if flat.Magnitude < 0.2 then return false end
-	if flat.Unit:Dot(Vector3.new(look.X, 0, look.Z)) < -0.2 then dir = look end
+	-- (o cliente vira o corpo para o lado do arremesso; aqui só se limita a inclinação)
+	if Vector3.new(dir.X, 0, dir.Z).Magnitude < 0.2 then return false end
 	dir = Vector3.new(dir.X, math.clamp(dir.Y, -0.5, 0.75), dir.Z).Unit
+	-- força = tempo segurando medido AQUI (o cliente não manda número nenhum)
+	local charge = c.ChargeAt and math.clamp((os.clock() - c.ChargeAt) / Props.ChargeTime, 0, 1) or 0
+	c.ChargeAt = nil
+	e.Model:SetAttribute("CarryChargeAt", nil)
 	c.Throwing = true
 	local en = c.Entry
-	Feedback.Broadcast("PropThrow", { Model = e.Model, Style = en.Desc.Throw, Duration = en.Desc.Windup, Direction = dir })
+	Feedback.Broadcast("PropThrow", { Model = e.Model, Style = en.Desc.Throw, Duration = en.Desc.Windup, Direction = dir, Charge = charge })
 	task.delay(en.Desc.Windup, function()
 		if e.Carry ~= c or not e.Alive or not en.Root.Parent then return end
 		-- o corpo foi atordoado no preparo: solta no chão, sem arremesso
 		if not StatusService.CanCast(e) then PropService.Drop(e) return end
 		release(e)
-		launch(e, en, dir)
+		launch(e, en, dir, charge)
 	end)
 	return true
 end
 
-RunService.Heartbeat:Connect(function()
+-- voo: o servidor acha os acertos. Alvo, chão, parede ou objeto firme = o objeto se desmonta; objeto frágil no caminho quebra e ele segue.
+RunService.Heartbeat:Connect(function(dt: number)
 	if next(flights) == nil then return end
 	local now = Clock.Now()
 	for en, f in flights do
@@ -369,48 +486,83 @@ RunService.Heartbeat:Connect(function()
 		if not root.Parent or en.State ~= "Flying" then
 			flights[en] = nil
 		else
-			local speed = root.AssemblyLinearVelocity.Magnitude
 			local age = now - f.Start
-			if age > 4 or (age > 0.5 and speed < 9) then
-				endFlight(en)
-			elseif speed > 12 then
+			local pos = root.Position
+			local vel = root.AssemblyLinearVelocity
+			if f.Lift and (pos - f.Origin).Magnitude >= f.MaxRange then
+				f.Lift = false
+				antiGravity(en, false) -- acabou a força: começa a cair
+			end
+			local stop: string? = nil
+			local stopPos, stopNormal = pos, nil
+			-- bateu em algo firme? 1) o caminho deste quadro cruza o mapa; 2) a física mudou a velocidade de repente ou freou o objeto
+			local ray = solidBetween(f.Last, pos + vel * dt, { en.Model, f.Owner.Model })
+			if ray then
+				stop, stopPos, stopNormal = "Solid", ray.Position, ray.Normal
+			elseif f.Lift and age > 0.05 then
+				-- em voo a velocidade é previsível: qualquer desvio grande é uma batida (mesmo raspando)
+				local expected = f.Dir * f.Speed - Vector3.new(0, Workspace.Gravity * (1 - Props.Gravity) * age, 0)
+				if (vel - expected).Magnitude > math.max(12, f.Speed * 0.3) then stop = "Solid" end
+			elseif not f.Lift and (vel - f.Vel).Magnitude > 14 then
+				stop = "Solid"
+			end
+			f.Last, f.Vel = pos, vel
+			if age > 6 then
+				stop = "Timeout"
+			else
 				local owner = f.Owner
 				local cf, size = en.Model:GetBoundingBox()
 				local params = OverlapParams.new()
 				params.FilterType = Enum.RaycastFilterType.Exclude
 				params.FilterDescendantsInstances = { en.Model, owner.Model }
-				local scale = math.clamp(speed / en.Desc.Speed, 0.4, 1.2)
-				local hitSomething = false
+				local scale = f.DmgScale * math.clamp(vel.Magnitude / f.Speed, 0.5, 1.1)
 				for _, part in Workspace:GetPartBoundsInBox(cf, size * 0.9 + Vector3.new(0.6, 0.6, 0.6), params) do
 					local t = EntityService.GetFromInstance(part)
 					if t then
 						if t.Alive and not f.Hit[t] and t ~= owner and not EntityService.AreAllies(owner, t) then
 							f.Hit[t] = true
-							hitSomething = true
-							local dmg = en.Desc.Damage * scale
-							CombatService.ApplyDamage(t, dmg, { Source = owner, Tag = "Thrown" })
+							CombatService.ApplyDamage(t, en.Desc.Damage * scale, { Source = owner, Tag = "Thrown" })
 							if t.Alive then
 								StatusService.Interrupt(t)
 								if en.Desc.Knock > 0 then MotionService.Move(t, f.Dir * en.Desc.Knock + Vector3.new(0, 8, 0), 0.2) end
 							end
 							Feedback.Broadcast("PropImpact", { Position = t.Root.Position, Class = en.Desc.Class, Size = en.Size })
+							stop = "Hit"
 						end
 					else
 						local m = modelOf(part)
-						if m and m ~= en.Model and not f.Hit[m] then
+						if m and m ~= en.Model then
 							local other = entryOf(m)
-							if other and other.State == "Intact" then
-								f.Hit[m] = true
-								-- bater em outro objeto frena menos se ele quebrou (atravessa quase inteiro)
-								local broke = PropService.Damage(m, math.max(1, math.ceil(en.Desc.Damage / 6)), root.Position - f.Dir * 2)
-								root.AssemblyLinearVelocity *= broke and 0.85 or 0.55
+							if other then
+								if other.State == "Intact" and not f.Hit[m] then
+									f.Hit[m] = true
+									local broke = PropService.Damage(m, math.max(1, math.ceil(en.Desc.Damage * scale / 6)), pos - f.Dir * 2)
+									if broke then
+										root.AssemblyLinearVelocity *= 0.8 -- levou um objeto frágil junto: segue mais devagar
+										f.Speed *= 0.8
+										f.Vel = root.AssemblyLinearVelocity
+									else
+										stop = "Solid"
+									end
+								end
+								-- (objetos soltos/na mão/voando não contam: ficam no caminho sem parar nada)
+							elseif age > Props.ShatterGrace then
+								stop = "Solid" -- modelo da lista grande demais para quebrar
 							end
+						elseif not f.Lift and part.CanCollide and not MapInteraction.IsDisplaced(part) then
+							stop = stop or "Solid" -- já caindo: encostou no chão/parede
 						end
 					end
 				end
-				if hitSomething then
-					root.AssemblyLinearVelocity *= 0.35
+			end
+			if stop then
+				if stop == "Solid" and not stopNormal then
+					-- raspou/quicou (a velocidade já é a de depois da batida): pergunta ao mapa se foi o chão
+					local floor = solidBetween(pos, pos - Vector3.new(0, en.Size.Y / 2 + 2, 0), { en.Model, f.Owner.Model })
+					if floor then stopPos, stopNormal = floor.Position, floor.Normal end
 				end
+				local n = stopNormal or -f.Dir
+				shatter(en, stopPos, n, stop)
 			end
 		end
 	end
@@ -483,6 +635,7 @@ MapInteraction.OnRestore(function()
 	for model, en in table.clone(entries) do
 		flights[en] = nil
 		cleanWelds(en)
+		restoreHidden(en)
 		if en.Prompt then en.Prompt:Destroy() end
 		for _, p in en.Parts do
 			if p.Parent then
@@ -509,7 +662,7 @@ end)
 -- looseCount acompanha o estado (Loose/Held/Flying contam; reset zera)
 local function recount()
 	local n = 0
-	for _, en in entries do if en.State ~= "Intact" then n += 1 end end
+	for _, en in entries do if en.State ~= "Intact" and en.State ~= "Gone" then n += 1 end end
 	looseCount = n
 end
 task.spawn(function()
@@ -529,6 +682,11 @@ Remotes.PropDrop.OnServerEvent:Connect(function(player: Player)
 	if not RateLimiter.Check(player, "PropDrop") then return end
 	local e = EntityService.GetFromPlayer(player)
 	if e and e.Carry and not e.Carry.Throwing then PropService.Drop(e) end
+end)
+Remotes.PropCharge.OnServerEvent:Connect(function(player: Player)
+	if not RateLimiter.Check(player, "PropCharge") then return end
+	local e = EntityService.GetFromPlayer(player)
+	if e then PropService.Charge(e) end
 end)
 
 return PropService

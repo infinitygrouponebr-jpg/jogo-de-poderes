@@ -1,5 +1,20 @@
 # Histórico de mudanças
 
+## 2026-12-21 (2) (objetos: encaixe na mão, arremesso com carga, desmonte e VFX)
+Substitui o arremesso e a pose de segurar da entrada abaixo.
+- **Encaixe:** as mãos são postas na superfície do objeto (`Props.HoldFit`, usa a caixa real do modelo) e o objeto segue as mãos no
+  cliente (`CarryPose.follow`, solda `PropHold`). Objeto fino e alto (pinheiro, poste) é seguro pelo tronco.
+- **Carga:** segurar GOLPE carrega (até 1,1 s, barra na tela), soltar arremessa. O servidor mede o tempo (`PropCharge` -> `PropThrow`) e
+  define alcance, velocidade e dano. Leve: ~20 studs num toque, ~44 na metade, ~75 na carga cheia; médio x0,8 e pesado x0,6.
+- **Desmonte:** ao acertar alguém, o chão ou algo firme, o objeto se desfaz e some (volta no reset da partida). Objeto frágil no
+  caminho quebra e o arremesso continua mais lento.
+- **VFX:** carga (energia + estouro na carga cheia), rastro no ar, quebra, impacto e desmonte com cacos na cor real do objeto.
+- Testado no Play: distância mão-objeto 0 a 0,15 stud em 7 objetos; alcance por carga; dano no alvo; parede não é atravessada;
+  atordoar/morrer solta; reset devolve tudo; mouse e teclado reais (21 e 76 studs).
+  Não testado: aparência das poses/VFX (captura sai preta), celular, ping real, R15 (sem pose de braço). Sem sons.
+  Suítes: CombatTests 59/59; BotTests 17/19 (as 2 de coleta rodaram fora de partida, onde `CanLoot` bloqueia);
+  MapInteractionTests 39/42 (as 3 dependem do ponto sorteado: caiu numa prateleira dentro do mercadinho).
+
 ## 2026-12-21 (objetos do mapa: quebrar, pegar, arremessar, puxar com a Corrente)
 - **Quebrar:** golpes corpo a corpo quebram objetos leves da cidade (lista em `Config/Props.luau`: cadeira, banco, mesa, árvore, poste,
   vaso, lixeira...). Quanto maior o objeto, mais golpes (`ceil(maior lado / 2,4)`, 1 a 8; pesado e finalizador valem 2). Ao quebrar, o
