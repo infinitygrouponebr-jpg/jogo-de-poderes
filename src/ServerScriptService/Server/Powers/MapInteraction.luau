@@ -226,6 +226,20 @@ function MapInteraction.Gather(center: Vector3, radius: number, maxCount: number
 		if not take(it) then break end
 	end
 	while ci <= #chunkList and #out < want do take(chunkList[ci]) ci += 1 end
+	-- árvore do pack: tronco e copa saem juntos (só o tronco puxado deixaria a copa parada no ar)
+	local has = {}
+	for _, p in out do has[p] = true end
+	for i = 1, #out do
+		local m = out[i].Parent
+		if m and (out[i].Name == "Tronco" or out[i].Name == "Folhas") and m:FindFirstChild("Tronco") then
+			for _, q in m:GetChildren() do
+				if q:IsA("BasePart") and not has[q] then
+					has[q] = true
+					table.insert(out, q)
+				end
+			end
+		end
+	end
 	return out
 end
 
@@ -303,7 +317,8 @@ function MapInteraction.Release(p: BasePart, seconds: number): boolean
 	p.CollisionGroup = Config.CollisionGroup
 	-- solta sempre sólida (o grupo Debris não colide com personagens): peça de enfeite sem colisão (caule de flor, etc.) atravessaria o
 	-- chão e "voltaria ao lugar" na hora; ao congelar volta ao CanCollide original (rec.Collide)
-	p.CanCollide = true
+	-- (copa de árvore já soldada ao tronco: sem colisão, senão engancha e a árvore para no ar; ver PropService.topple)
+	p.CanCollide = not (p.Name == "Folhas" and p.Parent ~= nil and p.Parent:GetAttribute("PropState") ~= nil)
 	p.Anchored = false
 	pcall(function() p:SetNetworkOwner(nil) end)
 	return true

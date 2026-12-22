@@ -30,6 +30,10 @@ return {
 	RubbleKeep = 0.25,       -- fração que fica no chão como cobertura
 	CrushDamage = 22,
 
+	-- fiação dos postes (Server/Destruction/WireService)
+	MaxLooseWires = 160,     -- teto de cordas soltas na partida (acima disso o fio só some)
+	WireSettle = 7,          -- s balançando antes de a ponta ficar fixa
+
 	-- cliente
 	MaxBlocks = 28,          -- blocos por evento
 	LiveBlocks = { High = 220, Low = 80 },

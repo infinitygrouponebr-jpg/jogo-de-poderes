@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService");
 --// Utilities
 local Maid = require(script:WaitForChild("Maid"));
 local Spring = require(script:WaitForChild("Spring"));
+local CameraSpace = require(script:WaitForChild("CameraSpace")); --// jogo: câmera em lugar apertado
 
 --// Instances
 local LocalPlayer = Players.LocalPlayer;
@@ -113,15 +114,17 @@ function SmoothShiftLock:Enable()
 	end));
 
 	--// Camera Offset
-	self._runtimeMaid:GiveTask(RunService.RenderStepped:Connect(function()
-		if self.Head.LocalTransparencyModifier > 0.6 then return; end;
+	self._runtimeMaid:GiveTask(RunService.RenderStepped:Connect(function(Delta: number)
+		--// jogo: corpo apagado pelo CameraSpace (câmera colada numa parede) não é primeira pessoa
+		if self.Head.LocalTransparencyModifier > 0.6 and not (self._space and self._space.Faded) then return; end;
 
 		local CameraCFrame = Camera.CoordinateFrame;
 		local Distance = (self.Head.Position - CameraCFrame.p).magnitude;
 
 		--// Camera offset
 		if Distance > 1 then	
-			Camera.CFrame = (Camera.CFrame * CFrame.new(self._cameraOffsetSpring.Position)); 
+			if not self._space or self._space.Character ~= self.Character then self._space = CameraSpace.new(self.Character); end;
+			self._space:Apply(Camera, self._cameraOffsetSpring.Position, self.Head, self.Enabled, Delta);
 			if self.Enabled and UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
 				self:_updateMouseState();
 			end;

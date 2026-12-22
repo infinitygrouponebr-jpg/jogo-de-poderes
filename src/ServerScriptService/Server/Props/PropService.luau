@@ -89,11 +89,16 @@ local function setPrompt(en: Entry, enabled: boolean)
 	if en.Prompt then en.Prompt.Enabled = enabled end
 end
 
+-- copa de árvore do pack: nunca colide. Com colisão ela enganchava em prédio, poste e outras copas, e a árvore congelava em pé no ar.
+local function isCanopy(p: BasePart): boolean
+	return p.Name == "Folhas" and p.Parent ~= nil and p.Parent:FindFirstChild("Tronco") ~= nil
+end
+
 local function physicsOn(en: Entry)
 	for _, p in en.Parts do
 		if p.Parent then
 			p.Massless = false
-			p.CanCollide = true
+			p.CanCollide = not isCanopy(p)
 		end
 	end
 end
@@ -135,6 +140,56 @@ local function createPrompt(en: Entry)
 	en.Prompt = prompt
 end
 
+-- árvore cortada TOMBA: gira para o lado do golpe e só pode parar deitada (ou encostada em algo). Se congelar em pé ou sem tocar em
+-- nada, volta para a física e leva outro empurrão.
+local function topple(en: Entry, trunk: BasePart, away: Vector3)
+	if away.Magnitude < 0.1 then
+		local a = math.random() * 6.283
+		away = Vector3.new(math.cos(a), 0, math.sin(a))
+	end
+	local axis = Vector3.yAxis:Cross(away)
+	local function push(k: number)
+		-- gira pela BASE (e não pelo meio): o centro de massa anda junto para o lado da queda
+		local h = math.max(en.Root.AssemblyCenterOfMass.Y - (trunk.Position.Y - trunk.Size.Y / 2), 1)
+		en.Root.AssemblyAngularVelocity = axis * k
+		en.Root.AssemblyLinearVelocity = away * k * h * 0.8 + Vector3.new(0, 2, 0)
+	end
+	local function touching(): boolean
+		local op = OverlapParams.new()
+		op.FilterType = Enum.RaycastFilterType.Exclude
+		op.FilterDescendantsInstances = { en.Model }
+		op.RespectCanCollide = true
+		if #Workspace:GetPartBoundsInBox(trunk.CFrame, trunk.Size + Vector3.one * 0.5, op) > 0 then return true end
+		local rp = RaycastParams.new()
+		rp.FilterType = Enum.RaycastFilterType.Include
+		rp.FilterDescendantsInstances = { Workspace.Terrain }
+		return Workspace:Raycast(trunk.Position, Vector3.new(0, -trunk.Size.Magnitude / 2, 0), rp) ~= nil
+	end
+	push(1.8)
+	task.spawn(function()
+		local again, stuck = 0, 0
+		while again < 5 do
+			task.wait(0.5)
+			if en.State ~= "Loose" or entries[en.Model] ~= en or not trunk.Parent then return end
+			local up = en.Model:GetPivot().UpVector.Y
+			if MapInteraction.IsFrozen(en.Root) then
+				if up < 0.6 and touching() then return end
+				again += 1
+				for _, p in en.Parts do
+					if p.Parent then
+						MapInteraction.Release(p, 1)
+						if isCanopy(p) then p.CanCollide = false end
+					end
+				end
+				push(2 + again * 0.8)
+			elseif up > 0.75 and en.Root.AssemblyAngularVelocity.Magnitude < 0.6 then
+				stuck += 1 -- raiz larga se equilibra em pé: empurra cada vez mais forte
+				push(math.min(1.8 + stuck * 0.9, 6))
+			end
+		end
+	end)
+end
+
 local function breakProp(en: Entry, from: Vector3?): boolean
 	if looseCount >= Props.MaxLoose then return false end
 	local parts = collectParts(en.Model)
@@ -159,7 +214,8 @@ local function breakProp(en: Entry, from: Vector3?): boolean
 	if grip and grip:IsA("Attachment") then
 		local trunk = grip.Parent :: BasePart
 		local buried = grip.WorldPosition.Y - (trunk.Position.Y - trunk.Size.Y / 2)
-		if buried > 0.2 then en.Root.CFrame += Vector3.new(0, buried, 0) end
+		en.Root.CFrame += Vector3.new(0, math.max(buried, 0) + 0.45, 0) -- (0,45: passa por cima do meio-fio do canteiro)
+		for _, p in parts do if isCanopy(p) then p.CanCollide = false end end
 	end
 	en.Model.PrimaryPart = en.Root
 	en.State = "Loose"
@@ -170,7 +226,12 @@ local function breakProp(en: Entry, from: Vector3?): boolean
 	local away = from and Vector3.new(en.Root.Position.X - from.X, 0, en.Root.Position.Z - from.Z) or Vector3.zero
 	away = away.Magnitude > 0.1 and away.Unit or Vector3.zero
 	local mass = en.Root.AssemblyMass
-	en.Root:ApplyImpulse((away * 16 + Vector3.new(0, 14, 0)) * mass)
+	if grip and grip:IsA("Attachment") then
+		en.Root:ApplyImpulse((away * 6 + Vector3.new(0, 5, 0)) * mass)
+		topple(en, grip.Parent :: BasePart, away)
+	else
+		en.Root:ApplyImpulse((away * 16 + Vector3.new(0, 14, 0)) * mass)
+	end
 	Feedback.Broadcast("PropBreak", { Position = en.Root.Position, Size = en.Size, Color = en.Root.Color, Material = en.Root.Material.Name })
 	task.delay(0.8, function()
 		if en.State == "Loose" then setPrompt(en, true) end

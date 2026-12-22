@@ -11,7 +11,8 @@ return {
 	-- peças com estes nomes nunca soltam (faixas e calçadas finas, gramado, parede invisível)
 	ExcludedNames = {
 		Sidewalk = true, Crosswalk = true, LineEdge = true, LineCenter = true, Grass = true, ParedeInvisivel = true,
-		Baseplate = true, TreePit = true, TreeSoil = true,
+		Baseplate = true, TreePit = true, TreeSoil = true, FlorCanteiro = true,
+		Fio = true, -- fiação dos postes: Server/Destruction/WireService
 	},
 	MinSize = 1.5,            -- a maior dimensão tem de ter pelo menos isto (sem migalhas)
 	MaxActive = 250,          -- teto de peças com física ligada ao mesmo tempo (voando/assentando), somando todos os poderes

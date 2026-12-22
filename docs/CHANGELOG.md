@@ -1,5 +1,19 @@
 # Histórico de mudanças
 
+## 2026-12-22 (árvores, fios, montanhas da borda, pedras e câmera)
+- **Árvores no ar:** a copa ganhava colisão ao quebrar, enganchava em volta e a árvore congelava em pé. Agora a copa não colide e a árvore
+  tomba pela base; se parar em pé ou sem encostar em nada, cai de novo (`PropService.topple`). A Singularidade leva tronco e copa juntos.
+- **Canteiros:** 756, um para cada árvore plantada em piso (`GerarNatureza.Canteiros`).
+- **Fios dos postes** (`Server/Destruction/WireService`): poste caiu ou fio cortado, a ponta solta cai e pende do poste que ficou.
+- **Montanhas da borda** refeitas em Terrain, no estilo da montanha do túnel (`ServerStorage.GerarBorda`).
+- **Rochedos** deitados na inclinação, enterrados e com a cor da rocha em volta (`GerarNatureza.Rochedos`).
+- **Câmera em lugar apertado** (`SmoothShiftLock/CameraSpace`): ombro encolhe ou troca de lado, aproxima sem atravessar parede, recua
+  suave, sobe um pouco e apaga o corpo quando fica colada nele.
+- Testado no Play: 38 árvores quebradas, 0 em pé ou no ar (antes, cerca de 7 de 36); 8 postes/fios rompidos, reset com os 948 fios e as
+  árvores no lugar; câmera em 16 pontos internos x 8 direções (1.664 quadros), 0 dentro de parede e 0 com a visão tapada; 146 rochedos
+  sem base no ar; uma queda e início de partida com 20 participantes, 44 fps em média no Studio.
+  Não testado: celular, vários jogadores, Singularidade em cima de fios e árvores, suítes automáticas.
+
 ## 2026-12-21 (6) (protótipo: Esfera Voxel de Fogo, só no lugar de testes)
 - **Poder novo "Esfera Voxel de Fogo"**, com a esfera perto do spawn. Mesmos números do Projétil de Fogo; todos os efeitos em cubos.
 - **Motor comum `VoxelKit`**, usado também pelo soco voxel. Fica fora de sorteio e balanceamento (`Prototype = true`).

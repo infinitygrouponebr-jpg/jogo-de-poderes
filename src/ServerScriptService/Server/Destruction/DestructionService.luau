@@ -17,6 +17,7 @@ local EntityService = require(script.Parent.Parent.Combat.EntityService)
 local CombatService = require(script.Parent.Parent.Combat.CombatService)
 local StatusService = require(script.Parent.Parent.Combat.StatusService)
 local MapInteraction = require(script.Parent.Parent.Powers.MapInteraction)
+local WireService = require(script.Parent.WireService)
 
 local Destruction = {}
 
@@ -110,7 +111,7 @@ local function register(model: Instance): Building?
 	local b: Building = { Model = model, Inv = inv, Boxes = {}, Snap = {}, Touched = {}, Pieces = {}, Floating = {}, Levels = {},
 		Base = 0, Dirty = false }
 	for _, p in model:GetDescendants() do
-		if p:IsA("BasePart") and p.Anchored and not CollectionService:HasTag(p, Config.SolidTag) then
+		if p:IsA("BasePart") and p.Anchored and p.Name ~= "Fio" and not CollectionService:HasTag(p, Config.SolidTag) then
 			local bx = boxOf(inv, p)
 			b.Boxes[p] = bx
 			b.Snap[p] = { Parent = p.Parent, Cf = p.CFrame, Collide = p.CanCollide, Group = p.CollisionGroup, Transp = p.Transparency, Box = bx }
@@ -448,6 +449,7 @@ local function schedule(b: Building, source: any?)
 			b.Dirty = false
 			if not b.Model.Parent then return end
 			local ok, err = pcall(verify, b)
+			WireService.Check(b.Model)
 			if not ok then warn("[Destruction] " .. tostring(err)) b.Dirty = false return end
 			if not b.Dirty then return end
 			task.wait(Config.CheckDelay)
@@ -469,6 +471,7 @@ function Destruction.Carve(center: Vector3, radius: number, opts: any?): number
 	opts = opts or {}
 	local found = Workspace:GetPartBoundsInRadius(center, radius, overlap())
 	if #found == 0 then return 0 end
+	if not opts.FragileOnly then WireService.CutNear(center, radius) end
 	local voxel = math.clamp(radius * Config.VoxelPerRadius, Config.VoxelMin, Config.VoxelMax)
 	if pieceTotal > Config.MaxPieces * 0.6 then voxel = math.max(voxel, 2.8) end
 	if pieceTotal > Config.MaxPieces then voxel = math.max(voxel, 5) end
@@ -476,7 +479,7 @@ function Destruction.Carve(center: Vector3, radius: number, opts: any?): number
 	local bits, hit, cut = {}, {}, 0
 	for _, p in found do
 		if cut >= Config.MaxCarveParts then break end
-		if p.Transparency < 1 and not CollectionService:HasTag(p, Config.SolidTag) and (not opts.FragileOnly or p:GetAttribute("Fragil")) then
+		if p.Name ~= "Fio" and p.Transparency < 1 and not CollectionService:HasTag(p, Config.SolidTag) and (not opts.FragileOnly or p:GetAttribute("Fragil")) then
 			local b = buildingOf(p)
 			if b and carvePart(b, p, center, radius, voxel, bits) then
 				hit[b] = true
@@ -533,8 +536,9 @@ end
 -- depois que outro poder mexeu nas peças (Singularidade): registra os blocos novos e confere a sustentação em volta
 function Destruction.Refresh(center: Vector3, radius: number, source: any?)
 	local hit = {}
+	WireService.CutNear(center, radius * 0.6)
 	for _, p in Workspace:GetPartBoundsInRadius(center, radius, overlap()) do
-		if not CollectionService:HasTag(p, Config.SolidTag) then
+		if p.Name ~= "Fio" and not CollectionService:HasTag(p, Config.SolidTag) then
 			local b = buildingOf(p)
 			if b then
 				hit[b] = true
@@ -574,6 +578,7 @@ function Destruction.RestoreAll()
 		b.Source = nil
 	end
 	pieceTotal = 0
+	WireService.RestoreAll()
 end
 MapInteraction.OnRestore(Destruction.RestoreAll)
 

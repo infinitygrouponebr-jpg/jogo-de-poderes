@@ -10,7 +10,9 @@ estava. A cidade foi refeita em 2026-12-21, no mesmo tamanho; a antiga está gua
 Geradores em `ServerStorage` (Edit, barra de comandos, com `:Clone()` no require), nesta ordem:
 1. `GerarCidade`: ruas, prédios e objetos.
 2. `GerarMontanha`.`Build()`: montanha do túnel em Terrain, trilha de degraus e santuário no mirante.
-3. `GerarNatureza`.`Trocar()` e `.Pedras()`: troca árvores/arbustos simples pelos modelos de `ServerStorage.PackNatureza` e põe pedras.
+3. `GerarBorda`.`Build()`: serra em volta do mapa (limite), em Terrain, com mata e rochedos.
+   `GerarNatureza`.`Trocar()`, `.Pedras()`, `.Assentar()` e `.Canteiros()`: troca árvores/arbustos simples pelos modelos de
+   `ServerStorage.PackNatureza`, põe pedras, assenta tudo no relevo e faz o canteiro das árvores plantadas em piso.
 4. `GerarPontosEMapa`.`Loot()` e `.Minimapa()`: pontos de item e `Config/MapGrid`.
 
 Andar livre pela cidade no Studio: `Workspace.Cidade.AbrirNoPlay = true` (não inicia partida). Deixe `false` para o jogo normal.
