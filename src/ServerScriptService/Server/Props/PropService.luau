@@ -23,12 +23,14 @@ local CombatService = require(script.Parent.Parent.Combat.CombatService)
 local StatusService = require(script.Parent.Parent.Combat.StatusService)
 local MotionService = require(script.Parent.Parent.Combat.MotionService)
 local MapInteraction = require(script.Parent.Parent.Powers.MapInteraction)
+local Destruction = require(script.Parent.Parent.Destruction.DestructionService)
+local DestructionConfig = require(RS.Shared.Config.Destruction)
 
 local PropService = {}
 
 type Entry = {
 	Model: Model, Parts: { BasePart }, Root: BasePart, Desc: any, Hits: number, State: string, Size: Vector3,
-	Prompt: ProximityPrompt?, Holder: any?, Welds: { Instance },
+	Prompt: ProximityPrompt?, Holder: any?, Charge: number?, Welds: { Instance },
 }
 local entries: { [Model]: Entry } = {}
 local looseCount = 0 -- Loose + Held + Flying
@@ -390,7 +392,12 @@ end
 -- o objeto arremessado se DESMONTA ao bater (alguém, chão, parede ou algo firme) e some até o reset
 local function shatter(en: Entry, pos: Vector3, normal: Vector3, why: string)
 	if en.State == "Gone" then return end
+	local flight = flights[en]
 	flights[en] = nil
+	if why == "Solid" and flight then -- parede destrutível: o objeto abre um buraco (maior com a carga cheia)
+		local r = (DestructionConfig.Prop[en.Desc.Class] or 2) * (0.6 + 0.4 * (en.Charge or 0))
+		task.defer(Destruction.Carve, pos - normal * 0.6, r, { Source = flight.Owner, Direction = flight.Dir })
+	end
 	antiGravity(en, false)
 	en.State = "Gone"
 	en.Holder = nil
@@ -424,6 +431,7 @@ local function launch(e, en: Entry, dir: Vector3, charge: number)
 	local speed = d.Speed * (Props.SpeedMin + (Props.SpeedMax - Props.SpeedMin) * charge)
 	local range = (Props.RangeMin + (Props.RangeMax - Props.RangeMin) * charge) * (Props.RangeFactor[d.Class] or 1)
 	en.State = "Flying"
+	en.Charge = charge
 	en.Model:SetAttribute("PropState", "Flying")
 	-- objeto do outro lado de uma parede (jogador encostado nela): quebra ali mesmo, não atravessa
 	local wall = solidBetween(e.Root.Position, en.Root.Position, { e.Model, en.Model })

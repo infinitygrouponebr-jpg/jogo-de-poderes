@@ -18,6 +18,7 @@ local MotionService = require(script.Parent.MotionService)
 local StaminaService = require(script.Parent.StaminaService)
 local Balance = require(RS.Shared.Config.Balance)
 local PropService = require(script.Parent.Parent.Props.PropService)
+local Destruction = require(script.Parent.Parent.Destruction.DestructionService)
 
 local MeleeService = {}
 -- Ligação com a partida (Main): fora do combate (lobby/queda) não há ataque.
@@ -138,6 +139,7 @@ local function resolveHit(e, hit, index: number, heavy: boolean, last: boolean, 
 
 	-- objetos do mapa na frente (cadeira, árvore...): o mais perto leva o golpe (pesado e finalizador valem 2)
 	PropService.OnSwing(e, hit, look, (heavy or index >= #Melee.Hits) and 2 or 1)
+	Destruction.Swing(e, hit, look, heavy, index >= #Melee.Hits) -- parede na frente: pesado e finalizador abrem buraco
 
 	local pressed = false
 	local nHit, nBlocked, nBroke = 0, 0, 0
@@ -181,6 +183,7 @@ local function resolveHit(e, hit, index: number, heavy: boolean, last: boolean, 
 				end
 				if knock then
 					MotionService.Move(t, look * knock + Vector3.new(0, 18, 0), 0.22)
+					Destruction.Slam(t, look * knock, e) -- jogado contra a parede: atravessa
 				end
 			end
 			Feedback.Broadcast("MeleeHit", {

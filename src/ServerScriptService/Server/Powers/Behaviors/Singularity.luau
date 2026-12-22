@@ -12,6 +12,7 @@ local MotionService = require(script.Parent.Parent.Parent.Combat.MotionService)
 local Feedback = require(script.Parent.Parent.Parent.Core.Feedback)
 local PowerUtil = require(script.Parent.Parent.PowerUtil)
 local MapInteraction = require(script.Parent.Parent.MapInteraction)
+local Destruction = require(script.Parent.Parent.Parent.Destruction.DestructionService)
 
 local STEP = 0.1
 
@@ -41,6 +42,7 @@ local function openVortex(ctx, center: Vector3)
 		if MapInteraction.Release(p, s.Duration + s.SettleDelay) then table.insert(held, p) end
 	end
 	objects = held
+	Destruction.Refresh(center, s.ObjectRadius + 8, caster) -- prédios destrutíveis: o que perdeu a sustentação desaba
 
 	-- objetos: a cada quadro (vence a gravidade): sobem até o núcleo girando em volta dele
 	local pull = RunService.Heartbeat:Connect(function()
@@ -88,6 +90,7 @@ local function openVortex(ctx, center: Vector3)
 	if aborted then return end -- conjurador morreu ou a partida acabou: sem explosão (os blocos soltos voltam pelo release)
 	-- EXPLOSÃO
 	Feedback.Broadcast("SingularityCollapse", { PowerId = ctx.Def.Id, Position = center, Radius = s.AreaRadius, PullRadius = s.PullRadius })
+	Destruction.Carve(center, s.AreaRadius, { Source = caster })
 	for _, e in EntityService.InRadius(center, s.PullRadius + 2) do
 		if e ~= caster and e.Alive and not EntityService.AreAllies(caster, e) then
 			local away = Vector3.new(e.Root.Position.X - center.X, 0, e.Root.Position.Z - center.Z)

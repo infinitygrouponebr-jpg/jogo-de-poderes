@@ -376,6 +376,11 @@ function defaults.PropThrow(d) CarryPose.Throw(d) end
 function defaults.PropFly(d) PropVFX.Fly(d, folder, Settings.EffectsQuality) end
 function defaults.PropShatter(d) PropVFX.Shatter(d, folder, Settings.EffectsQuality) end
 
+local DestructionVFX = require(script.Parent.DestructionVFX)
+function defaults.Crumble(d) DestructionVFX.Crumble(d, folder, Settings.EffectsQuality) end
+function defaults.BuildingShake(d) DestructionVFX.BuildingShake(d, folder, Settings.EffectsQuality) end
+function defaults.BuildingFall(d) DestructionVFX.BuildingFall(d, folder, Settings.EffectsQuality) end
+
 Remotes:WaitForChild("CombatFeedback").OnClientEvent:Connect(function(kind, data)
 	if type(kind) ~= "string" or type(data) ~= "table" then return end
 	local o = data.PowerId and overrides[data.PowerId]

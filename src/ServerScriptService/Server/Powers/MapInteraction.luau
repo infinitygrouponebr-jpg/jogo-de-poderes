@@ -235,6 +235,12 @@ local function forget(p: BasePart, rec: Record)
 	if rec.State == "Frozen" then rubbleCount = math.max(0, rubbleCount - 1) else activeCount = math.max(0, activeCount - 1) end
 end
 
+-- a peça saiu do controle daqui (outro serviço a apagou ou guardou)
+function MapInteraction.Forget(p: BasePart)
+	local rec = displaced[p]
+	if rec then forget(p, rec) end
+end
+
 -- devolve a peça ao lugar original (instantâneo)
 local function restore(p: BasePart, rec: Record)
 	forget(p, rec)

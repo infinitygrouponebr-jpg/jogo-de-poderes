@@ -16,6 +16,8 @@ require(script.Parent.Evolution.EvolutionService)
 require(script.Parent.Cards.CardService)
 require(script.Parent.Loot.LootService)
 require(script.Parent.Zone.ZoneService)
+require(script.Parent.Destruction.DestructionService)
+local TestDistrict = require(script.Parent.Dev.TestDistrict) -- (antes do MatchService)
 local MatchService = require(script.Parent.Match.MatchService)
 require(script.Parent.Match.EliminationService)
 require(script.Parent.Dev.DevTools)
@@ -27,5 +29,7 @@ PowerService.CombatGate = MatchService.IsCombatAllowed
 MeleeService.CombatGate = MatchService.IsCombatAllowed
 require(script.Parent.Combat.ElectricFistService).CombatGate = MatchService.IsCombatAllowed
 FallDamageService.Gate = function(e) return MatchService.IsCombatAllowed(e, e) end
+
+if TestDistrict.Active then TestDistrict.Start() end
 
 print("[Server] Power Battle Royale inicializado")

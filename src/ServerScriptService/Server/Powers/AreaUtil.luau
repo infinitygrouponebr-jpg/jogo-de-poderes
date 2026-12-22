@@ -4,6 +4,8 @@ local CombatService = require(script.Parent.Parent.Combat.CombatService)
 local StatusService = require(script.Parent.Parent.Combat.StatusService)
 local MotionService = require(script.Parent.Parent.Combat.MotionService)
 local Feedback = require(script.Parent.Parent.Core.Feedback)
+local Destruction = require(script.Parent.Parent.Destruction.DestructionService)
+local DestructionConfig = require(game:GetService("ReplicatedStorage").Shared.Config.Destruction)
 
 local AreaUtil = {}
 
@@ -31,6 +33,7 @@ function AreaUtil.Burst(caster, center: Vector3, radius: number, damage: number,
 		end
 	end
 	Feedback.Broadcast("Area", { PowerId = powerId, Position = center, Radius = radius })
+	Destruction.Carve(center, radius * DestructionConfig.AreaFactor, { Source = caster })
 	return affected
 end
 

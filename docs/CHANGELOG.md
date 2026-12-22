@@ -1,5 +1,16 @@
 # Histórico de mudanças
 
+## 2026-12-21 (3) (quarteirão de teste e destruição de prédios)
+Detalhes em [DESTRUICAO.md](DESTRUICAO.md). A cidade atual não mudou.
+- **Quarteirão de teste** (`Workspace.QuarteiraoTeste`, gerado por `ServerStorage.GerarQuarteirao`): prédios de alturas e larguras
+  diferentes, beco diagonal, passarela, praça, postes com fios, carros.
+- **Destruição:** golpes fortes, poderes, objetos e corpos arremessados abrem buracos reais; prédio sem sustentação desaba.
+- Testado no Play: golpe pesado, bola de fogo e Singularidade cortam o prédio; corpo arremessado atravessa a parede; 4 prédios caem
+  com 11 a 16 golpes em volta (um deles com 5, batendo em outros pontos); dano de quem está dentro 100 -> 78; mesa e banco abrem buraco, cadeira e
+  caixa não abriram; reset no meio de uma queda devolve todos os prédios; pior quadro 22 ms no servidor e 50 ms no cliente (1 jogador, Studio).
+  Suítes: CombatTests 59/59 no mapa normal (58/59 dentro do quarteirão, na bola de fogo); MapInteractionTests 39/42 (mesmas 3 falhas de antes).
+  Não testado: aparência no Studio (captura sai preta), celular, ping real, vários jogadores ao mesmo tempo, bots no quarteirão.
+
 ## 2026-12-21 (2) (objetos: encaixe na mão, arremesso com carga, desmonte e VFX)
 Substitui o arremesso e a pose de segurar da entrada abaixo.
 - **Encaixe:** as mãos são postas na superfície do objeto (`Props.HoldFit`, usa a caixa real do modelo) e o objeto segue as mãos no
