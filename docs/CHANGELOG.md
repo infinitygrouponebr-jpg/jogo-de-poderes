@@ -1,5 +1,9 @@
 # Histórico de mudanças
 
+## 2026-12-21 (5) (protótipo: soco em estilo voxel, só no lugar de testes)
+- **Efeito voxel** ao socar o `DummyTreino` no lugar "jogo de poderes": impacto em pixels, redemoinho e rajadas de vento no chão.
+  Código e detalhes em [prototipos/voxel-vfx](../prototipos/voxel-vfx/README.md). A cidade não mudou.
+
 ## 2026-12-21 (4) (cidade nova inteira, montanha, árvores prontas)
 Detalhes em [CIDADE.md](CIDADE.md).
 - **Cidade refeita** no mesmo tamanho, com prédios destrutíveis, interiores, escadas até o telhado e passarelas com degraus.
