@@ -5,7 +5,7 @@
 -- As peças soltas NÃO voltam ao lugar: caem, assentam e congelam onde pararam (entulho) até a próxima partida (LootService.Cleanup).
 return {
 	-- a peça tem de estar dentro de um destes (filhos diretos de Workspace)
-	AllowedRoots = { "Cidade", "Condominios", "QuarteiraoTeste" },
+	AllowedRoots = { "Cidade" },
 	-- se QUALQUER ancestral tiver um destes nomes, a peça não solta
 	ExcludedAncestors = { "Chao", "Limite", "Ruas", "Relevo", "Agua", "Pontes", "Tuneis", "Florestas", "Obras", "Lote" },
 	-- peças com estes nomes nunca soltam (faixas e calçadas finas, gramado, parede invisível)

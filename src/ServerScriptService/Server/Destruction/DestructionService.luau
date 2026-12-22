@@ -32,8 +32,10 @@ local pieceTotal = 0
 local epoch = 0 -- muda a cada reset: um desabamento em andamento não pode derrubar o prédio já restaurado
 local rng = Random.new()
 
+-- onde há prédio destrutível: a pasta com a tag DestructibleRoot (a cidade tem ~2 mil modelos; listar um por um pesa). Sem ela, os modelos.
 local function containers(): { Instance }
-	return CollectionService:GetTagged(Config.Tag)
+	local roots = CollectionService:GetTagged(Config.RootTag)
+	return #roots > 0 and roots or CollectionService:GetTagged(Config.Tag)
 end
 
 -- REGISTRO ---------------------------------------------------------------------------------------------------------------------
@@ -575,12 +577,6 @@ function Destruction.RestoreAll()
 end
 MapInteraction.OnRestore(Destruction.RestoreAll)
 
--- registra os prédios aos poucos ao iniciar (o primeiro golpe não paga a conta)
-task.defer(function()
-	for _, m in containers() do
-		register(m)
-		task.wait()
-	end
-end)
+-- (cada prédio é registrado no primeiro golpe que leva: guardar as ~100 mil peças da cidade de antemão gastaria memória à toa)
 
 return Destruction

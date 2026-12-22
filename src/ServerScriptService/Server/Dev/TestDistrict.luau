@@ -1,5 +1,5 @@
--- Quarteirão de teste (Workspace.QuarteiraoTeste), só no Studio. Com o atributo AbrirNoPlay = true no modelo, o Play:
--- não começa partida, libera o combate, equipa poderes e coloca o jogador na entrada do quarteirão. false = Play normal.
+-- Passeio livre pela cidade (Workspace.Cidade), só no Studio. Com o atributo AbrirNoPlay = true no modelo, o Play:
+-- não começa partida, libera o combate, equipa poderes e coloca o jogador no ponto Entrada (atributo do modelo). false = Play normal.
 -- Fora do Studio (servidor publicado) este módulo não faz nada. Tem de ser carregado ANTES do MatchService.
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -7,7 +7,7 @@ local Workspace = game:GetService("Workspace")
 local TestDistrict = {}
 TestDistrict.Active = false
 
-local model = Workspace:FindFirstChild("QuarteiraoTeste")
+local model = Workspace:FindFirstChild("Cidade")
 if not RunService:IsStudio() or not model or model:GetAttribute("AbrirNoPlay") ~= true then return TestDistrict end
 
 TestDistrict.Active = true

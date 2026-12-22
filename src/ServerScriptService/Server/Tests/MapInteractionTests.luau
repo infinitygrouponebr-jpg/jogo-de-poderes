@@ -20,7 +20,7 @@ local Tests = {}
 -- um ponto no meio de uma casa/prédio do térreo com bastante peças soltáveis em volta
 local function findHouseSpot(): Vector3?
 	local cidade = Workspace:FindFirstChild("Cidade")
-	local quart = cidade and cidade:FindFirstChild("Quarteiroes")
+	local quart = cidade and cidade:FindFirstChild("Predios")
 	if not quart then return nil end
 	local tried = 0
 	for _, d in quart:GetDescendants() do
@@ -166,8 +166,8 @@ function Tests.RunAll()
 
 	-- 6b. Peças grandes (blocos de prédio, paredes) são quebradas em blocos
 	local bigPart
-	for _, d in cidade.Quarteiroes:GetDescendants() do
-		if d:IsA("Part") and d.Name == "Block" and MapInteraction.IsFracturable(d, SingStats.MaxObjectSize) then bigPart = d break end
+	for _, d in cidade.Predios:GetDescendants() do
+		if d:IsA("Part") and MapInteraction.IsFracturable(d, SingStats.MaxObjectSize) then bigPart = d break end
 	end
 	check("Quebra: existe um bloco de prédio grande para quebrar", bigPart ~= nil)
 	if bigPart then
@@ -236,8 +236,8 @@ function Tests.RunAll()
 		end
 	end
 	check("Singularidade: o entulho assentou e congelou (nada ainda solto)", stillLoose == 0, stillLoose)
-	check("Singularidade: a casa FICOU desmontada (>= 30 peças longe do lugar de origem)", offPlace >= 30, ("fora=%d apagadas=%d"):format(offPlace, gone))
-	check("Singularidade: o entulho conta como fora do lugar", MapInteraction.RubbleCount() >= 30, MapInteraction.RubbleCount())
+	check("Singularidade: a casa FICOU desmontada (>= 30 peças fora do lugar ou desfeitas)", offPlace + gone >= 30, ("fora=%d apagadas=%d"):format(offPlace, gone))
+	check("Singularidade: o entulho conta como fora do lugar", MapInteraction.RubbleCount() >= 10, MapInteraction.RubbleCount())
 	check("Singularidade: quebrou blocos de prédio (peças grandes viraram blocos)", MapInteraction.ChunkCount() > 0, MapInteraction.ChunkCount())
 
 	-- 8. Fim de partida

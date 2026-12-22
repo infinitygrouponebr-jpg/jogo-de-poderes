@@ -154,6 +154,13 @@ local function breakProp(en: Entry, from: Vector3?): boolean
 		end
 	end
 	for _, p in parts do MapInteraction.Release(p, Props.BreakSettle) end
+	-- árvore do pack: a raiz fica enterrada; sobe até a base do tronco ficar no chão (senão a física a cuspiria para fora do piso)
+	local grip = en.Model:FindFirstChild("Cabo", true)
+	if grip and grip:IsA("Attachment") then
+		local trunk = grip.Parent :: BasePart
+		local buried = grip.WorldPosition.Y - (trunk.Position.Y - trunk.Size.Y / 2)
+		if buried > 0.2 then en.Root.CFrame += Vector3.new(0, buried, 0) end
+	end
 	en.Model.PrimaryPart = en.Root
 	en.State = "Loose"
 	looseCount += 1
@@ -205,6 +212,8 @@ end
 -- PEGAR / SOLTAR / ARREMESSAR -----------------------------------------------------------------------------------------------
 -- o "cabo" do objeto (espaço da caixa): na cabeça = a peça mais baixa (tronco); em pé / uma mão = a peça mais alta (poste, caule)
 local function stemOf(en: Entry, bb: CFrame): Vector3
+	local grip = en.Model:FindFirstChild("Cabo", true) -- árvores do pack: a base do tronco, marcada no molde
+	if grip and grip:IsA("Attachment") then return bb:PointToObjectSpace(grip.WorldPosition) end
 	local best, score = Vector3.zero, -math.huge
 	for _, p in en.Parts do
 		local l = bb:ToObjectSpace(p.CFrame)

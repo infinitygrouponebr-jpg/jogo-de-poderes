@@ -7,7 +7,7 @@ local Props = {}
 Props.Names = {
 	Cadeira = true, Banco = true, Canteiro = true, Arbusto = true, Vaso = true, Lixeira = true, Hidrante = true, Mesa = true,
 	Caixa = true, Pinheiro = true, ArvoreRedonda = true, Poste = true, PosteLuz = true, Semaforo = true, Flor = true,
-	Bandeja = true, Prateleira = true, Balcao = true, Sofa = true, MesaGuardaSol = true,
+	Bandeja = true, Prateleira = true, Balcao = true, Sofa = true, MesaGuardaSol = true, Pedra = true,
 }
 Props.Display = { ArvoreRedonda = "Árvore", Pinheiro = "Pinheiro", PosteLuz = "Poste de luz", MesaGuardaSol = "Mesa com guarda-sol" }
 
@@ -35,6 +35,9 @@ Props.Overrides = {
 	Hidrante = { Class = "Medium" },   -- metal maciço, pequeno mas pesado
 	Lixeira = { Class = "Medium" },
 	Flor = { Hits = 1 },
+	ArvoreRedonda = { Hold = "Overhead", Throw = "Heave" }, -- sempre pelo tronco, até as baixas e largas
+	Pinheiro = { Hold = "Overhead", Throw = "Heave" },
+	Pedra = { Class = "Medium", Hits = 2 },   -- pequena, mas pesada
 }
 
 -- ARREMESSO COM CARGA: segurar o botão de golpe com um objeto na mão carrega a força (o SERVIDOR mede o tempo desde o PropCharge)

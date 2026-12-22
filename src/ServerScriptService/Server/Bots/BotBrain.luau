@@ -25,6 +25,7 @@ local MatchService = require(script.Parent.Parent.Match.MatchService)
 local BotNav = require(script.Parent.BotNav)
 local BotCombat = require(script.Parent.BotCombat)
 local BotParkour = require(script.Parent.BotParkour)
+local BotStairs = require(script.Parent.BotStairs)
 
 local BotBrain = {}
 
@@ -482,6 +483,15 @@ function BotBrain.Tick(bot, now: number, dt: number)
 				rp.NearSince = nil
 			end
 			local cand = rp.Cur
+			if not cand and rp.Stairs == nil then rp.Stairs = BotStairs.BuildingAt(item.Position) ~= nil end
+			if not cand and rp.Stairs then
+				-- sem fachada para escalar: entra no prédio e sobe pela escada
+				bot.StairItem = item
+				bot.WantsNavTo = item.Position
+				bot.Sprint = true
+				if BotNav.Status(bot) == "Failed" then rp.Stairs = false end
+				return
+			end
 			if not cand then
 				BotNav.MarkUnreachable(bot, item.Position)
 				bot.LootCandidate = nil

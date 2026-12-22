@@ -7,6 +7,7 @@ local RS = game:GetService("ReplicatedStorage")
 
 local Config = require(RS.Shared.Config.Bots)
 local Clock = require(RS.Shared.Utilities.Clock)
+local BotStairs = require(script.Parent.BotStairs)
 
 local BotNav = {}
 
@@ -105,8 +106,13 @@ local function runCompute(bot, version: number)
 	activeComputes += 1
 	local dest = nav.Dest
 	local ok, path = pcall(function()
+		-- destino ou bot num andar/telhado: liga as escadas do prédio
+		local new = dest.Y > 6 and BotStairs.Ensure(dest)
+		if bot.Root.Position.Y > 9 then new = BotStairs.Ensure(bot.Root.Position) or new end
+		if new then task.wait(1) end
+		local tight = dest.Y > 6 or bot.Root.Position.Y > 9 -- porta do telhado e escada são estreitas
 		local p = PathfindingService:CreatePath({
-			AgentRadius = cfg.AgentRadius, AgentHeight = cfg.AgentHeight, AgentCanJump = true,
+			AgentRadius = tight and 1.2 or cfg.AgentRadius, AgentHeight = cfg.AgentHeight, AgentCanJump = true,
 			WaypointSpacing = cfg.WaypointSpacing,
 			Costs = { Water = 20 },
 		})
@@ -174,7 +180,7 @@ function BotNav.Update(bot, dt: number): (Vector3, boolean)
 	end
 
 	-- perto e com linha livre: anda reto (não precisa de rota)
-	if dist <= cfg.DirectDistance and (nav.Mode == "Pending" or nav.Mode == "Direct" or nav.Mode == "Idle") then
+	if dist <= cfg.DirectDistance and math.abs(nav.Dest.Y - pos.Y) < 7 and (nav.Mode == "Pending" or nav.Mode == "Direct" or nav.Mode == "Idle") then
 		if clearLine(bot, nav.Dest) then
 			nav.Mode = "Direct"
 			bot.NavDirect = true

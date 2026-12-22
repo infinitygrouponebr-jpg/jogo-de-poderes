@@ -3,6 +3,7 @@
 return {
 	Tag = "Destructible",
 	SolidTag = "NoDestroy",
+	RootTag = "DestructibleRoot", -- pasta que guarda os prédios
 
 	-- corte: só a parte atingida vira blocos; o resto da parede continua inteiro, em poucas peças grandes
 	VoxelPerRadius = 0.42,   -- tamanho do bloco = raio x isto

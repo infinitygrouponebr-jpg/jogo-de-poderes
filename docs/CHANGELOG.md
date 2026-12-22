@@ -1,5 +1,18 @@
 # Histórico de mudanças
 
+## 2026-12-21 (4) (cidade nova inteira, montanha, árvores prontas)
+Detalhes em [CIDADE.md](CIDADE.md).
+- **Cidade refeita** no mesmo tamanho, com prédios destrutíveis, interiores, escadas até o telhado e passarelas com degraus.
+- **Montanha do túnel** refeita: trilha, torii e santuário no mirante.
+- **Árvores, arbustos e pedras** trocados por modelos prontos. Continuam dando para quebrar, pegar e arremessar; pedras pequenas também.
+- **Bots** sobem por escadas (`BotStairs`).
+- **Corrigido:** itens marcados para dentro dos prédios nasciam no telhado (`LootService.pointPosition`).
+- Testado no Play: 99/99 lances de escada e 150/150 saídas de telhado; 16/16 árvores, arbustos e pedras soltos, pegos, arremessados e
+  desmontados; reset sem diferenças; partida de 90 s com 20 participantes: servidor 16,7 ms em média, p99 19,9, pior 57,5.
+  Suítes: CombatTests 59/59 e BotParkourTests 7/7 (antes da troca das árvores); BotTests 19/19; LootTests 119/119 (na 1ª rodada, 2 falhas
+  porque o modo livre equipava poderes ao mesmo tempo); MapInteractionTests 40/42 (as 2 de entulho já falhavam antes).
+  Não testado: aparência das árvores já na cidade (vistas só lado a lado, fora dela), celular, ping real, vários jogadores.
+
 ## 2026-12-21 (3) (quarteirão de teste e destruição de prédios)
 Detalhes em [DESTRUICAO.md](DESTRUICAO.md). A cidade atual não mudou.
 - **Quarteirão de teste** (`Workspace.QuarteiraoTeste`, gerado por `ServerStorage.GerarQuarteirao`): prédios de alturas e larguras

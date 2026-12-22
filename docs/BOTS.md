@@ -33,6 +33,9 @@ Bots por partida = `clamp(Target − jogadores reais, MinBots, MaxBots)`. 1 joga
   Subidas que dão errado (tempo, deriva, atordoamento) são abortadas e o cérebro tenta outra fachada; sem nenhuma, marca a orbe
   como inalcançável. Orbes de telhado custam +45 no score do cérebro. Caixas de suprimentos (`docs/CAIXAS.md`) também entram no loot do cérebro (+60 no score com poderes faltando). `Workspace.DevBotDebug = true` avisa subidas abortadas.
 
+- **BotStairs**: escadas. Cria um `PathfindingLink` por lance de escada quando o bot precisa; é o caminho principal para telhados e
+  andares na cidade nova (a escalada externa só serve em ~3% dos telhados).
+
 ## Níveis e personalidades (`Config/Bots`)
 Níveis: Fácil (40 %) / Normal (45 %) / Difícil (15 %). Personalidades: Brawler (luta), Looter (coleta), Careful (cautelosa).
 `Looks = {}`: o dono pode colocar UserIds próprios para aparências fixas.
@@ -56,8 +59,7 @@ Também verificado jogando: partida completa com 1 jogador + 19 bots (queda, loo
 tempo de quadro ~16,7 ms médio (p95 ≈ 18 ms) com 19 bots.
 
 ## Limites conhecidos
-- Telhados: 247 dos 313 pontos têm subida planejada (79%); os outros 66 (parede com beiral/varanda, caixa d'água etc.) continuam
-  ignorados pelos bots. Bots não levam dano de queda ao descer (já era assim; só jogadores levam).
+- Telhados: na medição da cidade nova, 36 de 40 rotas rua -> telhado foram encontradas. Bots não levam dano de queda ao descer.
 - Bots não têm ragdoll; o corpo some depois de `CorpseSeconds` (8 s).
 - Com um único jogador real como "doador", todos os bots ficam com a mesma camisa/calça (a variedade cresce com mais jogadores reais).
 - Não verificado: aparência/animações vistas em tela (a janela 3D do Studio renderiza preta nesta máquina), sons, comportamento com

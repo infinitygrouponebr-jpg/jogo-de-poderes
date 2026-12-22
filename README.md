@@ -41,7 +41,7 @@ caminho da pasta é o caminho no Explorer do Studio.
 ## Documentos
 
 - [Habilidades: relatório técnico completo](docs/HABILIDADES.md)
-- [Destruição e quarteirão de teste](docs/DESTRUICAO.md)
+- [Destruição de prédios](docs/DESTRUICAO.md)
 - [Histórico de mudanças](docs/CHANGELOG.md)
 
 ## Antes de publicar

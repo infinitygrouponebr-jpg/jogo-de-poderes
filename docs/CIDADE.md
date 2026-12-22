@@ -1,22 +1,35 @@
 # Lugar "cidade" (mapa final)
 
 Lugar novo na mesma experiência do jogo de poderes (placeId 84289321068174). O lugar de testes (133440619389430) continua como
-estava. A cidade veio do mapa 83122185541026; o resto é o mesmo jogo (scripts deste repositório).
+estava. A cidade foi refeita em 2026-12-21, no mesmo tamanho; a antiga está guardada em `ServerStorage.CidadeAntiga`.
 
-## O que veio da cidade
-`Workspace.Cidade` e `Workspace.Condominios` (22.127 partes, 3.490 malhas, 1.846 modelos, placas, luzes), o terreno de água
-(61.118 voxels), céu, atmosfera, bloom e nuvens. **Ficou de fora:** todos os scripts, a loja e os produtos expostos, os carros,
-`MoveisCasa`, ProximityPrompts, partículas (fontes e chafarizes), tags e atributos de loja/casa/carro.
+## O que tem na cidade (`Workspace.Cidade`)
+234 quadras, 1.427 prédios destrutíveis com interior, escada e saída no telhado, 23 parques e 18 passarelas com degraus. Pastas:
+`Predios`, `Ruas`, `Objetos` (dá para quebrar, pegar e arremessar), `Mundo` (chão, relevo, túneis, pontes).
+
+Geradores em `ServerStorage` (Edit, barra de comandos, com `:Clone()` no require), nesta ordem:
+1. `GerarCidade`: ruas, prédios e objetos.
+2. `GerarMontanha`.`Build()`: montanha do túnel em Terrain, trilha de degraus e santuário no mirante.
+3. `GerarNatureza`.`Trocar()` e `.Pedras()`: troca árvores/arbustos simples pelos modelos de `ServerStorage.PackNatureza` e põe pedras.
+4. `GerarPontosEMapa`.`Loot()` e `.Minimapa()`: pontos de item e `Config/MapGrid`.
+
+Andar livre pela cidade no Studio: `Workspace.Cidade.AbrirNoPlay = true` (não inicia partida). Deixe `false` para o jogo normal.
+
+## Árvores e pedras (Creator Store, grátis, sem scripts)
+| Asset | Criador | Uso |
+|---|---|---|
+| 79689531752352 | mvyasu | árvores, cerejeiras e arbustos |
+| 125414030762826 | Jesuismoi_etpastoi | árvores de praça e de outono |
+| 8734034621 | Glistreal | pinheiros |
+| 14882871033 e 13433995306 | kkchi_team e robtheidiot | pedras |
 
 ## Área da partida
 Quadrado de 2400 x 2400 studs (|x|, |z| <= 1200) sem as montanhas da borda. `Config/Loot` `Area` = centro (0,0), raio 1200; a zona
 inicial é esse círculo. 1 stud = 0,28 m, então são ~670 m de lado. Mapa: `Config/MapGrid` (60 x 60 células de 40 studs, com `Heights` para o relevo 3D). Ver "Mapa" abaixo.
 
 ## Loot (20 jogadores)
-- Pool: `Workspace.LootPoints`: 1.485 pontos ao ar livre (caixa livre de 8 x 5 x 8 studs acima de cada um, 45 studs entre si; 188 de
-  tier 2 nos quarteirões do centro e nos distritos de prédios) **+ 313 pontos de telhado** (`Roof = true`, sempre tier 2: telhado de prédio,
-  casa, loja, posto; trecho de no máximo ~37 graus de inclinação, a 6 a 90 studs de altura, 28 studs entre si). Gerador:
-  `tools/studio/gerar_pontos_cidade.luau` (`WHAT = "all" | "ground" | "roofs"`).
+- Pool: `Workspace.LootPoints`: 1.434 pontos na rua, 309 dentro de prédios, 485 em telhados (`Roof = true`) e 2 no mirante. Gerador:
+  `ServerStorage.GerarPontosEMapa`.
 - Por partida: `jogadores x 4` orbes (mín. 12, máx. 100) = **80 para 20 jogadores**, escolhidos do pool com afastamento mínimo de 105 studs
   (relaxa 30% por rodada se não couber): 30% em telhados, 25% no chão tier 2 e o resto no chão tier 1.
 - Conta: 80 orbes em 5,76 milhões de studs² -> orbe mais próximo de um ponto qualquer a ~134 studs (6 s correndo a 22 studs/s). Medido no
@@ -44,10 +57,8 @@ em fissuras: `Client/VFX/ZoneVisuals` (só visual, no cliente). O dano continua 
   no violeta; dá para ver uns 100 a 150 studs. Ajuste os três números para mais ou menos visão.
 
 ## Interação dos poderes com o mapa
-A cidade tem ~25 mil peças ancoradas e sem solda (cada parede/janela/telhado é uma peça). `Server/Powers/MapInteraction` escolhe, solta e
-deixa o entulho no chão (hoje só a Singularidade usa): as peças **não voltam sozinhas**, ficam onde caíram até a próxima partida. Cada
-prédio tem um bloco sólido gigante (ex.: `Andares.Block` 60x60x46); quando um poder pega um, ele é quebrado em blocos (clones) e a original
-fica invisível até o reset. Regras e lista de exclusões em `Shared/Config/MapInteraction`. Detalhes em `HABILIDADES.md`.
+`Server/Powers/MapInteraction` solta peças e deixa o entulho no chão até a próxima partida. Os prédios são cortados pelo
+`DestructionService` (ver `DESTRUICAO.md`). Regras e lista de exclusões em `Shared/Config/MapInteraction`. Detalhes em `HABILIDADES.md`.
 
 ## Mapa (M)
 `Client/UI/MapUI`, embaixo à direita (M amplia; em celular fica no canto de cima e o toque amplia). Vale na queda e na partida e

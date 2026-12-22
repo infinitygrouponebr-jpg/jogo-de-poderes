@@ -8,6 +8,7 @@
 --      pulo -> chute na parede -> pulo duplo -> escalada de borda (mantle), com as alturas do MovementConfig e os mesmos clipes.
 --      Por isso só sobe telhados de até MAX_HEIGHT (~24 studs), como um jogador sem gancho. Tempo limite e conferências
 --      abortam a subida se algo der errado (o cérebro marca a orbe como inalcançável).
+--      Mais alto que isso (ou sem fachada limpa), o bot entra no prédio e sobe pela escada (BotStairs).
 --   3) DESCER (Descent): sem nenhuma rota do telhado para o chão, o bot anda até a borda mais próxima e sai por ela (um jogador
 --      pularia do mesmo jeito; bots não levam dano de queda, como já era).
 -- Tudo roda no servidor, no mesmo passo do BotBrain.Tick; nada aqui é visível como "bot" para os clientes.
@@ -17,6 +18,7 @@ local PhysicsService = game:GetService("PhysicsService")
 
 local Clock = require(game:GetService("ReplicatedStorage").Shared.Utilities.Clock)
 local BotAnim = require(script.Parent.BotAnim)
+local BotStairs = require(script.Parent.BotStairs)
 
 local BotParkour = {}
 
@@ -487,6 +489,8 @@ function BotParkour.Tick(bot, goal: string, lootItem: any?, fighting: boolean, n
 		and math.abs(lootItem.Position.Y - bot.Root.Position.Y) < 10 and flat(lootItem.Position - bot.Root.Position).Magnitude < 70 then
 		return false
 	end
+	if goal == "Loot" and lootItem and bot.StairItem == lootItem then return false end -- subindo pela escada do prédio
+	if BotStairs.Indoors(bot.Root.Position) then return false end -- num andar: desce pela escada (rota normal)
 	if BotParkour.StartDescent(bot) then
 		stepDescent(bot, now)
 		return bot.Descent ~= nil

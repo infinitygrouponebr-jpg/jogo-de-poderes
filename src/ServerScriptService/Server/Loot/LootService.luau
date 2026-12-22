@@ -87,6 +87,18 @@ local function groundAt(pos: Vector3): Vector3
 	return hit and hit.Position or pos
 end
 
+-- Posição de um ponto do mapa. Telhado: como está. Rua e INTERIOR: procura o piso logo abaixo do ponto (começar bem acima, como
+-- groundAt, jogaria no telhado o que é de dentro do prédio).
+local function pointPosition(point: BasePart): Vector3
+	if point:GetAttribute("Roof") then return point.Position end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { itemsFolder }
+	params.RespectCanCollide = true
+	local hit = Workspace:Raycast(point.Position + Vector3.new(0, 3, 0), Vector3.new(0, -12, 0), params)
+	return hit and hit.Position or point.Position
+end
+
 local function flatDistance(a: Vector3, b: Vector3): number
 	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
 end
@@ -767,7 +779,7 @@ local function spawnOrbAt(point: BasePart): boolean
 	local tier = point:GetAttribute("Tier") or 1
 	local id = pickPower(Config.Orb.TierRarityWeights[tier] or Config.Orb.TierRarityWeights[1])
 	if not id then return false end
-	local pos = point:GetAttribute("Roof") and point.Position or groundAt(point.Position)
+	local pos = pointPosition(point)
 	createItem("Orb", pos, { PowerId = id }, true)
 	return true
 end
@@ -819,7 +831,7 @@ end
 -- (MinOrbDistance). RoofShare delas vai para telhados. Se não couber, o afastamento relaxa 30% por rodada.
 local function spawnCrateAt(point: BasePart): boolean
 	if active.Crate >= Config.Crate.Spawn.MaxActive then return false end
-	local pos = point:GetAttribute("Roof") and point.Position or groundAt(point.Position)
+	local pos = pointPosition(point)
 	createItem("Crate", pos, { Yaw = rng:NextNumber(0, math.pi * 2) }, true)
 	return true
 end

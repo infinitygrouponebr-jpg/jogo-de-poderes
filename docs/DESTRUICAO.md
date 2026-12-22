@@ -1,11 +1,7 @@
-# Destruição de prédios e quarteirão de teste
+# Destruição de prédios
 
-Estado: **em avaliação**. Só existe em `Workspace.QuarteiraoTeste` (X = 3400, longe da cidade). A cidade atual não foi alterada.
-
-## Como testar
-- Com `Workspace.QuarteiraoTeste.AbrirNoPlay = true`, o Play no Studio não inicia partida, libera o combate, equipa Fireball,
-  Singularity e Chain e coloca o jogador no quarteirão. Com `false`, o Play é o normal. Fora do Studio não faz nada.
-- Refazer o quarteirão (barra de comandos): `require(game.ServerStorage.GerarQuarteirao:Clone()).Build()`.
+Vale para a cidade inteira (`Workspace.Cidade.Predios`, tag `DestructibleRoot`). Cada prédio só é registrado quando alguém o atinge.
+`ServerStorage.GerarQuarteirao` é o protótipo antigo.
 
 ## Como funciona (`Server/Destruction/DestructionService`, servidor)
 - **Buraco:** `Carve(centro, raio)` tira da peça só o que está na esfera; o resto vira poucas peças grandes. A colisão é a real.
