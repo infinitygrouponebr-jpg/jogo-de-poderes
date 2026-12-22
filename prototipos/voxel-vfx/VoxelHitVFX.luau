@@ -4,89 +4,25 @@
 --   VoxelHitVFX.Hit(d, folder, quality)   d = dados do evento "MeleeHit"
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
+local V = require(script.Parent.VoxelKit)
 
 local VoxelHitVFX = {}
 VoxelHitVFX.Enabled = true                       -- false = volta o impacto antigo no boneco
 VoxelHitVFX.Targets = { DummyTreino = true }     -- só estes modelos usam o efeito
 
 local GRID = 0.3        -- tamanho do "pixel" em studs
-local STEP = 1 / 24     -- a animação anda em quadros
-local MAX = 760         -- teto de cubos vivos
-local PARK = CFrame.new(0, 1e5, 0)
 
 local WHITE, RED, DARKRED, BLACK = Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 38, 52), Color3.fromRGB(150, 8, 30), Color3.fromRGB(12, 10, 16)
 local WIND, WIND2, WIND3 = Color3.fromRGB(236, 252, 255), Color3.fromRGB(150, 222, 240), Color3.fromRGB(70, 128, 168)
 
 local rng = Random.new()
-type Voxel = { Part: BasePart, T0: number, Life: number, Base: CFrame, Fn: (number, number) -> (Vector3, number) }
-local active: { Voxel } = {}
-local pool: { BasePart } = {}
-local conn: RBXScriptConnection? = nil
-local acc = 0
-
-local function snap(v: number): number return math.round(v / GRID) * GRID end
-local function outQuad(k: number): number return 1 - (1 - k) * (1 - k) end
-local function outCubic(k: number): number return 1 - (1 - k) ^ 3 end
-
-local function render(now: number)
-	local parts, frames = {}, {}
-	for i = #active, 1, -1 do
-		local v = active[i]
-		local t = now - v.T0
-		if t >= v.Life or not v.Part.Parent then
-			active[i] = active[#active]
-			active[#active] = nil
-			if v.Part.Parent then
-				table.insert(parts, v.Part)
-				table.insert(frames, PARK)
-				table.insert(pool, v.Part)
-			end
-		elseif t >= 0 then
-			local p, s = v.Fn(t / v.Life, t)
-			s = math.max(0, math.round(s * 2) / 2) * GRID -- tamanho só muda de meio em meio pixel
-			table.insert(parts, v.Part)
-			if s <= 0 then
-				table.insert(frames, PARK)
-			else
-				if math.abs(v.Part.Size.X - s) > 0.01 then v.Part.Size = Vector3.one * s end
-				table.insert(frames, v.Base * CFrame.new(snap(p.X), snap(p.Y), snap(p.Z)))
-			end
-		end
-	end
-	if #parts > 0 then Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged) end
-end
-
-local function start()
-	if conn then return end
-	acc = STEP
-	conn = RunService.RenderStepped:Connect(function(dt)
-		acc += dt
-		if acc < STEP then return end
-		acc %= STEP
-		render(os.clock())
-		if #active == 0 and conn then conn:Disconnect() conn = nil end
-	end)
-end
+local outQuad, outCubic = V.OutQuad, V.OutCubic
 
 -- fn(k, t) -> posição local (studs), tamanho (em pixels). k vai de 0 a 1 na vida do cubo.
-local function voxel(folder: Instance, base: CFrame, color: Color3, glow: boolean, delay: number, life: number, fn)
-	if #active >= MAX then return end
-	local p = table.remove(pool)
-	while p and not p.Parent do p = table.remove(pool) end
-	if not p then
-		p = Instance.new("Part")
-		p.Name = "Voxel"
-		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-		p.CFrame = PARK
-		p.Parent = folder
-	end
-	p.Color = color
-	p.Material = glow and Enum.Material.Neon or Enum.Material.SmoothPlastic
-	table.insert(active, { Part = p, T0 = os.clock() + delay, Life = life, Base = base, Fn = fn })
+local function voxel(_folder: Instance, base: CFrame, color: Color3, glow: boolean, delay: number, life: number, fn)
+	V.Voxel(base, { C = color, G = glow }, delay, life, fn, GRID)
 end
 
 -- Clarão desenhado como sprite de pixels, virado para a câmera: miolo → estrela de 4 pontas → pontas soltas
@@ -281,9 +217,6 @@ function VoxelHitVFX.Hit(d: any, folder: Instance, quality: string)
 		pillar(folder, floor, 16)
 		impactFrame()
 	end
-	start()
 end
-
-function VoxelHitVFX.Count(): (number, number) return #active, #pool end
 
 return VoxelHitVFX

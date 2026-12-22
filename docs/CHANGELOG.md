@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## 2026-12-21 (6) (protótipo: Esfera Voxel de Fogo, só no lugar de testes)
+- **Poder novo "Esfera Voxel de Fogo"**, com a esfera perto do spawn. Mesmos números do Projétil de Fogo; todos os efeitos em cubos.
+- **Motor comum `VoxelKit`**, usado também pelo soco voxel. Fica fora de sorteio e balanceamento (`Prototype = true`).
+  Código, encaixes e testes em [prototipos/voxel-vfx](../prototipos/voxel-vfx/README.md). A cidade não mudou.
+
 ## 2026-12-21 (5) (protótipo: soco em estilo voxel, só no lugar de testes)
 - **Efeito voxel** ao socar o `DummyTreino` no lugar "jogo de poderes": impacto em pixels, redemoinho e rajadas de vento no chão.
   Código e detalhes em [prototipos/voxel-vfx](../prototipos/voxel-vfx/README.md). A cidade não mudou.
